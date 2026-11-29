@@ -3425,6 +3425,16 @@ check('tanks, the PaK and gun bunkers fire with the bazooka\'s sound; the machin
   assert(Sim.fireSound(piece('A'), 'rifle', 'us') === 'rifle', 'the rifles changed');
 });
 
+check('the sniper fires one shot with its echo, not a volley (Steve, v246)', () => {
+  const sniper = { kind: 'sniper', side: 'us' };
+  assert(Sim.fireSound(sniper, 'rifle', 'us') === 'sniper', `the sniper sounds like ${Sim.fireSound(sniper, 'rifle', 'us')}`);
+  assert(Sim.soundOf(sniper) === 'sniper', 'the sniper in hand to hand sounds like a volley');
+  // its sound: one take of a rifle, played once and twice more fainter for the echo, whatever the rounds
+  const sniperSound = pageCode('sound.js', '    sniper(t) {', '\n    },');
+  assert(!/rounds/.test(sniperSound), 'the sniper still fires a shot for each round');
+  assert(/const take = /.test(sniperSound) && (sniperSound.match(/\[0\.\d+, 0\.\d+, \d+\]/g) || []).length === 2, 'the sniper has no echo');
+});
+
 check('a gun that fired has its token in the next round\'s bag, on both sides alike', () => {
   for (const mode of ['us', 'de', 'none']) {
     for (const side of ['us', 'de']) {

@@ -211,6 +211,24 @@ const Sound = (() => {
         if (!playFile('rifle', w, 0.5 + Math.random() * 0.3, 0.92 + Math.random() * 0.16)) shot(w, 0.8 + Math.random() * 0.2);
       }
     },
+    // The sniper (Steve, v246): one shot, a little louder and deeper than a rifleman's, and its echo coming back off
+    // the hedges twice, fainter and duller each time
+    sniper(t) {
+      const echoes = [[0, 0.95, 20000], [0.34, 0.28, 1800], [0.78, 0.11, 900]];   // [seconds after, loudness, how bright]
+      if (have('rifle')) {
+        const take = recorded.rifle[Math.floor(Math.random() * recorded.rifle.length)];   // one take, the same each time it comes back
+        for (const [after, loud, bright] of echoes) {
+          const src = ctx.createBufferSource(); src.buffer = take; src.playbackRate.value = 0.9;
+          const dull = ctx.createBiquadFilter(); dull.type = 'lowpass'; dull.frequency.value = bright;
+          const g = ctx.createGain(); g.gain.value = loud;
+          src.connect(dull); dull.connect(g); g.connect(bus);
+          src.start(t + after);
+        }
+        return;
+      }
+      // (not loaded yet: a made-up shot, and fainter ones for the echo)
+      for (const [after, loud] of echoes) shot(t + after, 1.1 * loud);
+    },
     // The American .50 cal (Steve): a steady chug, about ten rounds a second
     // (Steve: five rounds, as the table shows five tracers)
     mg(t, big, rounds = 5) { burst(t, rounds, 0.115, 0.9); },

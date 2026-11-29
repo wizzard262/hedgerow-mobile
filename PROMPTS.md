@@ -2163,6 +2163,12 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Now the recording is `assets/audio/tracks.mp3` (`tracks` in sound.js's FILES). The table asks every frame whether any tank is driving (`tankDriving` in board3d.js, which `Sound.tanksDriving` hears): the first tank to set off starts the engine rumble and the tracks, looped from a random point; once the last one stops it all dies away in a third of a second. A tank stopped by a mine where it started gets a short burst (1.2 s). The made-up clanking stays only until the file has loaded
 - Assumptions: turning on the spot is silent (only driving across the table counts); lorries stay silent as before; several tanks moving at once share one sound; the recording's source is a guess from its file name (Pixabay), noted in assets/audio/CREDITS.md. Tests: a new check, then the quick checks; no balance run, screenshot or browser check (a sound change)
 
+## 360. The sniper: one bang and its echo (v246)
+
+- Steve: can we make the sniper sound one "bang" shot with shot echo, not several sounds like a sub MG
+- Now `fireSound` in sim.js gives the sniper team its own sound, 'sniper' (in hand to hand too), and `sniper` in sound.js plays one rifle recording, a little louder and deeper, then the same take twice more, fainter and duller each time (0.34 s and 0.78 s later), as the echo off the hedges. It ignores how many bases fire
+- Assumptions: the tracers on the table are unchanged (only the sound); the shot landing still sounds as before. Tests: a new check; filtered runs (sound, sniper, echo, heard) pass; no full run, balance run, screenshot or browser check
+
 ## Sessions
 
 | # | Date | Length | What we did |

@@ -1821,6 +1821,8 @@ const Sim = (() => {
     // An anti-tank rifle (the Boys, the PTRD, the Lahti) booms like a tank, not a rifle (Steve, 2026-11-21)
     // (a hull MG's own shot is still a machine gun's)
     if (shooter && !shooter.hullFire && PIECES[shooter.kind].atRifle) return 'rocket';
+    // The sniper: one rifle shot and its echo, however many bases fire (Steve, v246)
+    if (shooter && PIECES[shooter.kind].sniper && weapon === 'rifle') return 'sniper';
     if (weapon === 'mg' && side === 'de') return 'mg42';
     return weapon;
   }
