@@ -743,6 +743,11 @@ window.Game = (() => {
       e.currentTarget.hidden = true;
     });
   }
+  // Graphics: Fast or Detailed (Steve, v248; remembered on this computer). The button shows the one in use; click to swap
+  const gfxLabel = () => { $('#gfx-btn').textContent = Board.graphicsTier() === 'fast' ? '⚡ Fast' : '✨ Detailed'; };
+  $('#gfx-btn').onclick = () => { Board.setGraphics(Board.graphicsTier() === 'fast' ? 'detailed' : 'fast'); gfxLabel(); redraw(); };
+  Board.onGraphicsChange(gfxLabel);                                     // (it can swap to Fast by itself when frames are slow)
+  gfxLabel();
   // Sound on or off (remembered on this computer)
   const soundIcon = () => { $('#sound-btn').textContent = Sound.isOn() ? '🔊' : '🔇'; };
   $('#sound-btn').onclick = () => { Sound.wake(); Sound.toggle(); soundIcon(); };
@@ -848,6 +853,7 @@ window.Game = (() => {
 
   // ---------- Start ----------
   Board.init(board);
+  gfxLabel();                                                           // the tier Board picked (or the one remembered)
   UI.init(changed);
   // The table waits behind the question (Steve: the game starts by asking which side)
   setTable(undefined, rememberedMode(), chosenMap);

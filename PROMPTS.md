@@ -2175,6 +2175,14 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Now the shot plays once and goes on into a ringing tail (`ringTail` in sound.js, through a convolver): noise that dies away over about 2.2 seconds, getting duller as it fades, at a little over half the shot's loudness (`SNIPER_RING`). The two repeats are gone
 - Assumptions: the ring is made in code, not a recording; only the sniper rings on. Tests: the sniper check changed (one start, a ring that dies away); no full run, balance run, screenshot or browser check
 
+## 362. Fast graphics for slower machines (v248)
+
+- Steve: is there anything else the game is lacking in performance or features? Then: it still performed very poorly on my Dell Chromebook type low-power laptop with no GPU and (I think) a 4K screen; it's got to work well on lower-performance devices
+- Measured first (a headless browser drawing in software, as a machine with no graphics chip does): about 630 draw calls and 250,000 triangles a frame; the pieces alone were 305 meshes, 293 of them casting shadows, so every frame with something moving drew most of the table twice; a 4096 × 4096 soft shadow; smooth (PBR) surfaces lit at every pixel; up to 4 million pixels
+- Now two tiers (`GRAPHICS` in data.js). Detailed is as before. Fast: at most 1.2 million pixels (floor 0.7 million), never finer than 1 to 1, no edge smoothing, a 1024 shadow with plain edges, the men cast no shadow (tanks, lorries, guns and bunkers still do: 293 shadow casters down to 75 on the opening map), and every surface swapped for a plain matt one lit at its corners (`matchMaterials` in board3d.js, each made once and shared). In software drawing Fast drew about twice the frames of Detailed
+- The game picks the tier by itself the first time (`graphicsGuess`: Fast on a Chromebook, on 4 cores or fewer, or on a software or small graphics chip such as Intel HD/UHD, Mali, Adreno); if Detailed is still slow at its pixel floor it drops to Fast by itself. A new **⚡ Fast / ✨ Detailed** button beside the sound button swaps them at once (edge smoothing only changes on the next visit); the choice is remembered on that computer
+- Assumptions: Fast looks flatter (no shine) and men have no shadows; the battle is not saved yet, so nothing reloads the page. Not done (possible next steps): merging each piece's meshes into fewer draw calls, and a build step that shrinks the scripts. Tests: a new check; the full quick run; a screenshot of Fast in a headless browser; no balance run, and no tools/check-page.js (the local web server it needs wasn't allowed in this session)
+
 ## Sessions
 
 | # | Date | Length | What we did |

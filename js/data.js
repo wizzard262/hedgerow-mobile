@@ -638,10 +638,32 @@ const QUALITY = { elite: { name: 'Elite', shoot: 1, assault: 1.3 }, standard: { 
 // about 2560×1600; least: the floor it may fall to when frames are slow; step: the share kept each time it falls;
 // slowFrame: seconds a frame may take (the middle of `sample` frames) before it does; pause: a gap longer than this isn't a slow frame
 const PIXELS = { start: 4000000, least: 1200000, step: 0.7, slowFrame: 0.04, sample: 40, pause: 2 };
-// The pixel ratio for a window: never above 1.5 or the screen's own, and within the budget of pixels
-function pixelRatioFor(width, height, screenRatio, budget) {
+// The pixel ratio for a window: never above 1.5 (or `most`) or the screen's own, and within the budget of pixels
+function pixelRatioFor(width, height, screenRatio, budget, most = 1.5) {
   const fitted = Math.sqrt(budget / (width * height));
-  return Math.min(1.5, screenRatio, fitted);
+  return Math.min(most, screenRatio, fitted);
+}
+// Graphics (Steve, v248: a low-power Chromebook on a 4K screen still ran poorly; it has to play well on slower machines).
+// Detailed is the table as made. Fast, for slower machines: about a third of the pixels, edges not smoothed, plain matt
+// surfaces (lit at their corners, not at every pixel), a smaller
+// shadow with plainer edges, and the men cast no shadow (tanks, guns, hedges, houses and trees still do). The game picks
+// one by itself the first time (graphicsGuess); the ⚡ button at the top swaps them, and the choice is remembered
+//   pixels, least: the most pixels it draws, and the floor it may fall to when frames are slow (see PIXELS)
+//   most: the highest pixel ratio; antialias: smoothed edges (only changes on the next visit: the drawing is made with it)
+//   shadowMap: the shadow's size in pixels; softShadows: blurred shadow edges; menShadows: men and their bases cast shadows
+const GRAPHICS = {
+  detailed: { name: 'Detailed', pixels: PIXELS.start, least: PIXELS.least, most: 1.5, antialias: true, shadowMap: 4096, softShadows: true, menShadows: true },
+  fast: { name: 'Fast', pixels: 1200000, least: 700000, most: 1, antialias: false, shadowMap: 1024, softShadows: false, menShadows: false },
+};
+// Which to start with on a machine never asked before: Fast on a Chromebook, a machine of four cores or fewer, or one
+// drawing in software or on a small graphics chip; Detailed otherwise
+//   gpu: the graphics chip's name as the browser gives it ('' if it won't say); cores: navigator.hardwareConcurrency
+function graphicsGuess(gpu, cores, userAgent) {
+  if (/\bCrOS\b/.test(userAgent || '')) return 'fast';                                // a Chromebook
+  if (cores && cores <= 4) return 'fast';                                               // few cores: a small laptop or tablet
+  const weakChip = /SwiftShader|llvmpipe|Software|Basic Render|Mali|PowerVR|Adreno|Intel.*\b(HD|UHD) Graphics|Intel.*Iris(?! Xe)/i;
+  if (weakChip.test(gpu || '')) return 'fast';                                          // drawn in software, or a small chip
+  return 'detailed';
 }
 
 const SIGHT_RANGE = 99;          // how far any piece sees (Steve: the whole board; hedges, villages and orchards block the view). Shooting: RANGES

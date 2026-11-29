@@ -7,13 +7,95 @@ const Board = (() => {
   const TANKS = 1.6;    // ...the tanks 1:76, so the men look big beside them, as on a real table
   let fxMarks, marksReady = false, shadowStale = true, wasBusy = true, pulsers = [];
   let renderer, scene, camera, el, hedgeGroup = null, hedgeKey = '', marks, pieces = {}, tokens = {}, dice = [], built = null;
+  let lamp = null;                   // the lamp over the table: the one light that casts shadows
+  let onTierChange = null;           // told when the tier changes by itself (the page's ⚡ button shows it)
   const ray = new T.Raycaster(), table = new T.Plane(new T.Vector3(0, 1, 0), 0);
+
+  // ---------- Detailed or Fast graphics (Steve, v248: it has to play well on slower machines; see GRAPHICS in data.js) ----------
+  const GRAPHICS_KEY = 'hedgerow.graphics';
+  let tier = 'detailed', graphics = GRAPHICS.detailed;
+  // The graphics chip's name, if the browser will say
+  function chipName(gl) {
+    const info = gl && gl.getExtension('WEBGL_debug_renderer_info');
+    return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '';
+  }
+  // The tier to start in: as the player last set it, or else a guess from this machine
+  function startingTier() {
+    let saved = null;
+    try { saved = localStorage.getItem(GRAPHICS_KEY); } catch (e) { /* no storage: guess every time */ }
+    if (GRAPHICS[saved]) return saved;
+    const probe = document.createElement('canvas').getContext('webgl');          // a throwaway drawing, just to ask its chip
+    return graphicsGuess(chipName(probe), navigator.hardwareConcurrency, navigator.userAgent);
+  }
+  // Does this model cast a shadow in the tier? (Fast: the men don't; tanks, lorries, guns and bunkers do)
+  function castsShadow(u) {
+    return graphics.menShadows || Sim.isTank(u) || Sim.isLorry(u) || !!PIECES[u.kind].atGun || !!PIECES[u.kind].bunker;
+  }
+  // Swap to the other tier now, and remember it. Smoothed edges only change on the next visit
+  function setGraphics(want, remember = true) {
+    if (!GRAPHICS[want]) return tier;
+    tier = want;
+    graphics = GRAPHICS[want];
+    if (remember) { try { localStorage.setItem(GRAPHICS_KEY, want); } catch (e) { /* not remembered: this visit only */ } }
+    // Pixels: start again from this tier's budget
+    pixelBudget = graphics.pixels;
+    frameGaps = [];
+    if (shownW) setResolution();
+    // The shadow: its size and its edges; every material is made again to match
+    lamp.shadow.mapSize.set(graphics.shadowMap, graphics.shadowMap);
+    if (lamp.shadow.map) { lamp.shadow.map.dispose(); lamp.shadow.map = null; }
+    renderer.shadowMap.type = graphics.softShadows ? T.PCFSoftShadowMap : T.PCFShadowMap;
+    scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
+    // Which pieces cast shadows; and the surfaces, plain or as made
+    for (const id of Object.keys(pieces)) shadowsFor(id);
+    materialsStale = true;
+    shadowStale = true;
+    return tier;
+  }
+  // Surfaces. Detailed: as made, lit at every pixel with their roughness and shine. Fast: a plain matt stand-in for each,
+  // lit at its corners, much quicker to draw on a small graphics chip (Steve, v248). Each stand-in is made once and shared
+  const plainOf = new Map();         // a detailed material's id → its plain stand-in
+  const detailedOf = new Map();      // a stand-in's id → the detailed material it stands in for
+  let materialsStale = true;         // the tier changed: every surface to be looked at again
+  function plain(m) {
+    if (!m || !m.isMeshStandardMaterial) return m;
+    if (!plainOf.has(m.uuid)) {
+      const p = new T.MeshLambertMaterial({
+        color: m.color, map: m.map, emissive: m.emissive, emissiveMap: m.emissiveMap, emissiveIntensity: m.emissiveIntensity,
+        vertexColors: m.vertexColors, transparent: m.transparent, opacity: m.opacity, alphaTest: m.alphaTest,
+        side: m.side, depthWrite: m.depthWrite, depthTest: m.depthTest, visible: m.visible,
+      });
+      plainOf.set(m.uuid, p);
+      detailedOf.set(p.uuid, m);
+    }
+    return plainOf.get(m.uuid);
+  }
+  const detailed = m => (m && detailedOf.get(m.uuid)) || m;
+  // Every surface on the table to match the tier
+  function matchMaterials() {
+    const swap = tier === 'fast' ? plain : detailed;
+    scene.traverse(o => {
+      if (!o.material || o.isSprite || o.isLine || o.isPoints) return;
+      o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
+    });
+    materialsStale = false;
+  }
+  // A piece's shadow, on or off for the tier
+  function shadowsFor(id) {
+    const g = pieces[id], u = g && g.userData.unit;
+    if (!u) return;
+    const on = castsShadow(u);
+    g.traverse(o => { if (o.isMesh) o.castShadow = on && o.userData.castsShadow !== false; });
+  }
 
   function init(container) {
     el = container;
     Models.materials();
-    renderer = new T.WebGLRenderer({ antialias: true });
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+    tier = startingTier();
+    graphics = GRAPHICS[tier];
+    pixelBudget = graphics.pixels;
+    renderer = new T.WebGLRenderer({ antialias: graphics.antialias });
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = graphics.softShadows ? T.PCFSoftShadowMap : T.PCFShadowMap;
     // Shadows are only worked out again when something on the table has moved (see render)
     renderer.shadowMap.autoUpdate = false;
     renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
@@ -22,9 +104,9 @@ const Board = (() => {
     scene.background = new T.Color('#1f1b15');
     // A warm lamp above the top left of the table, a cool fill from the window, the room's bounce
     scene.add(new T.HemisphereLight(0xfff4e0, 0x3a2a18, 0.45));
-    const lamp = new T.DirectionalLight(0xffe8c8, 1.6);
+    lamp = new T.DirectionalLight(0xffe8c8, 1.6);
     lamp.position.set(-3, 9, -4); lamp.target.position.set(COLS / 2, 0, ROWS / 2);
-    lamp.castShadow = true; lamp.shadow.mapSize.set(4096, 4096); lamp.shadow.radius = 4; lamp.shadow.bias = -0.0004;
+    lamp.castShadow = true; lamp.shadow.mapSize.set(graphics.shadowMap, graphics.shadowMap); lamp.shadow.radius = 4; lamp.shadow.bias = -0.0004;
     Object.assign(lamp.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 30 });
     scene.add(lamp, lamp.target);
     const fill = new T.DirectionalLight(0xcfe0ff, 0.2); fill.position.set(COLS + 6, 5, ROWS + 6); scene.add(fill);
@@ -37,8 +119,8 @@ const Board = (() => {
   // canvas always fills its box; on a big screen it is drawn with fewer pixels and stretched. See PIXELS in data.js
   let shownW = 0, shownH = 0, pixelBudget = PIXELS.start, frameGaps = [];
   function setResolution() {
-    // The pixels the budget allows on this size of window
-    renderer.setPixelRatio(pixelRatioFor(shownW, shownH, window.devicePixelRatio || 1, pixelBudget));
+    // The pixels the budget allows on this size of window (and no finer than the tier allows)
+    renderer.setPixelRatio(pixelRatioFor(shownW, shownH, window.devicePixelRatio || 1, pixelBudget, graphics.most));
     renderer.setSize(shownW, shownH);
   }
   // Watch how long frames take while the table is being drawn without a break. Still slow after a good sample (the
@@ -54,8 +136,10 @@ const Board = (() => {
     if (middle <= PIXELS.slowFrame) return;
     // What it draws now, not the budget: a small window may already be well under it
     const drawn = shownW * shownH * Math.pow(renderer.getPixelRatio(), 2);
-    if (drawn <= PIXELS.least) return;
-    pixelBudget = Math.max(PIXELS.least, drawn * PIXELS.step);
+    // Already at the floor on Detailed and still slow: Fast, by itself (Steve, v248), and remembered
+    if (drawn <= graphics.least && tier === 'detailed') { setGraphics('fast'); if (onTierChange) onTierChange(tier); return; }
+    if (drawn <= graphics.least) return;
+    pixelBudget = Math.max(graphics.least, drawn * PIXELS.step);
     setResolution();
   }
 
@@ -1313,6 +1397,7 @@ const Board = (() => {
     // A tank drives (Steve): it turns towards where it is going and goes forward, in curves, instead of sliding
     if (Sim.isTank(u) || Sim.isLorry(u)) g.userData.drives = g.userData.bases[0];
     g.userData.tank = Sim.isTank(u);    // its tracks are heard while it drives (tankDriving)
+    g.userData.unit = { kind: u.kind, side: u.side };   // what it is, for its shadow (shadowsFor)
     // A reinforcement (Steve: Stalingrad, round 3) drives on from off its side's edge of the board
     if (u.enter && u.x !== null) {
       g.position.set(u.x + u.enter * 1.6, 0, u.y);
@@ -1327,6 +1412,9 @@ const Board = (() => {
     g.userData.face = u.side === 'us' ? 0 : Math.PI;
     scene.add(g);
     pieces[u.id] = g;
+    // (a model part made not to cast a shadow keeps it that way, whichever the tier)
+    g.traverse(o => { if (o.isMesh && !o.castShadow) o.userData.castsShadow = false; });
+    shadowsFor(u.id);
     return g;
   }
 
@@ -3977,6 +4065,8 @@ const Board = (() => {
     const busy = moving || hopping || firing || flying || shadowStale;
     renderer.shadowMap.needsUpdate = busy || wasBusy;
     wasBusy = busy; shadowStale = false;
+    // (Fast: plain surfaces on anything new; Detailed: the proper ones back)
+    if (materialsStale || (tier === 'fast' && (busy || view.stateChanged))) matchMaterials();
     renderer.render(scene, camera);
     // (dice still to come: keep drawing until they are on the table, or they only appear at the next redraw)
     if (firing || flying || diceDue !== null) { onlyFires = false; drawingOn = true; return true; }
@@ -4196,5 +4286,6 @@ const Board = (() => {
     pieceUnder, portrait, bounce, bounceGun, busyFor, settledIn, gunAt, targetAt, screenPoint, pieceScreen,
     labelBox, shownLabels, clearDice, respinCompass, flyToken, clearToken, returnTokens, fireworks: startFireworks,
     canvas: () => renderer.domElement,
+    graphicsTier: () => tier, setGraphics, onGraphicsChange: f => { onTierChange = f; },
   };
 })();

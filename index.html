@@ -27,6 +27,7 @@
   #prompts-link { font: 11px Georgia, serif; color: var(--accent); letter-spacing: 0; vertical-align: middle; }
   .brand .top { flex-wrap: wrap; row-gap: 2px; }
   .brand .top .links button { font-size: 11px; padding: 1px 6px; }
+  #gfx-btn { white-space: nowrap; }   /* "⚡ Fast" on one line */
   /* The bag: tokens left this round, Americans left, Germans right, and the round in big letters (Steve) */
   #bagbox { display: flex; align-items: center; gap: 14px; }
   .bagside { display: grid; grid-template-columns: repeat(4, 24px); grid-auto-rows: 24px; gap: 4px; align-content: center; }
@@ -180,8 +181,8 @@
 <aside id="panel">
   <div class="brand">
   <div class="top">
-    <h1>HEDGEROW <span id="ver" style="font-size:11px;color:var(--muted);letter-spacing:0">v247</span> <a id="prompts-link" href="prompts.html" target="_blank" rel="noopener" title="How the game was made, prompt by prompt">Prompts</a></h1>
-    <div class="links"><button id="sound-btn" title="Sound on or off">🔊</button><button id="help-btn">How to play</button><button id="new-btn">New game</button></div>
+    <h1>HEDGEROW <span id="ver" style="font-size:11px;color:var(--muted);letter-spacing:0">v248</span> <a id="prompts-link" href="prompts.html" target="_blank" rel="noopener" title="How the game was made, prompt by prompt">Prompts</a></h1>
+    <div class="links"><button id="gfx-btn" title="Graphics: Fast for slower computers, or Detailed. Click to swap">⚡ Fast</button><button id="sound-btn" title="Sound on or off">🔊</button><button id="help-btn">How to play</button><button id="new-btn">New game</button></div>
   </div>
   <div id="clock"></div>
   <div id="goal"></div>
@@ -280,16 +281,16 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/data.js?v=247"></script>
-<script src="js/sim.js?v=247"></script>
-<script src="js/sound.js?v=247"></script>
-<script src="js/models.js?v=247"></script>
-<script src="js/fire.js?v=247"></script>
-<script src="js/chute.js?v=247"></script>
-<script src="js/labels.js?v=247"></script>
-<script src="js/scenery.js?v=247"></script>
-<script src="js/board3d.js?v=247"></script>
-<script src="js/ui.js?v=247"></script>
-<script src="js/main.js?v=247"></script>
+<script src="js/data.js?v=248"></script>
+<script src="js/sim.js?v=248"></script>
+<script src="js/sound.js?v=248"></script>
+<script src="js/models.js?v=248"></script>
+<script src="js/fire.js?v=248"></script>
+<script src="js/chute.js?v=248"></script>
+<script src="js/labels.js?v=248"></script>
+<script src="js/scenery.js?v=248"></script>
+<script src="js/board3d.js?v=248"></script>
+<script src="js/ui.js?v=248"></script>
+<script src="js/main.js?v=248"></script>
 </body>
 </html>

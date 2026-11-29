@@ -2732,6 +2732,33 @@ check('the table is drawn with no more pixels than the budget on a big screen, a
   assert(Math.abs(drawn(3840, 2160, 1, PIXELS.least) - PIXELS.least) < 1, 'the floor is not kept');
 });
 
+check('Fast graphics for slower machines: picked by itself on a Chromebook or a small chip, fewer pixels, plain surfaces, no shadows from the men (Steve, v248)', () => {
+  // The guess on a machine never asked before
+  const desk = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0';
+  const chromebook = 'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) Chrome/131.0';
+  assert(graphicsGuess('ANGLE (NVIDIA, NVIDIA GeForce RTX 3060)', 16, desk) === 'detailed', 'a gaming PC got Fast');
+  assert(graphicsGuess('ANGLE (NVIDIA, NVIDIA GeForce RTX 3060)', 16, chromebook) === 'fast', 'a Chromebook got Detailed');
+  assert(graphicsGuess('ANGLE (Intel, Intel(R) UHD Graphics 600)', 8, desk) === 'fast', 'a small Intel chip got Detailed');
+  assert(graphicsGuess('ANGLE (Google, SwiftShader Device)', 16, desk) === 'fast', 'software drawing got Detailed');
+  assert(graphicsGuess('', 4, desk) === 'fast', 'four cores got Detailed');
+  assert(graphicsGuess('', 12, desk) === 'detailed', 'a big machine that will not name its chip got Fast');
+  // Fast: about a third of the pixels, no finer than 1 to 1, a smaller plainer shadow, no smoothing, no shadows from the men
+  const fast = GRAPHICS.fast, full = GRAPHICS.detailed;
+  assert(fast.pixels <= full.pixels / 3 && fast.least < full.least && fast.most === 1, 'Fast draws as many pixels');
+  assert(pixelRatioFor(800, 600, 3, fast.pixels, fast.most) === 1, 'Fast went above 1 to 1 on a sharp screen');
+  assert(!fast.antialias && !fast.softShadows && !fast.menShadows && fast.shadowMap < full.shadowMap, 'Fast keeps a costly setting');
+  assert(full.antialias && full.softShadows && full.menShadows && full.pixels === PIXELS.start, 'Detailed changed');
+  // The table: men cast no shadow in Fast (tanks, guns and bunkers still do); plain surfaces swap in and out
+  const casts = vm.runInThisContext('((graphics) => ' + pageCode('board3d.js', 'function castsShadow(u) {', '\n  }') + ')');
+  assert(casts(fast)({ kind: 'company' }) === false && casts(full)({ kind: 'company' }) === true, 'the men cast shadows in Fast');
+  assert(casts(fast)({ kind: 'sherman' }) && casts(fast)({ kind: 'pak' }), 'a tank or the PaK lost its shadow in Fast');
+  const board = fs.readFileSync(path.join(__dirname, '..', 'js', 'board3d.js'), 'utf8');
+  assert(board.includes('new T.MeshLambertMaterial') && board.includes('function matchMaterials()'), 'Fast has no plain surfaces');
+  assert(board.includes("if (drawn <= graphics.least && tier === 'detailed') { setGraphics('fast')"), 'slow at the floor, it never goes to Fast by itself');
+  // The button at the top
+  assert(fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8').includes('id="gfx-btn"'), 'no Fast / Detailed button');
+});
+
 // ---------- Playing the Germans (Steve) ----------
 
 // The table with the player as the Germans
