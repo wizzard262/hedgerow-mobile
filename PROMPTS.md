@@ -2183,6 +2183,13 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - The game picks the tier by itself the first time (`graphicsGuess`: Fast on a Chromebook, on 4 cores or fewer, or on a software or small graphics chip such as Intel HD/UHD, Mali, Adreno); if Detailed is still slow at its pixel floor it drops to Fast by itself. A new **⚡ Fast / ✨ Detailed** button beside the sound button swaps them at once (edge smoothing only changes on the next visit); the choice is remembered on that computer
 - Assumptions: Fast looks flatter (no shine) and men have no shadows; the battle is not saved yet, so nothing reloads the page. Not done (possible next steps): merging each piece's meshes into fewer draw calls, and a build step that shrinks the scripts. Tests: a new check; the full quick run; a screenshot of Fast in a headless browser; no balance run, and no tools/check-page.js (the local web server it needs wasn't allowed in this session)
 
+## 363. Hills: four looks to pick from (tools page, no game change)
+
+- Steve: would hills work in Hedgerow? Raised ground, or would it obscure too much of the map?
+- Worked out first: the camera looks down at about 53°, so a hill hides ground behind it only where its back slope is steeper than that. A smooth hill hides nothing, even one four times a hedge's height; the real problem is the other way round, a low hill hardly shows from up there
+- New page `tools/hill-variants.html`: the same 4 by 3 fields of bocage four times, from the game's camera, with Americans on the top, a Sherman at the near foot, and Germans and a Panzer IV just behind: A a gentle rise as high as a hedge, shaded; B stepped like foam, two flat levels on the field edges (each field level 0, 1 or 2); C a tall hill, four times as high; D the gentle rise with painted contour lines
+- Assumptions: the shading is stronger than the game's lamp would give, so low hills show; the hedges ride over the ground. Not done: any rules (high ground seeing over hedges, shooting down), until Steve picks a look. Tests: none (a look-only page); a screenshot from a visible browser opened from the file, as the local web server wasn't allowed
+
 ## Sessions
 
 | # | Date | Length | What we did |

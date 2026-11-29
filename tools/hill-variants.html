@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hill variations</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1b1a17; color: #eee; font: 14px/1.35 system-ui, sans-serif; overflow: hidden; }
+  canvas { display: block; }
+  .tag { position: absolute; transform: translate(-50%, 0); text-align: center; width: 46vw; pointer-events: none; text-shadow: 0 1px 3px #000; font-size: 13px; }
+  .tag b { display: block; font-size: 20px; color: #ffd36b; }
+</style>
+</head>
+<body>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="../js/models.js"></script>
+<script>
+// Hill variations for Steve to pick from (2026-11-29: would hills work, or would raised ground hide too much of the map?).
+// Each box is the same 4 by 3 fields of bocage seen from the game's own camera (about 53° above the table, the same lens),
+// with the same pieces on each: Americans on the top of the hill, a Sherman at its near foot, and Germans and a
+// Panzer IV just behind it on the far side, where a hill hides things from this camera
+const T = THREE;
+const MEN = 2.45;          // the men's scale on the table (board3d.js)
+const TANKS = 1.6;         // the tanks' scale (board3d.js)
+const COLS = 4, ROWS = 3;  // the patch of fields in each box
+const SLANT = 0.92;        // the camera's angle above the table, in radians (board3d.js: about 53°)
+
+// A smooth step from 0 to 1 as v goes from a to b
+function smooth(a, b, v) {
+  // (clamped to 0..1 first)
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  // (eased at both ends)
+  return t * t * (3 - 2 * t);
+}
+
+// How far (x, z) is from the middle of the hill, scaled so the hill's foot is at 1
+function fromMiddle(x, z, cx, cz, rx, rz) {
+  // (an oval hill, rx across and rz into the table)
+  const dx = (x - cx) / rx;
+  const dz = (z - cz) / rz;
+  return Math.sqrt(dx * dx + dz * dz);
+}
+
+// A: a gentle rise, a smooth dome no taller than a hedge
+function gentle(x, z) {
+  // (its middle is the middle of the two middle fields)
+  const d = fromMiddle(x, z, 2, 1.5, 1.9, 1.5);
+  // (flat at the foot, rounded at the top)
+  return 0.12 * (1 - smooth(0, 1, d));
+}
+
+// B: stepped, like a wargame hill cut from foam: two flat levels with steep edges that follow the field edges
+function stepped(x, z) {
+  // The lower step: the middle 2 by 2 fields and a field's width round them, the upper step: the middle two fields
+  const edge = 0.03;
+  // (the lower step: x 0.5..3.5, z 0.5..2.5)
+  const low = Math.min(smooth(0.5 - edge, 0.5 + edge, x), 1 - smooth(3.5 - edge, 3.5 + edge, x), smooth(0.5 - edge, 0.5 + edge, z), 1 - smooth(2.5 - edge, 2.5 + edge, z));
+  // (the upper step: x 1..3, z 1..2, the two middle fields exactly)
+  const high = Math.min(smooth(1 - edge, 1 + edge, x), 1 - smooth(3 - edge, 3 + edge, x), smooth(1 - edge, 1 + edge, z), 1 - smooth(2 - edge, 2 + edge, z));
+  // (each step is half a hedge high)
+  return 0.065 * low + 0.065 * high;
+}
+
+// C: a tall hill, to show how much it hides
+function tall(x, z) {
+  // (the same place as A, four times as high)
+  const d = fromMiddle(x, z, 2, 1.5, 1.9, 1.5);
+  return 0.45 * (1 - smooth(0, 1, d));
+}
+
+const VARIANTS = [
+  { name: 'A: Gentle rise, shaded', height: gentle, note: 'a smooth dome as high as a hedge; only light and shade show it' },
+  { name: 'B: Stepped, like foam', height: stepped, note: 'two flat steps on the field edges, so each field is level 0, 1 or 2' },
+  { name: 'C: Tall hill', height: tall, note: 'four times as high; still hides nothing, as its back is less steep than the camera looks down' },
+  { name: 'D: Gentle rise, contour lines', height: gentle, contours: true, note: 'A with painted contour lines, like a map: easy to read at a glance' },
+];
+
+Models.materials();
+const renderer = new T.WebGLRenderer({ antialias: true });
+renderer.outputEncoding = T.sRGBEncoding;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFSoftShadowMap;
+renderer.setScissorTest(true);
+document.body.prepend(renderer.domElement);
+
+// The colour a steep bank turns: bare earth, as on a painted model hill
+const EARTH = new T.Color('#6e5a3e');
+const WHITE = new T.Color('#ffffff');
+// Which way the game's lamp shines across the table (board3d.js: from above the top left), for shading the slopes
+const LAMP_X = -0.6, LAMP_Z = -0.8;
+// How strongly a slope facing the lamp is lit, or one facing away darkened (stronger than real light, to show low hills)
+const SHADE = 7;
+// The height between two contour lines
+const CONTOUR = 0.03;
+
+// Paint thin dark lines on the ground at every CONTOUR of height, sharp at any distance
+function addContours(material) {
+  material.onBeforeCompile = shader => {
+    // (the ground's height, passed from each corner to each pixel)
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vHeight;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHeight = position.y;');
+    // (darken a pixel close to a whole number of contours, one pixel or so wide whatever the slope)
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vHeight;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        float level = vHeight / ${CONTOUR.toFixed(3)};
+        float near = abs(fract(level + 0.5) - 0.5) / max(fwidth(level), 0.0001);
+        if (level > 0.5) diffuseColor.rgb *= mix(0.55, 1.0, smoothstep(0.5, 1.5, near));`);
+  };
+}
+
+// One field of the patch, bent to the hill: the game's own grass, the steep parts painted as earth
+function hillField(x, z, height, seed, contours) {
+  // The game's flat field, for its material
+  const flat = Models.field('field', seed % 4 === 0, seed);
+  // A finely cut square to bend
+  const geo = new T.PlaneGeometry(1, 1, 40, 40);
+  geo.rotateX(-Math.PI / 2);
+  // Lift each corner of the grid to the hill's height there
+  const at = geo.attributes.position;
+  for (let i = 0; i < at.count; i++) {
+    // (the corner's place on the table)
+    const wx = x + 0.5 + at.getX(i);
+    const wz = z + 0.5 + at.getZ(i);
+    at.setY(i, height(wx, wz));
+  }
+  geo.computeVertexNormals();
+  // Paint by steepness: flat stays grass, steep goes to earth
+  const colours = [];
+  const normals = geo.attributes.normal;
+  for (let i = 0; i < at.count; i++) {
+    // (how far the ground leans from level: 0 flat, 1 a wall)
+    const lean = 1 - normals.getY(i);
+    const c = WHITE.clone().lerp(EARTH, smooth(0.03, 0.25, lean));
+    // (lit or shaded by how steeply the ground climbs away from the lamp)
+    const wx = x + 0.5 + at.getX(i), wz = z + 0.5 + at.getZ(i), step = 0.01;
+    const climbX = (height(wx + step, wz) - height(wx - step, wz)) / (2 * step);
+    const climbZ = (height(wx, wz + step) - height(wx, wz - step)) / (2 * step);
+    const facing = -(climbX * LAMP_X + climbZ * LAMP_Z);
+    const light = Math.min(1.4, Math.max(0.55, 1 + SHADE * facing));
+    c.multiplyScalar(light);
+    colours.push(c.r, c.g, c.b);
+  }
+  geo.setAttribute('color', new T.Float32BufferAttribute(colours, 3));
+  // The game's grass, with the earth colouring on top
+  const material = flat.material.clone();
+  material.vertexColors = true;
+  // (and contour lines, if this variant has them)
+  if (contours) addContours(material);
+  const mesh = new T.Mesh(geo, material);
+  mesh.position.set(x + 0.5, 0, z + 0.5);
+  mesh.receiveShadow = true;
+  mesh.castShadow = true;
+  return mesh;
+}
+
+// The hedges on every field edge inside the patch, their foam lumps riding over the hill
+function hillHedges(height, seed) {
+  // Every edge between two fields: down the board and across it
+  const runs = [];
+  for (let x = 1; x < COLS; x++) for (let z = 0; z < ROWS; z++) runs.push({ ax: x, az: z + 0.5, along: 'z' });
+  for (let z = 1; z < ROWS; z++) for (let x = 0; x < COLS; x++) runs.push({ ax: x + 0.5, az: z, along: 'x' });
+  // The lumps, as the game draws them (board3d.js buildHedges): 70 to a field edge
+  const lumps = [[], []];
+  const m = new T.Matrix4(), q = new T.Quaternion(), sc = new T.Vector3(), pos = new T.Vector3();
+  let n = seed;
+  const R = () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
+  for (const r of runs) {
+    for (let k = 0; k < 70; k++) {
+      // (where along the edge, how far off its line, how big and how high)
+      const a = -0.5 + R(), side = (R() - 0.5) * 0.07, rad = 0.035 + R() * 0.03, up = 0.05 + R() * 0.07, stretch = 0.9 + R() * 0.4, light = R() < 0.25;
+      const px = r.along === 'x' ? r.ax + a : r.ax + side;
+      const pz = r.along === 'x' ? r.az + side : r.az + a;
+      // (sat on the ground at that spot)
+      pos.set(px, height(px, pz) + up, pz);
+      sc.set(rad, rad * stretch, rad);
+      m.compose(pos, q, sc);
+      lumps[light ? 1 : 0].push(m.clone());
+    }
+  }
+  // Drawn as two instanced meshes, dark and light foam
+  const group = new T.Group();
+  const ball = new T.SphereGeometry(1, 7, 5);
+  [Models.M.foam, Models.M.foamLight].forEach((mat, i) => {
+    const im = new T.InstancedMesh(ball, mat, lumps[i].length);
+    lumps[i].forEach((mm, k) => im.setMatrixAt(k, mm));
+    im.castShadow = true;
+    im.receiveShadow = true;
+    group.add(im);
+  });
+  return group;
+}
+
+// A platoon: three section bases in an area, each stood on the ground where it is
+function platoon(side, cx, cz, height) {
+  const group = new T.Group();
+  for (const [dx, dz] of [[-0.2, -0.12], [0.18, -0.15], [0, 0.18]]) {
+    const s = Models.squad(side);
+    s.scale.setScalar(MEN);
+    s.position.set(cx + dx, height(cx + dx, cz + dz), cz + dz);
+    group.add(s);
+  }
+  return group;
+}
+
+// A tank stood on the ground at (cx, cz), facing the given way
+function tank(model, cx, cz, turn, height) {
+  model.scale.setScalar(TANKS);
+  model.position.set(cx, height(cx, cz), cz);
+  model.rotation.y = turn;
+  return model;
+}
+
+// Each variant gets its own scene, lamp and camera, drawn into its quarter of the window
+VARIANTS.forEach((v, k) => {
+  const scene = new T.Scene();
+  scene.background = new T.Color('#1b1a17');
+  // The game's lights: a warm lamp above the top left of the table and the room's bounce
+  scene.add(new T.HemisphereLight(0xfff4e0, 0x3a2a18, 0.45));
+  const lamp = new T.DirectionalLight(0xffe8c8, 1.6);
+  lamp.position.set(-3 + COLS / 2 - 2, 9, -4 + ROWS / 2 - 2);
+  lamp.target.position.set(COLS / 2, 0, ROWS / 2);
+  lamp.castShadow = true;
+  lamp.shadow.mapSize.set(2048, 2048);
+  lamp.shadow.bias = -0.0004;
+  Object.assign(lamp.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 30 });
+  scene.add(lamp, lamp.target);
+  // The table under the patch
+  scene.add(Models.table(COLS, ROWS));
+  // The fields
+  for (let z = 0; z < ROWS; z++) for (let x = 0; x < COLS; x++) scene.add(hillField(x, z, v.height, x * 7 + z * 13 + 1, v.contours));
+  // The hedges
+  scene.add(hillHedges(v.height, 12345));
+  // The Americans on the top, a Sherman at the near foot
+  scene.add(platoon('us', 1.5, 1.5, v.height));
+  scene.add(tank(Models.sherman(Models.M.olive), 2.5, 2.55, Math.PI, v.height));
+  // The Germans just behind it, on the far side, and a Panzer IV behind the other shoulder
+  scene.add(platoon('de', 1.5, 0.45, v.height));
+  scene.add(tank(Models.panzer4(), 2.6, 0.5, 0, v.height));
+  // Its camera: the game's lens and slant
+  v.scene = scene;
+  v.camera = new T.PerspectiveCamera(34, 1, 0.1, 80);
+  // Its name and note, over the top of its box
+  const tag = document.createElement('div');
+  tag.className = 'tag';
+  tag.innerHTML = `<b>${v.name}</b>${v.note}`;
+  document.body.append(tag);
+  v.tag = tag;
+});
+
+// Back the camera off until the whole patch fits its box, as the game does with the whole board
+function fitCamera(camera, aspect) {
+  camera.aspect = aspect;
+  camera.updateProjectionMatrix();
+  const centre = new T.Vector3(COLS / 2, 0, ROWS / 2);
+  // (from the near side, about 53° above the table)
+  const dir = new T.Vector3(0, Math.sin(SLANT), Math.cos(SLANT));
+  // The patch's corners, a little up so the hedges and hill tops show too
+  const corners = [[0, 0], [COLS, 0], [0, ROWS], [COLS, ROWS]].map(([x, z]) => new T.Vector3(x, 0, z));
+  // (stepping out until every corner is inside the box)
+  for (let d = 2; d < 30; d += 0.05) {
+    camera.position.copy(centre).addScaledVector(dir, d);
+    camera.lookAt(centre);
+    camera.updateMatrixWorld();
+    const fits = corners.every(c => { const p = c.clone().project(camera); return Math.abs(p.x) < 0.9 && Math.abs(p.y) < 0.8; });
+    if (fits) break;
+  }
+}
+
+// Lay the four boxes out two by two, each with its name above it
+function layout() {
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.setSize(innerWidth, innerHeight);
+  const w = innerWidth / 2, h = innerHeight / 2;
+  VARIANTS.forEach((v, k) => {
+    // (which quarter: A top left, B top right, C bottom left, D bottom right)
+    v.box = { x: (k % 2) * w, y: Math.floor(k / 2) * h, w, h };
+    fitCamera(v.camera, w / h);
+    v.tag.style.left = (v.box.x + w / 2) + 'px';
+    v.tag.style.top = (v.box.y + 8) + 'px';
+  });
+}
+addEventListener('resize', layout);
+layout();
+
+// Draw each scene into its own quarter (three.js counts the box from the bottom of the window)
+function frame() {
+  for (const v of VARIANTS) {
+    const bottom = innerHeight - v.box.y - v.box.h;
+    renderer.setViewport(v.box.x, bottom, v.box.w, v.box.h);
+    renderer.setScissor(v.box.x, bottom, v.box.w, v.box.h);
+    renderer.render(v.scene, v.camera);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
