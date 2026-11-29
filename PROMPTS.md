@@ -2189,6 +2189,7 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Worked out first: the camera looks down at about 53°, so a hill hides ground behind it only where its back slope is steeper than that. A smooth hill hides nothing, even one four times a hedge's height; the real problem is the other way round, a low hill hardly shows from up there
 - New page `tools/hill-variants.html`: the same 4 by 3 fields of bocage four times, from the game's camera, with Americans on the top, a Sherman at the near foot, and Germans and a Panzer IV just behind: A a gentle rise as high as a hedge, shaded; B stepped like foam, two flat levels on the field edges (each field level 0, 1 or 2); C a tall hill, four times as high; D the gentle rise with painted contour lines
 - Assumptions: the shading is stronger than the game's lamp would give, so low hills show; the hedges ride over the ground. Not done: any rules (high ground seeing over hedges, shooting down), until Steve picks a look. Tests: none (a look-only page); a screenshot from a visible browser opened from the file, as the local web server wasn't allowed
+- Steve: how would it affect gameplay? Then: store this as a to-do, with the screenshot and the ideas. The picture is `screenshots/hill-variants.png`; the rule ideas are in the to-do list (`Direction_next.md` in C:\DEV\Claude, "Hedgerow: hills")
 
 ## Sessions
 
