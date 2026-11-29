@@ -1312,6 +1312,7 @@ const Board = (() => {
     if (u.quality === 'elite') for (const b of g.userData.bases) Models.eliteBand(b);
     // A tank drives (Steve): it turns towards where it is going and goes forward, in curves, instead of sliding
     if (Sim.isTank(u) || Sim.isLorry(u)) g.userData.drives = g.userData.bases[0];
+    g.userData.tank = Sim.isTank(u);    // its tracks are heard while it drives (tankDriving)
     // A reinforcement (Steve: Stalingrad, round 3) drives on from off its side's edge of the board
     if (u.enter && u.x !== null) {
       g.position.set(u.x + u.enter * 1.6, 0, u.y);
@@ -1946,6 +1947,14 @@ const Board = (() => {
     return moving;
   }
 
+  // Is any tank driving across the table right now? (not just turning on the spot)
+  function tankDriving() {
+    for (const g of Object.values(pieces)) {
+      if (g && g.userData.tank && g.userData.drives && g.userData.drives.userData.driving) return true;
+    }
+    return false;
+  }
+
   // An angle brought into -π..π, so a turn always goes the short way round
   function shortTurn(a) {
     return Math.atan2(Math.sin(a), Math.cos(a));
@@ -2056,7 +2065,7 @@ const Board = (() => {
   }
 
   function updatePieces(st) {
-    let ran = false, drove = false;
+    let ran = false;
     for (const u of st.units) {
       const g = u.x === null ? pieces[u.id] : model(u);
       const h = holding(u.id);
@@ -2075,13 +2084,12 @@ const Board = (() => {
       if (g && u.x === null && h) g.userData.bases.forEach((b, i) => { b.visible = i < shownStrength(u); });
       // Taking cover: every figure crouches (tanks stay as they are)
       if (g && !Sim.isTank(u)) for (const b of g.userData.bases) b.scale.y = b.scale.x * (u.down ? 0.6 : 1);
-      // A piece that has changed field: men run, tanks rumble (each sound once a frame, however many moved)
+      // A piece that has changed field: men run (once a frame, however many moved); tanks are heard while they drive (tanksDriving)
       const where = u.x === null ? null : u.x + ',' + u.y;
-      if (g && g.userData.field !== undefined && g.userData.field !== where && where) { if (Sim.isTank(u)) drove = true; else ran = true; g.userData.newTrail = u.trail || []; g.userData.fromField = g.userData.field; }
+      if (g && g.userData.field !== undefined && g.userData.field !== where && where) { if (!Sim.isTank(u)) ran = true; g.userData.newTrail = u.trail || []; g.userData.fromField = g.userData.field; }
       if (g) g.userData.field = where;
     }
     if (ran) Sound.play('run');
-    if (drove) Sound.play('tank');
     for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) arrange(st, x, y);
     drawSnags(st);
     drawTrains(st);
@@ -3956,6 +3964,7 @@ const Board = (() => {
     }
     if (view.stateChanged) shadowStale = true;
     const moving = glide(dt) | moveTrains(dt);
+    Sound.tanksDriving(tankDriving());   // the engine and tracks, for exactly as long as a tank is on the move (Steve)
     // (torn wire opens as its tank gets there)
     openWireReached();
     const hopping = moveHop(now);

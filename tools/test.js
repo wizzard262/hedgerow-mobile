@@ -5257,11 +5257,27 @@ check('2026-11-21 fix: a mine is heard going off, and a move stopped by a mine i
   mineMoveSound(g, { to: { id: u.id } });
   mineMoveSound(g, { to: { id: u.id } });
   assert(played.join() === 'run', `stopped in its own field it played ${played.join() || 'nothing'}`);
-  // (a tank that drove on into another field: updatePieces hears it)
+  // (a tank that drove on into another field: heard while it drives, tankDriving)
   mineMoveSound(g, { to: { id: tank.id } });
   assert(played.join() === 'run', `a tank that changed field was heard as well: ${played.join()}`);
   assert(pageCode('board3d.js', 'function startShots(st) {', 'mineMoveHeard = new Set();'), 'the moves heard are never reset');
   Sim.newGame(1);
+});
+
+check('a tank is heard for exactly as long as it drives, its tracks a real recording (Steve, v245)', () => {
+  // tankDriving: true only while a tank (not a lorry, not a man) is driving across the table
+  const make = vm.runInThisContext(`((pieces) => ${pageCode('board3d.js', 'function tankDriving() {', '\n  }')})`);
+  const piece = (tank, driving) => ({ userData: { tank, drives: { userData: { driving } } } });
+  assert(make({ a: piece(true, true) })() === true, 'a tank driving is not heard');
+  assert(make({ a: piece(true, false), b: piece(false, true) })() === false, 'a parked tank, or a lorry driving, is heard as a tank');
+  assert(make({ a: { userData: {} }, b: piece(true, true) })() === true, 'a driving tank among men is not heard');
+  // the table asks every frame, and the old one-off tank sound on changing field is gone
+  assert(pageCode('board3d.js', 'const moving = glide(dt)', 'Sound.tanksDriving(tankDriving());'), 'the table never says when tanks drive');
+  assert(!fs.readFileSync(path.join(__dirname, '..', 'js', 'board3d.js'), 'utf8').includes("Sound.play('tank')"), 'a fixed-length tank sound is still played on a move');
+  // the recording, looped while it drives, then dying away
+  const sound = fs.readFileSync(path.join(__dirname, '..', 'js', 'sound.js'), 'utf8');
+  assert(sound.includes("tracks: ['tracks.mp3']") && fs.existsSync(path.join(__dirname, '..', 'assets', 'audio', 'tracks.mp3')), 'the track recording is missing');
+  assert(sound.includes('tracks.loop = true') && sound.includes('function stopDriving'), 'the tracks do not loop until it stops');
 });
 
 check('2026-11-21 fix: a shaken marker waits for the shot that shook it to land', () => {

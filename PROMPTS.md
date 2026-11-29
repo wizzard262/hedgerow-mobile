@@ -2157,6 +2157,12 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Now a piece's menu (and its card) shows ⏭️ Skip turn only when it could skip and can neither lie in ambush nor take cover (`offersSkip` in sim.js): a captain part way through his rallies after a charge, say. The mortars, artillery and bomber keep their Skip turn on their own card. The robots are unchanged. How to play and the hint under the board say Ambush or Take cover instead
 - Assumptions: Skip turn is hidden, not greyed out, when it isn't on offer; staying hidden from enemy ambushes (the one thing Skip did that Ambush doesn't) is given up, as Steve chose. tools/check-page.js passes a piece with Ambush when there's no Skip turn. Tests: a new check; filtered runs (Skip, captain, menu, help, token, ambush, PaK) pass; no full run, balance run, screenshot or browser check (Steve)
 
+## 359. Real tank tracks, heard only while a tank drives (v245)
+
+- Steve: can you access the mp3 sound on the desktop (a tank track rattle); use it for the Hedgerow tanks; play it only long enough for the movement we need
+- Now the recording is `assets/audio/tracks.mp3` (`tracks` in sound.js's FILES). The table asks every frame whether any tank is driving (`tankDriving` in board3d.js, which `Sound.tanksDriving` hears): the first tank to set off starts the engine rumble and the tracks, looped from a random point; once the last one stops it all dies away in a third of a second. A tank stopped by a mine where it started gets a short burst (1.2 s). The made-up clanking stays only until the file has loaded
+- Assumptions: turning on the spot is silent (only driving across the table counts); lorries stay silent as before; several tanks moving at once share one sound; the recording's source is a guess from its file name (Pixabay), noted in assets/audio/CREDITS.md. Tests: a new check, then the quick checks; no balance run, screenshot or browser check (a sound change)
+
 ## Sessions
 
 | # | Date | Length | What we did |

@@ -1,6 +1,6 @@
 // Hedgerow: battle sounds. Real recordings (free to use, see assets/audio/CREDITS.md) for rifles, the two machine guns,
 // tank guns and explosions, with a deep thump added under the big ones; made on the spot with the Web Audio API for the
-// rest: bazookas, mortars and shells whistling in, men running, tanks driving. A battle goes on in the
+// rest: bazookas, mortars and shells whistling in, men running, tank engines (their tracks are a recording). A battle goes on in the
 // distance all the while. Future City Battle's pick-up for choosing a piece. Off until the first click (browsers
 // insist), and can be muted
 
@@ -55,6 +55,7 @@ const Sound = (() => {
     mg42: ['mg42a.mp3', 'mg42b.mp3'],
     boom: ['boom1.mp3', 'boom3.mp3'],
     bigBoom: ['boom2.mp3'],
+    tracks: ['tracks.mp3'],           // a tank's tracks rattling as it drives (Steve)
   };
   const recorded = {};
   const have = name => recorded[name] && recorded[name].length > 0;
@@ -272,49 +273,95 @@ const Sound = (() => {
         }
       }
     },
-    // A tank driving (Steve picked option B): a deep diesel rumble, felt more than heard, the engine slowly revving up and
-    // settling, and the heavy clank of the track links going round. No squeal
+    // A tank that doesn't get anywhere (a mine stops it where it started): a short burst of the driving sound
     tank(t) {
-      const dur = 2.8;
-      // The whole sound swells in and dies away
-      const out = ctx.createGain();
-      out.gain.setValueAtTime(0.0001, t);
-      out.gain.exponentialRampToValueAtTime(1, t + 0.3);
-      out.gain.setValueAtTime(1, t + dur - 0.7);
-      out.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      out.connect(bus);
-      // The engine: two low notes an octave apart, through a low-pass
-      const roar = ctx.createBiquadFilter(); roar.type = 'lowpass'; roar.frequency.value = 420; roar.Q.value = 2;
-      // Chugging: the volume pulsing with the cylinders, slowly at first, then a little faster
-      const chug = ctx.createGain(); chug.gain.value = 0.5;
-      roar.connect(chug); chug.connect(out);
-      const pulse = ctx.createOscillator(), depth = ctx.createGain();
-      pulse.frequency.setValueAtTime(8, t); pulse.frequency.linearRampToValueAtTime(12, t + 0.9);
-      depth.gain.value = 0.5;
-      pulse.connect(depth); depth.connect(chug.gain);
-      const engineNotes = [[31, 1], [62, 0.6]];
-      const parts = [pulse];
-      for (const [note, volume] of engineNotes) {
-        const osc = ctx.createOscillator(); osc.type = 'sawtooth';
-        // Revving up, then settling
-        osc.frequency.setValueAtTime(note * 0.85, t);
-        osc.frequency.linearRampToValueAtTime(note * 1.15, t + 0.9);
-        osc.frequency.linearRampToValueAtTime(note, t + dur);
-        const g = ctx.createGain(); g.gain.value = volume;
-        osc.connect(g); g.connect(roar);
-        parts.push(osc);
-      }
-      // The exhaust: a deep rumble of noise
-      const ex = ctx.createBufferSource(); ex.buffer = noiseBuf; ex.loop = true;
-      const exf = ctx.createBiquadFilter(); exf.type = 'lowpass'; exf.frequency.value = 220;
-      const exg = ctx.createGain(); exg.gain.value = 0.9;
-      ex.connect(exf); exf.connect(exg); exg.connect(chug);
-      parts.push(ex);
-      for (const n of parts) { n.start(t); n.stop(t + dur + 0.05); }
-      // The tracks: heavy links clanking round, lower and slower than before
-      for (let k = 0; k < 20; k++) noise(t + 0.2 + k * 0.12 + Math.random() * 0.03, 0.03, 800 + Math.random() * 600, 2, 0.13, 'bandpass');
+      const drive = startDriving(t);                          // the engine and the tracks…
+      stopDriving(drive, t + TANK_BURST);                     // …for a moment
     },
   };
+
+  // ---------- a tank driving, for exactly as long as one is moving on the table (Steve, v245) ----------
+  // A deep diesel rumble, felt more than heard (Steve picked option B), the engine revving up and settling, and the
+  // tracks rattling: a real recording, looped for as long as it drives. No squeal
+  const TANK_SWELL = 0.3;            // seconds to swell in when it sets off
+  const TANK_FADE = 0.35;            // seconds to die away once it stops
+  const TANK_BURST = 1.2;            // seconds of sound for a tank that sets off and doesn't get anywhere
+  let driving = null;                // the driving sound playing now, while any tank is moving
+
+  // Start the sound at time t; it plays until stopDriving. Returns what stopDriving needs
+  function startDriving(t) {
+    // The whole sound swells in (and later dies away) through one gain
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0.0001, t);
+    out.gain.exponentialRampToValueAtTime(1, t + TANK_SWELL);
+    out.connect(bus);
+    // The engine: two low notes an octave apart, through a low-pass
+    const roar = ctx.createBiquadFilter(); roar.type = 'lowpass'; roar.frequency.value = 420; roar.Q.value = 2;
+    // Chugging: the volume pulsing with the cylinders, slowly at first, then a little faster
+    const chug = ctx.createGain(); chug.gain.value = 0.5;
+    roar.connect(chug); chug.connect(out);
+    const pulse = ctx.createOscillator(), depth = ctx.createGain();
+    pulse.frequency.setValueAtTime(8, t); pulse.frequency.linearRampToValueAtTime(12, t + 0.9);
+    depth.gain.value = 0.5;
+    pulse.connect(depth); depth.connect(chug.gain);
+    const engineNotes = [[31, 1], [62, 0.6]];
+    const parts = [pulse];
+    for (const [note, volume] of engineNotes) {
+      const osc = ctx.createOscillator(); osc.type = 'sawtooth';
+      // Revving up, then settling
+      osc.frequency.setValueAtTime(note * 0.85, t);
+      osc.frequency.linearRampToValueAtTime(note * 1.15, t + 0.9);
+      osc.frequency.linearRampToValueAtTime(note, t + 2.8);
+      const g = ctx.createGain(); g.gain.value = volume;
+      osc.connect(g); g.connect(roar);
+      parts.push(osc);
+    }
+    // The exhaust: a deep rumble of noise
+    const ex = ctx.createBufferSource(); ex.buffer = noiseBuf; ex.loop = true;
+    const exf = ctx.createBiquadFilter(); exf.type = 'lowpass'; exf.frequency.value = 220;
+    const exg = ctx.createGain(); exg.gain.value = 0.9;
+    ex.connect(exf); exf.connect(exg); exg.connect(chug);
+    parts.push(ex);
+    // The tracks: the recording, looped, starting at a random point so no two drives sound the same
+    if (have('tracks')) {
+      const tracks = ctx.createBufferSource();
+      tracks.buffer = recorded.tracks[0];
+      tracks.loop = true;
+      const tg = ctx.createGain(); tg.gain.value = 0.9;
+      tracks.connect(tg); tg.connect(out);
+      tracks.start(t, Math.random() * tracks.buffer.duration);
+      parts.push({ start() {}, stop: when => tracks.stop(when) });   // (already started, mid-way through)
+    } else {
+      // (not loaded yet: heavy links clanking round, made up, for a couple of seconds)
+      for (let k = 0; k < 20; k++) noise(t + 0.2 + k * 0.12 + Math.random() * 0.03, 0.03, 800 + Math.random() * 600, 2, 0.13, 'bandpass');
+    }
+    for (const n of parts) n.start(t);
+    return { out, parts };
+  }
+
+  // Let the sound die away from time `at`, then stop it
+  function stopDriving(drive, at) {
+    const level = Math.max(0.0001, drive.out.gain.value);              // where the swell has got to
+    drive.out.gain.cancelScheduledValues(at);
+    drive.out.gain.setValueAtTime(level, at);
+    drive.out.gain.exponentialRampToValueAtTime(0.0001, at + TANK_FADE);
+    for (const n of drive.parts) n.stop(at + TANK_FADE + 0.05);
+  }
+
+  // Called every frame by the table: is any tank driving now? The sound starts as the first sets off and dies away as
+  // the last one stops, so it lasts exactly as long as the movement (Steve)
+  function tanksDriving(now) {
+    const canPlay = on && ctx && ctx.state === 'running';
+    if (now && !driving && canPlay) {                              // one's set off: start
+      bus = master;
+      driving = startDriving(ctx.currentTime + 0.01);
+      return;
+    }
+    if (!now && driving) {                                         // they've all stopped: die away
+      stopDriving(driving, ctx.currentTime);
+      driving = null;
+    }
+  }
 
   // The far-off battle: now and then guns rumbling, a machine gun, a few rifle shots, far away and muffled
   let battleTimer = null, bomberTimer = null;
@@ -353,9 +400,10 @@ const Sound = (() => {
 
   function toggle() {
     on = !on;
+    if (!on) tanksDriving(false);                                   // muted mid-drive: the tanks go quiet
     try { localStorage.setItem('hedgerow.sound', on ? 'on' : 'off'); } catch (e) { /* not remembered */ }
     return on;
   }
 
-  return { play, toggle, isOn: () => on, wake };
+  return { play, toggle, isOn: () => on, wake, tanksDriving };
 })();
