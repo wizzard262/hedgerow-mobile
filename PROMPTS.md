@@ -2169,6 +2169,12 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Now `fireSound` in sim.js gives the sniper team its own sound, 'sniper' (in hand to hand too), and `sniper` in sound.js plays one rifle recording, a little louder and deeper, then the same take twice more, fainter and duller each time (0.34 s and 0.78 s later), as the echo off the hedges. It ignores how many bases fire
 - Assumptions: the tracers on the table are unchanged (only the sound); the shot landing still sounds as before. Tests: a new check; filtered runs (sound, sniper, echo, heard) pass; no full run, balance run, screenshot or browser check
 
+## 361. The sniper's shot rings on instead of echoing (v247)
+
+- Steve: not so much an echo as a single shot can ring on for a bit
+- Now the shot plays once and goes on into a ringing tail (`ringTail` in sound.js, through a convolver): noise that dies away over about 2.2 seconds, getting duller as it fades, at a little over half the shot's loudness (`SNIPER_RING`). The two repeats are gone
+- Assumptions: the ring is made in code, not a recording; only the sniper rings on. Tests: the sniper check changed (one start, a ring that dies away); no full run, balance run, screenshot or browser check
+
 ## Sessions
 
 | # | Date | Length | What we did |

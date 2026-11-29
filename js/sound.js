@@ -58,6 +58,28 @@ const Sound = (() => {
     tracks: ['tracks.mp3'],           // a tank's tracks rattling as it drives (Steve)
   };
   const recorded = {};
+
+  // The sniper's shot ringing on (Steve): a burst of noise that dies away, darker as it goes; used as a room the shot
+  // rings in. Made once, the first time it's needed
+  const SNIPER_RING = 0.55;          // how loud the ringing is against the shot
+  const RING_SECONDS = 2.2;          // how long it takes to die away
+  let ringBuf = null;
+  function ringTail() {
+    if (ringBuf) return ringBuf;
+    const n = Math.floor(ctx.sampleRate * RING_SECONDS);
+    ringBuf = ctx.createBuffer(2, n, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = ringBuf.getChannelData(ch);
+      let dark = 0;                                                  // the noise, smoothed more and more as it fades (duller)
+      for (let i = 0; i < n; i++) {
+        const age = i / n;                                           // 0 at the shot, 1 when it's gone
+        const smooth = 0.1 + age * 0.85;                             // how much each sample leans on the last
+        dark = dark * smooth + (Math.random() * 2 - 1) * (1 - smooth);
+        d[i] = dark * Math.pow(1 - age, 3);                          // dying away
+      }
+    }
+    return ringBuf;
+  }
   const have = name => recorded[name] && recorded[name].length > 0;
 
   // One take of a recording (picked at random), at a volume and speed (slower is deeper), into the master or `out`
@@ -211,23 +233,25 @@ const Sound = (() => {
         if (!playFile('rifle', w, 0.5 + Math.random() * 0.3, 0.92 + Math.random() * 0.16)) shot(w, 0.8 + Math.random() * 0.2);
       }
     },
-    // The sniper (Steve, v246): one shot, a little louder and deeper than a rifleman's, and its echo coming back off
-    // the hedges twice, fainter and duller each time
+    // The sniper (Steve, v246): one shot, a little louder and deeper than a rifleman's, that rings on for a moment
+    // after it (Steve: not an echo, the one shot ringing on), dying away over about two seconds
     sniper(t) {
-      const echoes = [[0, 0.95, 20000], [0.34, 0.28, 1800], [0.78, 0.11, 900]];   // [seconds after, loudness, how bright]
+      const out = bus;                                                 // where it goes (close, or the far-off battle)
+      const ring = ctx.createConvolver(); ring.buffer = ringTail();    // the ringing: the shot smeared out and dying away
+      const ringLevel = ctx.createGain(); ringLevel.gain.value = SNIPER_RING;
+      ring.connect(ringLevel); ringLevel.connect(out);
       if (have('rifle')) {
-        const take = recorded.rifle[Math.floor(Math.random() * recorded.rifle.length)];   // one take, the same each time it comes back
-        for (const [after, loud, bright] of echoes) {
-          const src = ctx.createBufferSource(); src.buffer = take; src.playbackRate.value = 0.9;
-          const dull = ctx.createBiquadFilter(); dull.type = 'lowpass'; dull.frequency.value = bright;
-          const g = ctx.createGain(); g.gain.value = loud;
-          src.connect(dull); dull.connect(g); g.connect(bus);
-          src.start(t + after);
-        }
+        const take = recorded.rifle[Math.floor(Math.random() * recorded.rifle.length)];   // one take of a rifle
+        const src = ctx.createBufferSource(); src.buffer = take; src.playbackRate.value = 0.9;   // a touch deeper
+        const g = ctx.createGain(); g.gain.value = 0.95;
+        src.connect(g); g.connect(out);                                // the shot itself…
+        g.connect(ring);                                               // …and ringing on after it
+        src.start(t);
         return;
       }
-      // (not loaded yet: a made-up shot, and fainter ones for the echo)
-      for (const [after, loud] of echoes) shot(t + after, 1.1 * loud);
+      // (not loaded yet: a made-up shot, ringing on the same way)
+      bus = ring; shot(t, 0.6); bus = out;
+      shot(t, 1.1);
     },
     // The American .50 cal (Steve): a steady chug, about ten rounds a second
     // (Steve: five rounds, as the table shows five tracers)
