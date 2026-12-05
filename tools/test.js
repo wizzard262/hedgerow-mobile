@@ -5734,8 +5734,19 @@ check('2026-11-21 fix: a machine-gun team can move and lie in ambush on the same
   assert(move.includes('ambushAfterMoving(st, u)'), 'the computer\'s MG does not lie in ambush after moving');
   // Its card says it does
   const card = pageCode('ui.js', 'const mgAmbush = ', ';');
-  assert(card.includes('lies in ambush by itself') && pageCode('ui.js', 'const mgAmbush = ', '[strength, dice, armour, mgAmbush, where, status]'), 'the card says nothing of it');
+  assert(card.includes('lies in ambush by itself') && pageCode('ui.js', 'const mgAmbush = ', '[strength, dice, armour, mgAmbush, where]'), 'the card says nothing of it');
   Sim.newGame(1);
+});
+
+check("2026-12-05: the card's state sits beside the piece's name, its facts in columns, and New game is never covered", () => {
+  // The state pill (Ready, Moved, Shaken) goes on the name line, not among the facts
+  const name = pageCode('ui.js', "box.append(el('div', 'name', `${u.name}", ');');
+  assert(name.includes('${status}'), 'the state is not beside the name');
+  // The facts flow into columns, each wrapping in its own column
+  const page = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert(/#card \.stats \{[^}]*columns: \d+px/.test(page), 'the facts are not in columns');
+  // The buttons set the brand's width, so the card beside it can't cover New game
+  assert(/\.brand \{ width: min-content;/.test(page) && /\.brand \.top \.links \{ width: max-content;/.test(page), 'the brand is narrower than its buttons');
 });
 
 check('2026-11-23: the opponent guns can be looked at: their state this round, and no orders', () => {

@@ -727,7 +727,8 @@ const UI = (() => {
     const armour = Sim.isTank(u) ? `🛡️ Armour +${Sim.armourOf(u)}` : '';
     const inCover = `Taking cover: +2 cover; ${u.kind === 'captain' ? 'no rallies until next round' : 'the captain can get it up'}`;
     const status = statePill(u, inCover, 'Shaken: +1 to hit, half moves');
-    box.append(el('div', 'name', `${u.name}${u.quality === 'elite' ? ' ★' : ''}`));
+    // Its state (Ready, Moved, Shaken…) beside its name, so the facts below get the room (Steve, 2026-12-05)
+    box.append(el('div', 'name', `${u.name}${u.quality === 'elite' ? ' ★' : ''} ${status}`));
     // Elite troops say so (Steve): Rangers or Fallschirmjäger, one less needed to hit
     const eliteName = u.side === 'de' ? 'Fallschirmjäger' : Sim.armyOf(st) === 'us' ? 'Rangers' : 'Guards';
     const elite = u.quality === 'elite' ? ` · <b class="elite">Elite</b> (${eliteName}: −1 to hit)` : '';
@@ -735,7 +736,7 @@ const UI = (() => {
     // (no "hedge cutters" here, Steve 2026-11-27: every tank drives through hedges)
     box.append(el('div', 'sub', `${nation}${kindName(u)}${elite}`));
     const where = `📍 At ${Sim.placeName(u.at)}`;
-    box.append(el('div', 'stats', [strength, dice, armour, mgAmbush, where, status].filter(Boolean).map(s => `<span>${s}</span>`).join('')));
+    box.append(el('div', 'stats', [strength, dice, armour, mgAmbush, where].filter(Boolean).map(s => `<span>${s}</span>`).join('')));
     // Aboard a boat, or a lorry driving itself: no orders to give
     const own = ownWay(u);
     if (own) box.append(el('div', 'sub', own));
