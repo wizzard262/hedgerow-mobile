@@ -131,14 +131,18 @@
   .modal[hidden] { display: none; }
   .modal .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; max-width: 620px; max-height: 88vh; overflow-y: auto; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
   .modal h2 { font: 20px "Special Elite", monospace; color: var(--accent); margin: 0 0 10px; }
-  /* How to play: wide, the rules in two columns, all on the screen at once (Steve: no scrolling) */
+  /* How to play: wide, the rules in columns, all on the screen at once (Steve: no scrolling) */
   #help .card { width: 96vw; max-width: 1500px; max-height: 96vh; overflow: hidden; padding: 14px 20px; font-size: 12.5px; line-height: 1.35; }
   #help .card p { margin: 0 0 6px; }
-  #help ul { columns: 2; column-gap: 28px; margin: 0; }
-  /* How to play in two tabs (Steve, 2026-11-16: no scrolling): the rules, and the battles */
+  /* Short bullets under a heading for each subject (Steve, 2026-12-10); only the outer list is in columns */
+  #help .help-tab > ul { columns: 3; column-gap: 28px; margin: 0; padding: 0; list-style: none; }
+  #help .help-tab > ul > li { break-inside: avoid; margin: 0 0 .7em; }
+  #help .help-tab > ul > li > b { color: var(--accent); }
+  #help .help-tab li ul { margin: .15em 0 0; padding-left: 1.5em; }
+  #help .help-tab li li { margin: 0 0 .1em; }
+  /* How to play in three tabs (Steve, 2026-11-16: no scrolling): the rules, the details and the battles */
   .help-tabs { margin-left: 14px; display: inline-flex; gap: 6px; vertical-align: middle; }
   .help-tabs button { font: 13px Georgia, serif; padding: 3px 10px; }
-  #help li { break-inside: avoid; margin: 0 0 4px; }
   #help .buttons { margin-top: 6px; }
   .modal ul { padding-left: 18px; }
   .modal li { margin: 4px 0; }
@@ -196,7 +200,7 @@
 <aside id="panel">
   <div class="brand">
   <div class="top">
-    <h1>HEDGEROW <span id="ver" style="font-size:11px;color:var(--muted);letter-spacing:0">v251</span> <a id="prompts-link" href="prompts.html" target="_blank" rel="noopener" title="How the game was made, prompt by prompt">Prompts</a></h1>
+    <h1>HEDGEROW <span id="ver" style="font-size:11px;color:var(--muted);letter-spacing:0">v252</span> <a id="prompts-link" href="prompts.html" target="_blank" rel="noopener" title="How the game was made, prompt by prompt">Prompts</a></h1>
     <div class="links"><button id="gfx-btn" title="Graphics: Fast for slower computers, or Detailed. Click to swap">⚡ Fast</button><button id="sound-btn" title="Sound on or off">🔊</button><button id="help-btn">How to play</button><button id="new-btn">New game</button></div>
   </div>
   <div id="clock"></div>
@@ -243,69 +247,239 @@
   <div class="card">
     <h2>Hedgerow <span class="help-tabs"><button data-tab="rules" class="on">How to play</button><button data-tab="details">Seeing, cover and dice</button><button data-tab="battles">The battles</button></span></h2>
     <div class="help-tab" data-tab="rules">
-    <p>Tuesday 11 July 1944, Normandy. Your American rifle company must fight through the bocage, field by field, and take a village three fields in from the German end of the board (Saint-Jean or La Haye: it changes each game), then hold it for the whole of the next round, or destroy every German on the field. Taken at the end of a round, it must stay held after every move of the next: a rifle platoon or the captain of yours in it and no Germans. Lose it at any moment and it must be taken and held all over again. The game is played in rounds; there is no limit for now. The moment one side has no pieces left, the game is over (the round isn't finished); if one mission or bomb takes the last of both sides, it is a draw. You lose at once if you truly can't win: no rifle platoon and no captain left to take the village, and a German piece that nothing you have left, shells included, could destroy. A German garrison holds the village; more Germans march up from the east.</p>
     <ul>
-      <li>👥 <b>Pieces</b>: your company: three rifle platoons (three sections of three men each, moving together), the captain, machine-gun and bazooka teams, a sniper, and two tanks: a Sherman 75mm and a Sherman 76mm, with the longer gun, better against tanks. 1st Platoon is elite, and so is the Germans' 1. Fallschirmjäger-Zug: an elite piece has a gold band round the edge of each of its bases, its men look the part (and a ★ after its name): 1st Platoon are Rangers in brown, with the orange diamond on their helmets; the Fallschirmjäger wear the paratrooper's camouflage smock and black helmet. The other Germans are in field grey. Elite troops need one less to hit, in shooting and hand to hand. Your bases are green, the Germans' brown. The Germans: Fallschirmjäger platoons, MG 42 and Panzerschreck teams, a PaK 40 gun with its crew of three (it turns to face whatever it fires at), a Panzer IV and a Panther in panzer grey (the Panther's armour needs one more to hit, by shot or shell; every tank's armour shows in its panel and on the red label), and their captain with a red flag, who rallies their shaken pieces. Both captains can be shot and shelled like anyone else (a small target): one wound and he's gone.</li>
-      <li>🔄 <b>Human or robot</b>: the game starts by asking who commands each side, and <b>New game</b> asks again. Two humans share the screen and take turns token by token: a piece under fire is asked Stand fast or Take cover by the other player. Two robots play it out while you watch, a draw after 30 rounds. <b>Playing the Germans</b>: As the Germans you win by destroying every American piece on the table; their mortars, artillery and bomber off the table don't count. You also win as soon as nothing they have left, shells and bombers included, could ever destroy one of your pieces (say, your last tank against riflemen only), or as soon as they have no rifle platoon or captain left to take the village and nothing you have left can hurt what they still have (say, only a tank left and no anti-tank weapon, mortars, artillery or bomber of yours); on the beach, as soon as nothing of yours can hurt what they have left. You lose if a rifle platoon or the captain of theirs takes the village and holds it for the whole of the next round, with no Germans left in it, or if every German is destroyed. The computer plays the Americans and attacks. Everything else in these rules works the same, the other way round: your pieces fight with German weapons and your mortars drop on one piece, not a whole field.</li>
-      <li>📋 <b>The bag</b>: each round a token goes in a blind bag for every piece on the table: green with a gold star for yours, grey with a black cross for the Germans', and one black timer token (a white sand-glass): when the timer is drawn the round ends there and then, whoever has still to move (it is never the first token out). Tokens are drawn one at a time; on yours, pick one piece and give it its move (or Ambush or Take cover in its menu); on theirs, a German piece moves. A piece destroyed, or one that loses its move, takes a token out. When the bag is empty the next round starts. The tokens left are shown in the bar at the bottom (the timer between the two sides'); the one drawn flies onto the table above that side's artillery and stays there until its move is over. Your mortars, artillery and bomber each have a token too, while they have rounds or a run left (with none left, they come out of the bag): on one of your tokens, firing them or flying the bomber uses it. Your mortars, artillery and bomber can <b>Skip turn</b> to keep their rounds for later; a piece has Skip turn in its menu only when it can neither lie in ambush nor take cover, as those are always better (a captain part way through his rallies, say): it gives up its move this round and the token is used. Two choices on the New game screen, under the sides, change the bag for both sides alike: <b>Timer token</b> <i>Left out</i> takes the timer out, so every round runs until the bag is empty; <b>Turns</b> <i>I go, you go</i> takes the luck out of the draw: the side with fewer tokens goes first (a coin toss if level), then the sides take a token each in turn, and once one side has none left the other carries on until its tokens are done (the timer, if it is in, can still end the round). Both are remembered on this computer. Click off the table to put down a gun or the bomber you have picked.</li>
-      <li>🔍 <b>Looking at a German piece</b>: click it to ring it and see its card in the bottom panel. Every card has a picture of the piece.</li>
-      <li>🖱️ <b>Picking a piece</b> shows where it can go straight away (picking the captain also puts a blue target on every piece he can rally, himself too: click one to rally it; with nobody to rally there is no Rally; after he moves or fires, his menu opens again with Rally if he can still rally someone): red-hatched fields are a Move &amp; shoot (it moves there, then fires), the other marked fields a Charge. Click the field (where in it you want to stand) and that's the action. The menu by the piece has the rest.</li>
-      <li>🎲 <b>Actions</b> (click a piece for its menu): <b>Charge</b>: up to three fields (bazooka and Panzerschreck teams four), without shooting, and through a field of your own pieces on the way, but not through a village or hamlet (only rifle platoons fight hand to hand, if Germans hold the field it ends in; a tank can't fight hand to hand: it drives in on men and they fall back to a field away from it, or are overrun if they have nowhere to go), <b>Move &amp; shoot</b> (up to two fields, bazooka and Panzerschreck teams three, submachine guns (the captain, the SMG sections) as far as a Charge, three, to a red-hatched field from where it will have someone to fire at, then fire needing one more; machine guns can't fire on the move: they Charge to a new spot, then fire), <b>Shoot</b> (full dice), and the captain's <b>Rally</b>: not his move, he rallies twice a round if he stays put or charges, in any order (two then the charge, one either side of it, or the charge then two), once if he shoots or moves and shoots (before or after it), himself included. After two rallies only a charge is left. To stop before using them all, pick Skip turn in his menu. He can Charge, Move &amp; shoot and Shoot too, with his submachine gun: three dice, at close range only (four areas away or nearer); he can't shoot further than that. There is no plain move: to move without shooting, Charge.</li>
-      <li>🪤 <b>Ambush</b>: in its menu, any piece can lie in ambush instead of moving (a circle of red and yellow stripes pulses under it). It fires as soon as an enemy moves or shoots in its sight and can be hit on 6 or less, anywhere along the enemy's move. Pieces already in sight when it goes in aren't fired on until they move or shoot. If the enemy isn't killed it carries on with its move, its charge or its shot, even shaken or short of a section. An ambush fires once, and ends with the round. A machine-gun team can't fire after moving, but whenever it moves (a Charge, or to another place in its field) it lies in ambush there by itself, on the same go. So do the anti-tank guns (the PaK 40 and the Bofors after moving, the 88 after turning). Firing gives it away: an enemy ambush that can see it fires on it in turn.</li>
-      <li>✈️ <b>The bomber</b>: each side has one, a B-17 or a Ju 88, parked below its mortars with its own token, and one run a game; on some maps only one side has a bomber, and in Crossroads town neither. Pick it and a compass spins over the middle of the board, where the timer stops, then fades away once it has settled: that is the way it flies this round (pick it again and it spins to the same direction). Point anywhere on the board to see its line, and click: it flies in from off the table on a straight line through that field and off the other side. Every field it passes over with a piece in it gets a bomb on each piece, yours too: one die, 5 or more (cover, armour and taking cover add as they do against shells), and a hit does what a mortar's does. Skip turn keeps the run for another round.</li>
-      <li>💣 <b>Fire support</b>: your 81 mm mortars and 105 mm artillery stand off the board behind your back line (left), the Germans' behind theirs (right). Click your mortars or artillery on the table to use them, like any other piece: on one of your tokens, Fire (or Skip turn). Their rounds fly from there, and the pile of rounds beside each shows how many shots it has left. Artillery also falls on the fields round the target, on your own pieces too (the target warns you). A tank takes one die from either: from artillery it counts as any other hit; from mortars it only shakes the tank, or knocks it out if it is already shaken. The Germans have mortars and artillery too, and their rounds are piled the same way. Rounds never come back: once a gun has fired its last, it is out of the game for good.</li>
-      <li>⚔️ <b>Hand to hand</b>: a charge into a field the enemy holds is a fight to the finish. The two sides strike in turn, the attacker first: every base still standing rolls a die (3+, the attacker one more against men behind the hedge it crossed or in houses; elite one less), and each hit takes a base off the other side. The survivors fight on until only one side is left; the attacker takes the field if it wins. Every piece in the defenders' field fights, even one that has moved or is taking cover. A shaken piece needs one more to hit in the fight, as when shooting, and winning the fight clears it: the winners are no longer shaken. On the table each blow is shown in turn: the striking side lunges, Hit! or Miss rises for each die, and each base lost drops away.</li>
-      <li>🛡️ <b>Tanks</b> go one field further on a Charge or a Move &amp; shoot if they start, stay and end on road or lane, or a mix of both, not when shaken. They can't be hurt by rifles or machine guns: only bazookas, Panzerschrecks, anti-tank guns, other tanks and the artillery can knock them out, and infantry can't charge a field held only by tanks. A tank firing on men hits every piece on foot in that field, like a mortar.</li>
-      <li>🟢 <b>Who can move</b>: a green ring under a piece means it can still move this round; an American piece that has finished its move turns light green, a German one grey.</li>
-      <li>😵 <b>Shaken</b> (a red ! token on the edge of its base, or on a tank's back deck): a piece that is hit is shaken. It can still act, but it needs one more to hit, and it moves and charges only half as far (at least one field). Only a rally clears it, and a rally always works: the piece can use its move to rally itself, or the captain can rally it, up to three fields away. It stays shaken through the end of the round and through a fight. A hit on a piece already shaken kills: a section, a team or a tank lost.</li>
-      <li>☂️ <b>Taking cover</b>: when one of your pieces (not a tank) is fired on, a word bubble by it asks: <b>Stand fast</b> or <b>Take cover</b>. Taking cover: its men get down where they are (they crouch on the table), and every shot or shell at it needs two more for the rest of the round ("+2 take cover" on the red label; its panel says +2 cover; the sniper's shots too). The shot still happens; if that puts the score at 7 or more it is a Hail Mary. It uses up its move this round, and the cover wears off next round; the captain can get it up sooner (Rally, up to three fields away). A captain in cover can't rally anyone, himself included, until it wears off. Any piece that can take cover can also do it on its own token, without being fired on (☂️ <b>Take cover</b> in its menu, instead of moving: handy when holding the goal). A piece that has already moved this round can't take cover. Nobody can take cover from mortars, artillery or bombs, and you are not asked: a piece already down from an earlier shot keeps its +2 against them. A shaken German rallies itself the same way, unless it has a shot and its captain is near. The Germans take cover too, when it is wise: a shaken piece as soon as a hit is likely, a weakened one against a fair volley, a whole one only against a heavy one. Holding the goal with nothing better to do, a computer's platoon or captain takes cover if an enemy could fire on it.</li>
+      <li>🎯 <b>Goal</b><ul>
+        <li><b>Americans</b>: take the village with a rifle platoon or the captain, then hold it through the whole next round</li>
+        <li>Or destroy every German piece</li>
+        <li><b>Germans</b>: destroy every American piece on the table</li>
+        <li>A side that can no longer win loses at once</li>
+        <li>There is no limit on rounds</li>
+      </ul></li>
+      <li>👥 <b>The pieces</b><ul>
+        <li>Rifle platoons, a captain, machine-gun and bazooka teams, a sniper and tanks</li>
+        <li>American bases are green, German ones brown</li>
+        <li><b>Gold band and ★</b>: elite, so they need 1 less to hit</li>
+      </ul></li>
+      <li>🔄 <b>Human or robot</b><ul>
+        <li>New game asks who commands each side</li>
+        <li>Two humans share the screen; two robots fight while you watch</li>
+      </ul></li>
+      <li>📋 <b>Each round</b><ul>
+        <li>Every piece puts a token in a blind bag; they come out one at a time</li>
+        <li><b>Your token</b>: pick any piece that hasn't moved and give it an order</li>
+        <li><b>Their token</b>: one of their pieces moves</li>
+        <li><b>Black sand-glass</b>: the round ends at once</li>
+        <li>New game can leave the sand-glass out, or make it "I go, you go"</li>
+      </ul></li>
+      <li>🖱️ <b>Giving orders</b><ul>
+        <li>🟢 Click a piece with a <b>green ring</b>: its moves and its menu show</li>
+        <li>🟥 <b>Red hatching</b>: move there and shoot</li>
+        <li><b>Crossed red</b>: a shot at close range. <b>Pale red</b>: only a Hail Mary</li>
+        <li><b>Other marked fields</b>: charge there</li>
+        <li>Click the exact spot where it should stand</li>
+        <li>🔍 Click an enemy piece to see its card</li>
+      </ul></li>
+      <li>🎲 <b>Orders</b><ul>
+        <li><b>Charge</b>: up to 3 fields, no shooting</li>
+        <li><b>Move &amp; shoot</b>: up to 2 fields, then fire, needing 1 more to hit</li>
+        <li><b>Shoot</b>: stay put and fire</li>
+        <li>🪤 <b>Ambush</b>: wait, then fire once at an enemy that moves or shoots in sight, this round only</li>
+        <li><b>Take cover</b>: 2 more needed to hit you this round</li>
+        <li>Bazooka and Panzerschreck teams go 1 field further</li>
+        <li>Machine guns can't move and fire: they move, then lie in ambush</li>
+      </ul></li>
+      <li>😵 <b>Shaken (red !)</b><ul>
+        <li>Any hit shakes a piece, and half the time kills a section, team or tank too</li>
+        <li>A hit on a shaken piece always kills</li>
+        <li>Shaken: 1 more needed to hit, and it moves half as far</li>
+        <li>To clear it, the piece rallies itself (its move), the captain rallies it, or it wins hand to hand</li>
+      </ul></li>
+      <li>🎖️ <b>The captain</b><ul>
+        <li>Rallies pieces up to 3 fields away, himself too: click a <b>blue target</b></li>
+        <li>Twice a round, or once if he shoots</li>
+        <li>His gun only reaches close range</li>
+        <li>One wound and he's gone</li>
+      </ul></li>
+      <li>☂️ <b>Under fire</b><ul>
+        <li>You're asked: <b>Stand fast</b> or <b>Take cover</b></li>
+        <li>Taking cover uses the piece's move, so it can't if it has already moved</li>
+        <li>Tanks can't, and nobody can from shells or bombs</li>
+      </ul></li>
+      <li>⚔️ <b>Hand to hand</b><ul>
+        <li>Rifle platoons only: charge into a field with enemy men in it</li>
+        <li>Each side strikes in turn, attacker first, until one is gone</li>
+        <li>A die for each base: 3+ kills a base</li>
+        <li>The attacker needs 1 more over a hedge or into houses</li>
+      </ul></li>
+      <li>🛡️ <b>Tanks</b><ul>
+        <li>Rifles and machine guns can't hurt them</li>
+        <li>Mortars and bombs only shake them, but kill a shaken one</li>
+        <li>A shot at men hits every piece on foot in that field</li>
+        <li>Men fall back when a tank drives in; with nowhere to go, they're lost</li>
+        <li>1 field further if the whole move is on road or lane</li>
+      </ul></li>
+      <li>💣 <b>Mortars and artillery</b><ul>
+        <li>Click them on one of your tokens, then a target one of your pieces can see</li>
+        <li>Artillery also hits the fields around it, <b>your pieces too</b></li>
+        <li>Rounds never come back: <b>Skip turn</b> saves them</li>
+      </ul></li>
+      <li>✈️ <b>The bomber</b><ul>
+        <li>One run a game, the way the compass points</li>
+        <li>Bombs every piece along its line, <b>yours too</b>: 5+ hits</li>
+      </ul></li>
     </ul>
     </div>
     <div class="help-tab" data-tab="details" hidden>
     <ul>
-      <li>👁️ <b>Who can shoot whom</b>: along a line of sight over open fields and lanes. Seeing has no limit: any piece (moved this round or not) sees the whole length of the board where nothing blocks the view, and that is enough to call the mortars or artillery onto a piece: one of your pieces must have a line of sight to that very piece, so standing next to it across a hedge is not enough; shooting with its own weapon reaches only so far (below). Villages, hamlets and orchards can't be seen through, but a piece in one can see out and be seen, wherever it stands in it (they are all cover, below). A line just touching the corner of one gets by only for a piece in a corner area at that very point (both +1), as at a hedge end. From outside, a piece sees into a village, hamlet or orchard field at any angle or distance, along any straight line that reaches it (those inside keep their cover, and see out the same way); it never sees through a field like that, so one next to it hides what lies behind it. Sight runs in straight lines between the middles of areas (each field is 3×3 areas). Each hedge is three thirds, one against each edge area beside it: a third blocks a line that crosses it unless the shooter or the target stands in an area touching that third (a target touching it is in cover, +1). Two fields corner to corner see each other along the 45° line through their shared corner (villages, hamlets and orchards too), and the line runs on corner to corner to the edge of the board; but past a hedge ending at such a corner only a piece standing in a corner area at that very point sees, and then the hedge gives both +1 cover, unless either of them touches that hedge at the corner. A big piece sees and is seen from whichever of its areas does best. How far: rifles 4 fields (long range beyond 2), machine guns and the PaK 6 (long range beyond 4), tanks 7 (long range beyond 4), bazookas and Panzerschrecks 4 (long range beyond 1); one more is needed on the dice at long range. The sniper sees as far as the board goes, and neither cover nor range helps his target (only taking cover does: +2 against him too). A tank blocks every line of sight through the areas it stands in (both sides); past a tank's corner only a piece in an area touching that corner sees, along the 45° line, and both get +1 cover unless either is right beside that side of the tank. Red targets show who a piece can hit, with the score its dice need.</li>
-      <li>🌳 <b>Lining a hedge</b>: a piece stands at one of nine places in its field: a corner, the middle of an edge, or the centre. Where you click in a field is where it goes, if no other piece is there (the nearest free place otherwise). Against an edge it lines that hedge; in a corner it lines both; in the centre it is in the open. While you choose, a green bar shows the hedge it would line (cover). Across a hedge: a piece lining it can fire through; a piece in the open can only fire at an enemy who lines it, needing one more on the dice; two pieces in the open can't see each other; two both lining it fire at each other needing one more. To move to another place in its own field, Charge and click there in its own field (green): its move for the round.</li>
-      <li>🧍 <b>Sharing a field</b>: every field is nine areas, three by three: the middle, four edges and four corners. Most pieces take one area; the PaK 40 two side by side (it can't leave its field, or in a village of two or four fields it can go anywhere in that village, but on its token it can move to another place, facing out of the area you click, one of eight ways (to the middle, the way it came from): that is its move, and it can't fire after, but it lies in ambush there by itself on the same go); a tank, or a rifle platoon of two or three sections, four in a block: a corner, the two edges beside it and the middle; or it stands in the middle of the field, keeping the four edges clear round it (only the corners left for others) and touching no hedge, so it is hidden from pieces across the hedges unless they touch them (a platoon down to one section takes one area). Pieces share a field as long as their areas don't overlap, so one big piece a field. A piece in any of the eight areas round the edge lines the hedges it is against (a big piece in a corner block lines the two of its corner). Click the area to go to; a piece can also move to another area of its own field: that is its move, and it may fire after with nothing more needed for moving, as it has stayed in its field (not a machine gun, nor a captain with no shot left), or lie in ambush instead. Only hand-to-hand fighting brings both sides into the same field.</li>
-      <li>🏘️ <b>Villages and hamlets</b>: small houses along every side of the field, pieces in the yard between them. Houses are hard cover: two more needed to hit anyone there. Only a rifle platoon or the captain takes the village: when one can reach it, the village field shows blue hatching.</li>
-      <li>🔊 <b>Sound</b>: bombers droning over now and then, rifles, the American .50 cal and the German MG 42, bazookas, tank guns, mortar bombs and shells whistling in, men running, tanks driving, and a battle going on in the distance. The 🔊 button in the bar at the bottom turns it all off.</li>
-      <li>✂️ <b>Barbed wire</b> closes some gaps between fields: only tanks get through it, rolling over it and tearing it open, and one time in three the tank gets snagged and stops half way through, the wire stretched round it; next turn it carries on. The torn wire stays on the table, dragged aside with a gap in the middle, and stops nobody from then on. Men can't cut wire: they must go round, or wait for a tank to tear it open.</li>
-      <li>🌳 <b>Hedges</b>: none grow round villages, hamlets or orchards. men climb over a hedge bank as they move (they hop up over it on the table), which uses one more move (the hedge stays); tanks drive straight through, leaving a gap. Charging across a hedge at Germans behind it is allowed, but they fight back hard.</li>
-      <li>🔥 <b>Wrecks</b>: a knocked-out tank burns and stays where it died, black and scorched. It blocks the view through the three squares it takes (a corner and the two edges beside it), and past its corner a piece touching that corner sees along the 45° line, both +1, as with a live tank. The middle stays free, so a full platoon or a tank can still come in at the opposite corner. A second wreck in a field clears the older one away.</li>
-      <li>🟥 <b>Red hatching</b> shows the areas a piece can move to and still fire. Crossed: a shot at close range. <b>Weak, pale red: a Hail Mary is the only shot from there</b> (a 6, then another 6), close or not.</li>
-      <li>🎲 <b>Dice</b>: every shot rolls six-sided dice by the target: 3 or more hits (4 or more for mortars and artillery). Anyone who shoots rolls at least one die. A small gun (the 2 cm of the Panzer II and Sd.Kfz. 231, the M8's 37 mm) needs one more against any tank. Rifles, machine guns, submachine guns and snipers only shake a crewed gun (the PaK, the 88): a hit on one already shaken kills it, as everywhere, except the sniper's: he can only ever shake a crewed gun, never kill it. One more is needed for each of: a target in cover (lining a hedge; in an orchard, or a tank in a village or hamlet; two more for men in a village or hamlet: houses are hard cover; against mortars and artillery any of these is just one more; and none at all from a village, hamlet or orchard when the shooter is in the very same field), a small target (two men or fewer: the sniper, a bazooka team, the captain; not an MG team, which is three), long range, firing on the move, and the shooter being shaken. A shot that would need 7 or more is a <b>Hail Mary</b>: any die that throws a 6 throws again, and only a second 6 hits (about 3%). It says HAIL MARY on the red label, for shots, mortars and artillery alike. Elite troops need one less; the Panther's armour one more. <b>Close range</b>: one less for every shot at a target four areas away or nearer, in a straight line between the nearest areas of the two pieces (a field is three areas across, so about a field and a third); not mortars, artillery or bombs. A 1 always misses, however good the shot. On a Move &amp; shoot, crossed red hatching marks the areas where it would have a shot at close range. Bazookas, Panzerschrecks, the PaK and tank guns kill men with every hit (a tank's machine guns don't: their hits are a coin toss like anyone's). Every hit shakes the target, and a coin toss says whether it wounds as well (a section, a team or a tank lost). A hit on a piece already shaken kills. A rifle platoon loses at most one section to one shot, mission or bomb, however many hits; only hand to hand can take more. The dice of every attack (shots, shells and hand to hand, both sides) land on the table right beside that side's drawn token (the star or the cross) once the attack has struck, the newest at the bottom, level with the token, and older ones above it while there is room, each with a tag saying who rolled, the score needed and the hits: hits glow yellow, misses are dimmed.</li>
-      <li>🧩 <b>The table</b>: 28 mm-style models: three men to a round section base, three sections to a platoon; one tank to a tank unit. The men are bigger models (1:54) than the tanks (1:76), and the houses small, about as tall as a figure.</li>
+      <li>🎲 <b>To hit</b><ul>
+        <li>Each die needs <b>3+</b> (mortars and artillery 4+). A 1 always misses</li>
+        <li>The <b>red label</b> on a target shows the score you need</li>
+        <li><b>7 or more is a Hail Mary</b>: a 6, then another 6</li>
+        <li>A platoon loses at most one section to a shot, shell or bomb</li>
+      </ul></li>
+      <li>➕ <b>Harder to hit</b><ul>
+        <li><b>1 more for each</b>: cover, long range, firing on the move, a shaken shooter, a small target (1 or 2 men), a Panther's armour</li>
+        <li><b>2 more</b>: men in houses, or a piece taking cover</li>
+        <li>Against shells, houses count as 1, not 2</li>
+      </ul></li>
+      <li>➖ <b>Easier to hit</b><ul>
+        <li><b>1 less</b>: close range (4 areas or nearer, not for shells or bombs)</li>
+        <li><b>1 less</b>: elite troops</li>
+      </ul></li>
+      <li>📏 <b>How far they shoot, in fields</b><ul>
+        <li>Rifles: <b>4</b> (long range beyond 2)</li>
+        <li>Machine guns and the PaK: <b>6</b> (beyond 4)</li>
+        <li>Tanks: <b>7</b> (beyond 4)</li>
+        <li>Bazookas and Panzerschrecks: <b>4</b> (beyond 1)</li>
+        <li>Captains and submachine guns: close range only</li>
+        <li>Sniper: the whole board. Only taking cover helps against him</li>
+      </ul></li>
+      <li>💥 <b>What a hit does</b><ul>
+        <li>Bazookas, Panzerschrecks, the PaK and tank guns kill men with every hit</li>
+        <li>Small arms only shake a big gun like the PaK, but kill a shaken one (the sniper never does)</li>
+      </ul></li>
+      <li>👁️ <b>Seeing</b><ul>
+        <li>In straight lines, as far as the board goes</li>
+        <li><b>Hedges</b> block the view unless you or the target is right beside them</li>
+        <li><b>Villages and orchards</b>: you can see in and out, but not through</li>
+        <li>Tanks, wrecks and big buildings block the view</li>
+        <li>Fields that touch at a corner can see each other diagonally</li>
+      </ul></li>
+      <li>🌳 <b>Hedges</b><ul>
+        <li>Stand against one for cover: a <b>green bar</b> shows it</li>
+        <li>Men climb over, which uses 1 extra move</li>
+        <li>Tanks drive through and leave a gap</li>
+      </ul></li>
+      <li>🧍 <b>Sharing a field</b><ul>
+        <li>A field is 9 areas, 3 by 3</li>
+        <li>Teams and captains take 1, the PaK 2, tanks and full platoons 4</li>
+        <li>Pieces share if they fit, so one big piece a field</li>
+        <li>Moving within a field uses the move, but most pieces can still fire, with no penalty</li>
+      </ul></li>
+      <li>🏘️ <b>Villages and orchards</b><ul>
+        <li>Houses: 2 more to hit men, 1 more to hit a tank. Orchards: 1 more</li>
+        <li>No cover from a shooter in the same field</li>
+        <li>You can't charge through a village</li>
+      </ul></li>
+      <li>🪖 <b>The PaK 40</b><ul>
+        <li>Stays in its own field or village</li>
+        <li>After moving, it lies in ambush</li>
+      </ul></li>
+      <li>🧩 <b>The models</b><ul>
+        <li>A base is 3 men, and a full platoon is 3 bases</li>
+        <li>One tank is one tank</li>
+      </ul></li>
+      <li>✂️ <b>Barbed wire</b><ul>
+        <li>Only tanks get through, and 1 time in 3 they get stuck for a turn</li>
+        <li>The gap they tear is open to everyone</li>
+      </ul></li>
+      <li>🔥 <b>Wrecks</b><ul>
+        <li>A dead tank burns where it stopped and blocks the view</li>
+      </ul></li>
+      <li>🔊 <b>Sound and speed</b><ul>
+        <li>Buttons in the bottom bar turn off the sound, or swap to faster graphics</li>
+      </ul></li>
     </ul>
     </div>
     <div class="help-tab" data-tab="battles" hidden>
     <ul>
-      <li>🗺️ <b>The campaign</b>: the same start also asks which battle. They run in order from the Normandy beaches through the bocage and the farms to Paris, each with its date; play any of them, in any order. When a battle ends, the New game screen comes up with how it ended at the top and the next battle lit: won, the next one in the campaign (after Paris, back to the beach), or the next bonus battle (after the last, back to the Winter War); lost or drawn, the same battle again. The same commanders are lit; press <b>Start</b>, or pick another. With two humans or two robots, it goes on when the Americans win. Take Paris and the city celebrates. Each has its own ground, and most change the pieces, the guns or where the sides start: River crossing (bridges the only way over), Crossroads town, Open farmland (few hedges, barns and a duck pond), Paris (a new maze of cobbled streets each game), Train station (tracks everywhere, with engines, carriages, goods wagons, signal boxes, signals, water towers and coal heaps in new places each game; the tracks themselves have no effect) and Deep bocage (hedges nearly everywhere). A café, a barn, or anything on the rails takes two or three areas, along one side of its field or in the middle, and blocks the view as a tank does; so do the station's signal boxes, water towers and coal heaps, one area each; a signal takes an area too, but can be seen past (with one in the middle only smaller pieces can stop there; platoons and tanks go past); a fountain or a pond can't be stood on, but can be seen over. Bombers differ too: on some maps only one side has one, on one map neither. The choice says what each one changes. Five <b>bonus battles</b> sit below the campaign, beside who commands each side, outside the campaign, in date order.</li>
-      <li>❄️ <b>Winter War</b>, January 1940: a motti on the Raate road. You are the Soviets (or the Finns against them): a column strung out along the one road through deep, snowy pine forest, two T-26s, a T-28 (three turrets: its two machine-gun turrets fire a shot of their own once a round, like the T-35's), two T-38 tankettes, an RF-8-GAZ-98 aerosan (a propeller sled on skis: two fields further, plywood, so machine guns hurt it), three rifle platoons, the Kapitan and a Maxim. The Finns, in white snowsuits, close in from the forest all round: three ski platoons and a section with Suomi submachine guns, the Kapteeni, two Maxims, two Lahti 20 mm anti-tank rifles, a Bofors 37 mm anti-tank gun and their one Vickers 6-ton tank. Tanks and the aerosan can't go into the forest; men can. On skis a piece goes a field further; Soviet men off the road wade through the deep snow a field slower. Finnish platoons can charge a tank hand to hand with Molotov cocktails and satchel charges (5 or more to hit): one throw of bottles, and the tank can't strike back; a tank still standing after it is left, the men staying back beside it. Few shells, no bombers. Destroy the other side to win, or be left with a piece nothing of theirs (shells included) could ever destroy, as the Finns' last Vickers against Soviet riflemen alone; if the Soviets have no men left, only tanks that can't follow the Finns into the forest, the motti is starved out and the Finns win.</li>
-      <li>⛵ <b>Dunkirk</b>, 31 May 1940: you are the British (or the Germans against them). Your men don't go to the boats: they hold the sandbagged strongpoints along the front (two more to hit the men in one, one more against shells). From round 2 a lorry a round comes down the coast road from the top, with 1 or 2 sections of men, and drives itself (up to 4 fields a round, no orders or token) to a little ship lying off the beach; the men run out of the back into the boat, and the boats sail at the end of the round. Two or three boats (tugs and cabin cruisers) come in each round, off the top four fields of the beach; the destroyer lies at the bottom with the RAF's bomber above it. 12 sections away within 12 rounds wins (a lorry shot up on the way brings fewer); a German on the coast road or the beach at the end of a round loses, and so does running out of lorries or rounds. The Germans can shoot the lorries: each hit loses a section. The Royal Navy's destroyer fires for the British in place of artillery, with 4 rounds; the British have no mortars, and one run of an RAF Blenheim. The boats come in bow first, pull up alongside the beach, and leave bow first. The count of sections away is written large on the beach above the board; on every other battle the goal is written the same way, on one line in the gap above the board (Capture the village or destroy all of the other side; Hold it, playing the Germans), with the round it must be held to once it is taken. On the Normandy beach the American guns are the battleship USS Texas, out at sea, with 3 rounds, and no mortars. On both, the beach runs on past the top and bottom of the board.</li>
-      <li>🏚️ <b>Stalingrad</b>, November 1942: you are the Soviets (or the Germans against them), coming in from the right through a bombed-out city to take the ruins of the Univermag store from the Germans on the left: an open courtyard of four fields with no walls inside, its ruined walls all round the outside. The walls of ruined buildings stand on the edges between fields and work as hedges do: you see over one only from right beside it, men climb through its windows, lining one is cover, and a tank drives through it, leaving rubble. Lines of rubble do the same. A pile of rubble takes one area, and men in its field have one more to hit; a minefield (boards on stakes round it) rolls a die for every piece that goes in, and again as it leaves: 5 or 6 sets off a mine, a hit on it, and the piece stops there, still in the minefield. Getting through, it carries on, so a piece can cross one in a single move with a roll in and a roll out. A piece driven out by a tank runs out without a roll. Each side has a section of submachine gunners (PPSh or MP 40): two bases of three men, 3 dice a base, at close range only. The Germans have an 8.8 cm Flak 36 in a fixed position in the middle of the crossroads behind the store, looking down the street: it never moves, but it can turn (its move), and its gun shield gives it 2 cover against shots from in front, and it fires the whole length of the board (one more needed beyond four fields, as the PaK); the Soviets a T-34, a KV-2 heavy tank (armour 2, slow, its 152 mm shell deadly among men), a Maxim, a PTRD anti-tank rifle and a sniper; against the KV-2 the Germans also have two PaK 40s and a long-gunned Panzer IV F2. Their token is red with a yellow star. <b>Reinforcements</b> (announced in big letters over the table for a few seconds, as paratroopers and supply drops are too) come at the start of round 3, each at its own side's edge of the board, in the field nearest the middle with room for it (one column further in if the edge has none), and can move that round: the Soviets a <b>T-35</b>, the Germans a <b>StuG III Ausf. F</b>. The T-35 is a long five-turreted heavy tank: it takes 3 by 2 areas of its field (lying along one half of it), is slow (one field less), has thin armour, a small 45 mm gun against tanks (one more needed) and a short 76 mm that fires high explosive at men; and once a round, on its token, before or after its move, its small turrets' <b>hull machine guns</b> fire a shot of their own, 2 dice, at men only, at any target in its reach (<b>Hull MGs</b> in its menu; after its move, <b>Hold MG fire</b> ends the token). The StuG is an assault gun: no turret, the long 7.5 cm (2½ dice against tanks), thick front armour (one more to hit), no machine gun.</li>
-      <li>🌾 <b>Kursk</b>, 12 July 1943 (Prokhorovka): tanks only on open steppe and wheat, a few copses and a state farm, no hedges, long sight lines. You are the Soviets (or the Germans against them): six T-34s, three T-70 light tanks (a field further) and a KV-1 heavy tank (armour 2, slow) against two Tiger Is (armour 2, the 8.8 cm, slow), a Ferdinand (armour 2, the long 8.8 cm, slow, long: 3 by 2 areas), a Panther, two Panzer IVs and a StuG III; in round 3 two more T-34s and a T-70 come up. Destroy the other side.</li>
-      <li>🌲 <b>Battle of the Bulge</b>, December 1944: tanks and infantry in the snowy Ardennes. Pine forests that no tank can get into (men can) and nobody can see through, narrow roads between them, open snowy fields and a village at the crossroads; no hedges. There is nothing to take: destroy the other side. Among the tanks fight two platoons of the 101st Airborne (elite), their captain, a .30 cal and two bazookas, against three platoons of Volksgrenadiers, their Hauptmann, an MG 42 and a Panzerschreck. The Germans have a King Tiger (the biggest tank on the table: armour 2, 3 dice against tanks, slow, and long, taking 3 by 2 areas), a Panther, a Panzer IV, a StuG III, a Jagdpanther (the long 8.8 cm in a sloped casemate: 3 dice against tanks, armour 1) and a Hetzer (small, low and sloped: 2 dice, armour 1), and a second Panther comes up at their edge in round 3; the Americans two Shermans 75 mm, a Sherman 76 mm, a Sherman Jumbo (armour 2, slow), an M10 Wolverine tank destroyer and an M24 Chaffee light tank (a field further), and in round 3 an M36 Jackson (the 90 mm, 3 dice against tanks), an M18 Hellcat (the fastest: a field further, 2 dice), a Sherman 76 mm and a Sherman 75 mm come up at theirs. Tank destroyers hit hard but their open-topped armour is thin. Low cloud: no bombers and no mortars, artillery only.</li>
-      <li>🏖️ <b>Beach landing</b>: the Americans start in landing craft in the sea and can only go forward. There is no goal to take: they win only by destroying every German, bunkers and all. <b>Bunkers</b> are a U of concrete with an MG team or a PaK 40 inside. They never move and fire only out of the slit in their thick front, to the west, across a 90° arc: 45° either side of straight ahead, measured from where the bunker stands to where the target stands in its field. <b>From in front they need 3 more to hit</b>, and shells and bombs too; <b>from either thin side, 1 more</b>; <b>from the open back (the 90° straight behind it), nothing extra</b>. A bunker never has cover from the sea wall, hedges, houses or trees, and the label on a shot at one says which face. Rifles, machine guns and mortars only shake a bunker; anti-tank weapons, artillery and bombs can knock it out, and a rifle platoon can storm it hand to hand from the side or back, never from the front. A dead bunker stays as a burnt-out shell, blocking the view. <b>Tank traps</b> stop tanks and give no cover. <b>Burnt-out landing craft</b> on the sand block the view; a piece right beside one (in the next area, in its field or the next) has +1 cover, as by a hedge, shown by a green bar along the wreck when you move there (not against shells or bombs). The sea wall is climbed like a hedge bank, or driven through.</li>
-      <li>🪂 <b>Airdrops</b>, once a game, at the start of a round from 2 to 4. On Hedge country and Deep bocage, <b>paratroopers</b>: a C-47 flies over and a section of the 101st Airborne (elite, one base) comes down by parachute in a field in the middle of the board, off target (a field next to the one meant) half the time; it can move that round. On Open farmland, Crossroads town and River crossing, a <b>supply crate</b> comes down on an empty field in the middle: the first piece of either side into that field takes it, and its side gets one more artillery round.</li>
-      <li>🚂 <b>The train</b> on Open farmland: a railway runs across the second row of fields up from the bottom, along their top edge, and nobody can stand on the line. An engine pulling three or four carriages and goods wagons comes on from the left and moves one field to the right after every piece's turn; when it has gone nine fields, another comes on behind it. In the <b>Train station</b> three lines run clear right across the yard, near the top, in the middle and at the bottom: trains of two to five cars run left to right on the outer two and right to left in the middle, one field after every piece's turn, coming at no fixed times. Nothing can cross the line where a train stands, and the trains block the view like the station's engines and carriages (a shot past either end is in cover, as past a tank's corner). Each side always starts with some pieces south of the line, a rifle platoon among them.</li>
-      <li>🚙 <b>Armoured cars</b>, on River crossing, Crossroads town and Open farmland, each in place of a tank: the American M8 Greyhound (1½ dice at men, ½ at tanks) and the German Puma (1 at men, 1 at tanks). They move like tanks, and go two fields further on the road, but they are on wheels: no hedge cutters, so no driving through hedges; they get through barbed wire as a tank does, but are snagged in it half the time (a tank one time in three). Their armour is thin: machine guns can hurt them as anti-tank weapons do (rifles still can't). They block the view like a tank.</li>
+      <li>🗺️ <b>The campaign</b><ul>
+        <li>Eight battles, from the beaches to Paris. Play them in any order</li>
+        <li>Win and the next one is lit; lose or draw and you try again</li>
+        <li><b>River crossing</b>: the bridges are the only way over</li>
+        <li><b>Open farmland</b>: few hedges. <b>Deep bocage</b>: hedges nearly everywhere</li>
+        <li><b>Paris</b>: new streets every game</li>
+      </ul></li>
+      <li>🏖️ <b>Beach landing</b><ul>
+        <li>The Americans can only go forward, and must destroy every German</li>
+        <li><b>Bunkers</b>: 3 more to hit from the front, 1 more from the side, nothing from behind</li>
+        <li>Bunkers fire only to the front. Small arms and mortars only shake them</li>
+        <li>Storm them with a rifle platoon from the side or back</li>
+        <li><b>Tank traps</b> stop tanks. <b>Wrecked landing craft</b> give cover</li>
+      </ul></li>
+      <li>🪂 <b>Airdrops</b><ul>
+        <li>Once a game on some maps, in rounds 2 to 4</li>
+        <li><b>Paratroopers</b>: an elite American section joins in</li>
+        <li><b>Supply crate</b>: first piece there wins 1 artillery round</li>
+      </ul></li>
+      <li>🚂 <b>Trains</b><ul>
+        <li>On Open farmland and at the Train station</li>
+        <li>They move 1 field after every turn</li>
+        <li>They block the way and the view</li>
+      </ul></li>
+      <li>🚙 <b>Armoured cars</b><ul>
+        <li>2 fields further on the road, but can't go through hedges</li>
+        <li>Machine guns can hurt them</li>
+      </ul></li>
+      <li>❄️ <b>Winter War, January 1940</b><ul>
+        <li>Soviet column against Finns in the forest. Destroy the other side</li>
+        <li>Tanks can't enter the forest</li>
+        <li>Finns on skis go 1 field further; Soviets off the road go 1 less</li>
+        <li>Finnish platoons can charge tanks with Molotovs: 5+ hits</li>
+        <li>The Finns also win if only Soviet vehicles are left</li>
+      </ul></li>
+      <li>⛵ <b>Dunkirk, 31 May 1940</b><ul>
+        <li>The British hold the strongpoints while lorries drive men to the boats</li>
+        <li><b>British win</b>: 12 sections away within 12 rounds</li>
+        <li><b>Germans win</b>: reach the coast road or beach, or stop the lorries. Each hit on one loses a section</li>
+        <li>Strongpoints: 2 more to hit, 1 more for shells</li>
+      </ul></li>
+      <li>🏚️ <b>Stalingrad, November 1942</b><ul>
+        <li>The Soviets must take the ruined store, or destroy the Germans</li>
+        <li>Ruined walls and lines of rubble work like hedges</li>
+        <li><b>Minefields</b>: roll going in and coming out. 5 or 6 is a hit, and you stop</li>
+        <li>The German 88 can turn but never moves</li>
+        <li>Round 3: a T-35 and a StuG III arrive. The T-35's <b>Hull MGs</b> fire an extra shot at men</li>
+      </ul></li>
+      <li>🌾 <b>Kursk, 12 July 1943</b><ul>
+        <li>Tanks only, on open steppe. Destroy the other side</li>
+        <li>Many Soviet tanks against fewer, heavier German ones</li>
+        <li>Round 3: three more Soviet tanks arrive</li>
+      </ul></li>
+      <li>🌲 <b>Battle of the Bulge, December 1944</b><ul>
+        <li>Tanks and infantry in the snow. Destroy the other side</li>
+        <li>Tanks can't enter the pine forests, and nobody sees through them</li>
+        <li>Artillery only: no mortars or bombers</li>
+        <li>Round 3: more tanks arrive for both sides</li>
+      </ul></li>
     </ul>
     </div>
-    <p class="sub" style="color:var(--muted)">Click one of your pieces: where it can go shows at once, and its menu opens; click a field, or pick from the menu. Esc cancels.</p>
+    <p class="sub" style="color:var(--muted)">Esc cancels an order.</p>
     <div class="buttons"><button id="help-new">New game</button><button data-close class="on">To the table</button></div>
   </div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/data.js?v=251"></script>
-<script src="js/sim.js?v=251"></script>
-<script src="js/sound.js?v=251"></script>
-<script src="js/models.js?v=251"></script>
-<script src="js/fire.js?v=251"></script>
-<script src="js/chute.js?v=251"></script>
-<script src="js/labels.js?v=251"></script>
-<script src="js/scenery.js?v=251"></script>
-<script src="js/board3d.js?v=251"></script>
-<script src="js/ui.js?v=251"></script>
-<script src="js/main.js?v=251"></script>
+<script src="js/data.js?v=252"></script>
+<script src="js/sim.js?v=252"></script>
+<script src="js/sound.js?v=252"></script>
+<script src="js/models.js?v=252"></script>
+<script src="js/fire.js?v=252"></script>
+<script src="js/chute.js?v=252"></script>
+<script src="js/labels.js?v=252"></script>
+<script src="js/scenery.js?v=252"></script>
+<script src="js/board3d.js?v=252"></script>
+<script src="js/ui.js?v=252"></script>
+<script src="js/main.js?v=252"></script>
 </body>
 </html>

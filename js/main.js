@@ -703,24 +703,20 @@ window.Game = (() => {
   });
   $('#help-btn').onclick = openHelp;
   // The rules all on the screen at once: the text gets a little smaller until it fits (Steve: no scrolling)
-  // How to play, all on the screen with no scrolling (Steve): two tabs, the rules and the battles (Steve, 2026-11-16);
-  // the open tab's two columns, the type made smaller until it fits; if it still won't fit at a readable size, three
-  // columns, then smaller again (never below 7 px)
+  // How to play, all on the screen with no scrolling (Steve): three tabs of short bullets (Steve, 2026-12-10). The open
+  // tab is in three columns (two on a narrow screen), in the biggest type that fits (16 px down to 7)
   let helpTab = 'rules';
   function fitHelp() {
     const help = $('#help'), card = help.querySelector('.card');
     const list = help.querySelector(`.help-tab[data-tab="${helpTab}"] ul`);
     const fits = () => card.scrollHeight <= card.clientHeight + 1;
-    const tryAt = (cols, smallest) => {
-      list.style.columns = cols;
-      let size = 12.5;
+    list.style.columns = window.innerWidth < 900 ? 2 : 3;
+    let size = 16;
+    card.style.fontSize = size + 'px';
+    while (!fits() && size > 7) {
+      size -= 0.25;
       card.style.fontSize = size + 'px';
-      while (!fits() && size > smallest) { size -= 0.25; card.style.fontSize = size + 'px'; }
-      return fits();
-    };
-    if (tryAt(2, 10)) return;
-    if (tryAt(3, 9)) return;
-    tryAt(3, 7);
+    }
   }
   function showHelpTab(tab) {
     helpTab = tab;

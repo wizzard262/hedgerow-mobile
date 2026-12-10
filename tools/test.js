@@ -5749,6 +5749,22 @@ check("2026-12-05: the card's state sits beside the piece's name, its facts in c
   assert(/\.brand \{ width: min-content;/.test(page) && /\.brand \.top \.links \{ width: max-content;/.test(page), 'the brand is narrower than its buttons');
 });
 
+check('2026-12-10: How to play is short bullets under headings, not a wall of text', () => {
+  const page = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  for (const tab of ['rules', 'details', 'battles']) {
+    const start = page.indexOf(`<div class="help-tab" data-tab="${tab}"`);
+    assert(start > 0, `no ${tab} tab`);
+    const text = page.slice(start, page.indexOf('</div>', start));
+    const wordsIn = html => html.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
+    // Each tab was about 1,800 to 2,500 words; now about a quarter of that
+    assert(wordsIn(text) < 650, `the ${tab} tab has grown to ${wordsIn(text)} words`);
+    // Every bullet is one short fact
+    const bullets = [...text.matchAll(/<li>((?:(?!<ul>|<li>)[\s\S])*?)<\/li>/g)].map(m => m[1]);
+    assert(bullets.length > 20, `the ${tab} tab has only ${bullets.length} bullets`);
+    for (const b of bullets) assert(wordsIn(b) <= 30, `too long a bullet: ${b}`);
+  }
+});
+
 check('2026-11-23: the opponent guns can be looked at: their state this round, and no orders', () => {
   const st = { ammo: { de: { mortars: 2, artillery: 0, bomber: 1 } }, fired: { de: {} }, human: 'us' };
   const gunState = vm.runInThisContext(`(st => (${pageCode('ui.js', 'function gunState(side, which) {', '\n  }')}))`)(st);
