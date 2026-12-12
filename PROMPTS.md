@@ -2206,6 +2206,15 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Tests: a new check keeps each tab short; fits with no scrolling at 1600 × 950, 1366 × 768 and 1280 × 640 in a visible browser; no balance run or tools/check-page.js
 
 
+## 366. Faster drawing: every plain colour of a piece drawn in one go (v253)
+
+- Steve asked how well Hedgerow would work as a phone game (it would have to pan and zoom; the Chromebook is still slow; how would shots across the screen work, like the mortars). Claude's view: workable in landscape on a tablet or a good phone, a big job (touch in place of hover, a phone layout, a camera that pulls back for each long shot), and faster drawing helps everywhere. Steve picked faster drawing first
+- Measured first, two robots playing, Fast, the processor slowed four times as a stand-in for the Chromebook: about 810 draw calls a frame, three quarters of the time spent in three.js handing them to the graphics card
+- Now `Models.mergeParts` first puts every plainly painted part of a model, whatever its colour, into one mesh (`paintParts`): each part's colour, roughness and metalness go on its points, and one shared white material reads them (`paintMaterial`, `finishOnPoints`). Parts with a picture on them, see-through, glowing, decals and kept parts (markers, the elite band) stay as they were. A moved piece's tint (light green or grey) goes onto the points too (`tintPoints` in board3d.js)
+- Result: draw calls 810 down to about 414, the time in a frame 24 down to 16 ms, about 39 to 58 frames a second in the same test. The piece pictures come out pixel for pixel as before, except the gun bunker, whose mirrored wall now shows its outside (it showed its inside before)
+- Assumptions: the whole table goes through the same merge (fields, houses, hedges), as it already went through mergeParts
+- Tests: a new check (painted parts); tools/check-page.js stops at "de fires: other player asked" (waiting for Take cover), on v252 as well, so not from this change; no balance run (no rule changed)
+
 ## Sessions
 
 | # | Date | Length | What we did |
@@ -2218,3 +2227,4 @@ How the game was made: each prompt, what was built, and the assumptions made.
 | 6 | 2026-11-07 | about 1.5 hours | Prompts 249–294: the bunker arc checked, the dice beside the drawn token, the bomber compass over the middle of the board, fading once set, a tank's machine guns a coin toss, one section lost to one attack, the bunker arc measured from where it stands, a third MG bunker on the beach, no cover for bunkers, matt dice, bunker sides +1 and back +0, no goal on the beach, shaken counts in hand to hand, only a win goes on, winning hand to hand clears shaken, the PaK round two-field villages, no moving penalty inside a field, cover beside beach wrecks not tank traps, bowl craters, loose wire, a round pond, a tank caught in the wire, craters apart, a rocky sea wall, wire torn open by tanks, trampled hedges, a collapsed sea wall, armoured cars, Dunkirk shelved, a train on Open farmland, gun names, a truer howitzer, airdrops, Open farmland evened up, the train blocking and mixed, wire opening as the tank arrives, cars through wire, ambush after moving within a field, station trains |
 | 7 | 2026-12-05 | about 30 minutes | Prompt 364: New game no longer covered by the card, the card's facts in columns, the state beside the name |
 | 8 | 2026-12-10 | about 30 minutes | Prompt 365: How to play cut to short bullets (with Beachhead, Railhead and Night Raid) |
+| 9 | 2026-12-12 | about an hour | Prompt 366: Hedgerow as a phone game (a view), then faster drawing: every plain colour of a piece in one go |

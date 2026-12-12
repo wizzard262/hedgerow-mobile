@@ -2122,6 +2122,29 @@ const Board = (() => {
   const greyCache = {};
   // tint: false (its own colours), 'grey' (a German that has moved, or a gun that has fired) or 'green' (one of yours that
   // has moved: light green, Steve, so yours and the Germans' are told apart)
+  // A colour in the tint: how light it is, kept, in grey or a pale green. Returns [red, green, blue]
+  function tinted(r, g, b, tint) {
+    const l = r * 0.3 + g * 0.59 + b * 0.11;
+    if (tint === 'green') return [0.32 + l * 0.35, 0.58 + l * 0.35, 0.28 + l * 0.3];
+    const grey = l * 0.8 + 0.06;
+    return [grey, grey, grey];
+  }
+  // A painted mesh's colours (on its points, see Models.mergeParts) in the tint, or its own with none. Each tint is
+  // worked out once for the mesh and kept
+  function tintPoints(c, tint) {
+    const geometry = c.geometry;
+    // Its own colours, kept the first time it is tinted
+    if (!c.userData.ownColours) c.userData.ownColours = geometry.attributes.color;
+    if (!tint) { geometry.setAttribute('color', c.userData.ownColours); return; }
+    c.userData.tints = c.userData.tints || {};
+    if (!c.userData.tints[tint]) {
+      // Every point's colour, tinted
+      const own = c.userData.ownColours.array, out = new Float32Array(own.length);
+      for (let i = 0; i < own.length; i += 3) out.set(tinted(own[i], own[i + 1], own[i + 2], tint), i);
+      c.userData.tints[tint] = new T.BufferAttribute(out, 3);
+    }
+    geometry.setAttribute('color', c.userData.tints[tint]);
+  }
   function greyOut(g, tint) {
     if (g.userData.greyed === tint) return;
     g.userData.greyed = tint;
@@ -2130,18 +2153,16 @@ const Board = (() => {
       if (!c.isMesh || c.userData.keep) return;
       // Back to its own colours first
       if (c.userData.orig) { c.material = c.userData.orig; c.userData.orig = null; }
+      // A painted mesh: its colours are on its points
+      if (c.userData.painted) tintPoints(c, tint);
       if (!tint) return;
       c.userData.orig = c.material;
       const swap = m => {
         const key = m.uuid + tint;
         if (!greyCache[key]) {
           const k = m.clone();
-          // How light the colour is, kept, in grey or a pale green
-          if (k.color) {
-            const l = k.color.r * 0.3 + k.color.g * 0.59 + k.color.b * 0.11;
-            if (tint === 'green') k.color.setRGB(0.32 + l * 0.35, 0.58 + l * 0.35, 0.28 + l * 0.3);
-            else k.color.setRGB(l * 0.8 + 0.06, l * 0.8 + 0.06, l * 0.8 + 0.06);
-          }
+          // (a painted mesh's material stays white: its points carry the tint)
+          if (k.color && !c.userData.painted) k.color.setRGB(...tinted(k.color.r, k.color.g, k.color.b, tint));
           if (k.map) k.map = null;
           k.transparent = true; k.opacity = 0.75;
           greyCache[key] = k;

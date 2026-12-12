@@ -64,9 +64,124 @@ const Models = (() => {
     return m;
   };
 
-  // Merge a model's many small parts into one mesh for each material, so the graphics card draws a piece in a few goes
-  // instead of dozens. Parts with several materials (the flocked bases) and instanced meshes stay as they are
+  // ---------- Painted parts: many colours drawn in one go (Steve, v253: the Chromebook) ----------
+  // A part painted in one plain colour (no picture on it, not see-through, not glowing) can share one mesh with the
+  // model's other plain parts: its colour, roughness and metalness go on its points instead of in its material. A figure
+  // or a tank is then drawn in one go instead of one for each paint
+
+  // Can this part be painted on its points? Only a plain colour, drawn the ordinary way
+  function paintable(c) {
+    const m = c.material;
+    // (one material, the usual surface, nothing special about the mesh)
+    if (!c.isMesh || c.isInstancedMesh || c.isSkinnedMesh || c.userData.keep || Array.isArray(m)) return false;
+    if (!m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.userData.painted) return false;
+    if (c.customDepthMaterial || c.customDistanceMaterial || c.renderOrder !== 0) return false;
+    // No picture or pattern on it
+    const maps = [m.map, m.normalMap, m.bumpMap, m.roughnessMap, m.metalnessMap, m.emissiveMap, m.alphaMap, m.aoMap, m.lightMap, m.envMap, m.displacementMap];
+    if (maps.some(Boolean)) return false;
+    // Solid, not glowing, drawn in the usual order
+    const glows = m.emissive.r + m.emissive.g + m.emissive.b > 0;
+    if (m.transparent || m.opacity < 1 || m.alphaTest > 0 || m.vertexColors || glows || m.wireframe) return false;
+    if (m.polygonOffset || !m.depthTest || !m.depthWrite || !m.colorWrite || !m.toneMapped || m.blending !== T.NormalBlending) return false;
+    return true;
+  }
+
+  // The roughness and metalness come from each point (the 'finish' on it) instead of the material
+  function finishOnPoints(shader) {
+    // The vertex shader passes each point's finish on
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec2 finish;\nvarying vec2 vFinish;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFinish = finish;');
+    // The fragment shader uses it in place of the material's
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vFinish;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vFinish.x;')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFinish.y;');
+  }
+
+  // The shared material for painted meshes: white, so the points' colours show as they are. One for each way of drawing
+  // the faces (one side or both, smooth or flat). Kept in M, so a model being thrown away never frees it
+  function paintMaterial(side, flat) {
+    const key = 'painted:' + side + ':' + (flat ? 'flat' : 'smooth');
+    if (!M[key]) {
+      const m = new T.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.8, metalness: 0, side, flatShading: flat });
+      m.onBeforeCompile = finishOnPoints;
+      m.userData.painted = true;
+      M[key] = m;
+    }
+    return M[key];
+  }
+
+  // A part's shape in the model's own space, every triangle with its own three points
+  function partInModel(c, toModel) {
+    const g = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone();
+    if (!g.attributes.normal) g.computeVertexNormals();
+    const matrix = new T.Matrix4().multiplyMatrices(toModel, c.matrixWorld);
+    g.applyMatrix4(matrix);
+    // A part mirrored (scaled by less than nothing one way) has its triangles wound the other way round: turn them back,
+    // or its outside would face in once it is part of the merged mesh
+    if (matrix.determinant() < 0) {
+      for (const name of ['position', 'normal']) {
+        const a = g.attributes[name].array;
+        for (let i = 0; i < a.length; i += 9) for (let k = 0; k < 3; k++) { const t = a[i + 3 + k]; a[i + 3 + k] = a[i + 6 + k]; a[i + 6 + k] = t; }
+      }
+    }
+    return g;
+  }
+
+  // The model's plain parts, all colours together, into one mesh for each way of drawing (one side or both, smooth or
+  // flat, casting or taking shadows). Parts hidden when the model is made are left alone
+  function paintParts(model, toModel) {
+    // The plain parts, grouped by how they are drawn
+    const buckets = new Map();
+    model.traverseVisible(c => {
+      if (!paintable(c)) return;
+      const m = c.material;
+      const key = [m.side, m.flatShading, c.castShadow, c.receiveShadow].join();
+      if (!buckets.has(key)) buckets.set(key, []);
+      buckets.get(key).push(c);
+    });
+    for (const parts of buckets.values()) {
+      // (a lone plain part gains nothing)
+      if (parts.length < 2) continue;
+      const shapes = parts.map(c => partInModel(c, toModel));
+      const total = shapes.reduce((n, g) => n + g.attributes.position.count, 0);
+      const position = new Float32Array(total * 3), normal = new Float32Array(total * 3);
+      const colour = new Float32Array(total * 3), finish = new Float32Array(total * 2);
+      let point = 0;
+      // For each part: its points, then its paint on every one of them
+      parts.forEach((c, i) => {
+        const g = shapes[i], count = g.attributes.position.count, m = c.material;
+        position.set(g.attributes.position.array, point * 3);
+        normal.set(g.attributes.normal.array, point * 3);
+        for (let k = point; k < point + count; k++) {
+          colour[k * 3] = m.color.r; colour[k * 3 + 1] = m.color.g; colour[k * 3 + 2] = m.color.b;
+          finish[k * 2] = m.roughness; finish[k * 2 + 1] = m.metalness;
+        }
+        point += count;
+        g.dispose();
+      });
+      const merged = new T.BufferGeometry();
+      merged.setAttribute('position', new T.BufferAttribute(position, 3));
+      merged.setAttribute('normal', new T.BufferAttribute(normal, 3));
+      merged.setAttribute('color', new T.BufferAttribute(colour, 3));
+      merged.setAttribute('finish', new T.BufferAttribute(finish, 2));
+      const first = parts[0];
+      const mesh = new T.Mesh(merged, paintMaterial(first.material.side, first.material.flatShading));
+      mesh.castShadow = first.castShadow; mesh.receiveShadow = first.receiveShadow;
+      // (its own colours, kept for when a moved piece is tinted and then back again: see greyOut in board3d.js)
+      mesh.userData.painted = true;
+      for (const c of parts) { c.parent.remove(c); c.geometry.dispose(); }
+      model.add(mesh);
+    }
+  }
+
+  // Merge a model's many small parts so the graphics card draws a piece in a few goes instead of dozens: first every plain
+  // colour into one painted mesh (above), then what is left into one mesh for each material. Parts with several materials
+  // (the flocked bases) and instanced meshes stay as they are
   function mergeParts(model) {
+    model.updateMatrixWorld(true);
+    paintParts(model, new T.Matrix4().copy(model.matrixWorld).invert());
     model.updateMatrixWorld(true);
     const toModel = new T.Matrix4().copy(model.matrixWorld).invert();
     const buckets = new Map();

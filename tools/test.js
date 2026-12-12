@@ -2759,6 +2759,45 @@ check('Fast graphics for slower machines: picked by itself on a Chromebook or a 
   assert(fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8').includes('id="gfx-btn"'), 'no Fast / Detailed button');
 });
 
+check('painted parts: every plain colour of a model in one mesh, its colours on the points, tinted there once moved (Steve, v253: the Chromebook)', () => {
+  // Which parts can be painted on their points: only a plain, solid, unlit-from-within colour
+  const T = { NormalBlending: 1 };
+  const paintable = vm.runInThisContext('((T) => ' + pageCode('models.js', 'function paintable(c) {', '\n  }') + ')')(T);
+  const plainMat = extra => Object.assign({ isMeshStandardMaterial: true, userData: {}, emissive: { r: 0, g: 0, b: 0 }, opacity: 1, alphaTest: 0,
+    depthTest: true, depthWrite: true, colorWrite: true, toneMapped: true, blending: 1 }, extra);
+  const part = (mat, extra) => Object.assign({ isMesh: true, userData: {}, renderOrder: 0, material: mat }, extra);
+  assert(paintable(part(plainMat())), 'a plain painted part was left out');
+  assert(!paintable(part(plainMat({ map: {} }))), 'a part with a picture on it was painted');
+  assert(!paintable(part(plainMat({ transparent: true }))), 'a see-through part was painted');
+  assert(!paintable(part(plainMat({ emissive: { r: 0.4, g: 0.3, b: 0 } }))), 'a glowing part (the gold) was painted');
+  assert(!paintable(part(plainMat({ polygonOffset: true }))), 'a decal was painted');
+  assert(!paintable(part(plainMat(), { userData: { keep: true } })), 'a kept part (a marker) was painted');
+  assert(!paintable(part([plainMat(), plainMat()])), 'a part with two materials (a flocked base) was painted');
+  assert(!paintable(part(plainMat({ userData: { painted: true } }))), 'a painted mesh was painted again');
+  // Roughness and metalness come from the points
+  const models = fs.readFileSync(path.join(__dirname, '..', 'js', 'models.js'), 'utf8');
+  assert(models.includes("'float roughnessFactor = vFinish.x;'") && models.includes("'float metalnessFactor = vFinish.y;'"), 'the finish is not read from the points');
+  assert(models.includes('paintParts(model, '), 'mergeParts does not paint the parts');
+  // The tint of a moved piece: the same on the points as on a material
+  const tinted = vm.runInThisContext('(' + pageCode('board3d.js', 'function tinted(r, g, b, tint) {', '\n  }') + ')');
+  const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-9);
+  assert(near(tinted(1, 1, 1, 'grey'), [0.86, 0.86, 0.86]), 'white did not go pale grey');
+  assert(near(tinted(0, 0, 0, 'green'), [0.32, 0.58, 0.28]), 'black did not go dark green');
+  // Tinted on the points and back to its own colours
+  const Attr = function (array) { this.array = array; };
+  const tintPoints = vm.runInThisContext('((T, tinted) => ' + pageCode('board3d.js', 'function tintPoints(c, tint) {', '\n  }') + ')')({ BufferAttribute: Attr }, tinted);
+  const own = new Attr(new Float32Array([1, 1, 1, 0, 0, 0]));
+  const geometry = { attributes: { color: own }, setAttribute(name, a) { this.attributes[name] = a; } };
+  const mesh = { geometry, userData: {} };
+  tintPoints(mesh, 'grey');
+  assert(geometry.attributes.color !== own && Math.abs(geometry.attributes.color.array[0] - 0.86) < 1e-6, 'the points were not tinted');
+  const grey = geometry.attributes.color;
+  tintPoints(mesh, false);
+  assert(geometry.attributes.color === own, 'the points did not get their own colours back');
+  tintPoints(mesh, 'grey');
+  assert(geometry.attributes.color === grey, 'the tint was worked out again instead of kept');
+});
+
 // ---------- Playing the Germans (Steve) ----------
 
 // The table with the player as the Germans
