@@ -6124,9 +6124,14 @@ check('phone version: the first tap on an order shows it, the second does it; wo
   assert(main.includes("tooltip(e, f, 'Tap again to do it');"), 'the first tap does not say tap again');
   // A drag's click is swallowed before the table sees it
   assert(main.includes('if (!fingers.swallowClick()) return;'), 'the end of a drag clicks the table');
-  // The hint in words for a finger
-  const forFingers = vm.runInThisContext('(' + pageCode('ui.js', 'function forFingers(text) {', '\n  }') + ')');
-  assert(forFingers('Click a red target to fire on it. Esc cancels.') === 'Tap a red target to fire on it. ✕ cancels.', 'the hint still says click or Esc');
+  // The hint short, in words for a finger, for every order
+  const fingerHint = vm.runInThisContext('(' + pageCode('ui.js', 'function fingerHint(mode, waiting, foeName) {', '\n  }') + ')');
+  assert(fingerHint(null, 'Your token: tap a piece to give it its move.', 'Germans') === 'Your token: tap a piece to give it its move.', 'with no order the hint lost whose token it is');
+  for (const mode of ['go', 'charge', 'moveShoot', 'shoot', 'halfShot', 'hullMg', 'rally', 'fire:bomber', 'fire:mortars', 'fire:artillery', 'something new']) {
+    const h = fingerHint(mode, '', 'Germans');
+    assert(h.length <= 80, `the ${mode} hint is too long for a phone (${h.length})`);
+    assert(!/click|Esc\b/i.test(h) && /tap/i.test(h), `the ${mode} hint is not in words for a finger`);
+  }
   // Phones and tablets start on Fast; a desktop still on Detailed
   assert(graphicsGuess('Apple GPU', 6, 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148') === 'fast', 'an iPhone started on Detailed');
   assert(graphicsGuess('ANGLE (NVIDIA, NVIDIA GeForce RTX 3060)', 16, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0') === 'detailed', 'a desktop lost Detailed');
@@ -6135,6 +6140,32 @@ check('phone version: the first tap on an order shows it, the second does it; wo
   assert(html.includes('user-scalable=no') && html.includes('#board { touch-action: none; }'), 'the browser still zooms or scrolls the table');
   assert(html.indexOf('js/touch.js') > 0 && html.indexOf('js/touch.js') < html.indexOf('js/main.js'), 'touch.js is not loaded before main.js');
   assert(html.includes('id="turn"') && html.includes('id="whole-btn"') && html.includes('id="cancel-btn"'), 'no turn-sideways screen, Whole board or Cancel button');
+});
+
+check('phone version: a shot from far off pulls the camera back to show it all, then goes back; a picked piece is closed in on', () => {
+  // The view for points spread across the board: their middle, out far enough, never further in than now
+  const make = vm.runInThisContext('((fit, ZOOM, look, clampLook) => ' + pageCode('board3d.js', 'function viewFor(points) {', '\n  }') + ')');
+  const ZOOM = { most: 4, spareX: 2.2, spareZ: 1, fitX: COLS + 4, fitZ: ROWS + 1.5, pad: 1.5 };
+  const fit = { centre: { x: COLS / 2, z: ROWS / 2 } };
+  const clampLook = vm.runInThisContext('((fit, ZOOM) => ' + pageCode('board3d.js', 'function clampLook(v) {', '\n  }') + ')')(fit, ZOOM);
+  const view = (zoom, points) => make(fit, ZOOM, { zoom }, clampLook)(points);
+  // Corner to corner: right out
+  assert(view(3, [{ x: 0.5, z: 0.5 }, { x: COLS - 0.5, z: ROWS - 0.5 }]).zoom < 1.2, 'a shot across the board did not pull (nearly) right back');
+  // Two fields apart while zoomed in 2 times: no further in, no further out than needed
+  const near = view(2, [{ x: 3.5, z: 3.5 }, { x: 5.5, z: 3.5 }]);
+  assert(near.zoom === 2 && near.x === 4.5 && near.z === 3.5, 'a short shot moved the zoom or missed its middle');
+  // A gun off the left of the board firing at the far right: out to the whole board
+  assert(view(4, [{ x: -0.7, z: 2.5 }, { x: COLS - 1, z: 2.5 }]).zoom < 1.4, 'the gun off the board was left out of sight');
+  // Every new shot is framed as it starts, and the computer's aim as it shows; the camera goes home afterwards
+  const board = fs.readFileSync(path.join(__dirname, '..', 'js', 'board3d.js'), 'utf8');
+  assert(board.includes('showPoints(st.fx.filter(f => !seenFx.has(f)).flatMap(shotPoints));'), 'new shots are not framed');
+  assert(board.includes('goHomeWhenDone(now,'), 'the camera never goes back after a shot');
+  // A drag or pinch takes over: no going back after it
+  assert(pageCode('board3d.js', 'function zoomAt(factor, clientX, clientY) {', '\n  }').includes('lookHome = null;'), 'a pinch during a pull-back is undone');
+  const main = fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8');
+  assert(main.includes('frameAim(shot, s, t);'), "the computer's aim is not framed");
+  // Picked with a finger: the camera closes in; its menu comes back once it is there
+  assert(main.includes("if (fingers.lastKind() === 'touch') zoomToPick(mine[0]);") && main.includes('if (menuAfterGlide && !Board.gliding())'), 'a picked piece is not closed in on');
 });
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');

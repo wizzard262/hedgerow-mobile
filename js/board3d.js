@@ -186,10 +186,15 @@ const Board = (() => {
   // ---------- Zoom and pan (phone version, layer 1): pinch or the wheel to zoom, drag to move about ----------
   // most: the furthest in, as times the whole board; ease: how quickly a glide closes the gap (a share a second, 0 to 1)
   // spareX, spareZ: how far past the board's edge the middle of the view may go, so the guns off each side can be reached
-  const ZOOM = { most: 4, ease: 0.0015, spareX: 2.2, spareZ: 1 };
+  // edge: how far in from the edge of the picture a point must be to count as seen (a share of the half-width, 0 to 1)
+  // fitX, fitZ: the table seen across and into it on the whole board, in fields; pad: room kept round what is framed
+  // homeWait: ms after the last shot and dice before the camera goes back to where it was
+  const ZOOM = { most: 4, ease: 0.0015, spareX: 2.2, spareZ: 1, edge: 0.85, fitX: COLS + 4, fitZ: ROWS + 1.5, pad: 1.5, homeWait: 700 };
   let fit = null;                          // the whole-board camera from resize: { centre, d, dir }
   const look = { zoom: 1, x: 0, z: 0 };    // where the camera looks on the table now, and how far in
   let lookGoal = null;                     // where it is gliding to, or null when it is still
+  let lookHome = null;                     // pulled back to show a shot: the view to go back to afterwards, or null
+  let homeAt = 0;                          // when to go back (performance.now()), once everything has landed
 
   // A view kept in reach: zoomed in no further than ZOOM.most, never out past the whole board, and its middle only as
   // far from the board's middle as the zoom leaves spare (none at all on the whole board)
@@ -223,6 +228,7 @@ const Board = (() => {
   // Zoom by a factor (more than 1: in), keeping the table under the screen point where it is (under the fingers)
   function zoomAt(factor, clientX, clientY) {
     lookGoal = null;
+    lookHome = null;
     const before = tableAt(clientX, clientY);
     look.zoom *= factor;
     applyLook();
@@ -236,6 +242,7 @@ const Board = (() => {
   // Drag the table: the spot under the finger at the first screen point follows it to the second
   function panFromTo(fromX, fromY, toX, toY) {
     lookGoal = null;
+    lookHome = null;
     const a = tableAt(fromX, fromY), b = tableAt(toX, toY);
     if (!a || !b) return;
     look.x += a.x - b.x;
@@ -248,7 +255,60 @@ const Board = (() => {
   }
   // Back out to the whole board, gliding
   function wholeBoard() {
+    lookHome = null;
     if (fit) glideTo(fit.centre.x, fit.centre.z, 1);
+  }
+
+  // ---------- Shots from far off (phone version, layer 1): the camera pulls back to show them, then goes back ----------
+
+  // Is a point on the table (x across, z into it) well inside the picture now?
+  function inView(p) {
+    const q = new T.Vector3(p.x, 0.2, p.z).project(camera);
+    return Math.abs(q.x) < ZOOM.edge && Math.abs(q.y) < ZOOM.edge;
+  }
+  // The view that shows every point: their middle, zoomed out as far as they need (never further in than now)
+  function viewFor(points) {
+    const xs = points.map(p => p.x), zs = points.map(p => p.z);
+    const spanX = Math.max(...xs) - Math.min(...xs), spanZ = Math.max(...zs) - Math.min(...zs);
+    // How far in the whole spread still fits, with room round it
+    const fits = Math.min(ZOOM.fitX / (spanX + ZOOM.pad), ZOOM.fitZ / (spanZ + ZOOM.pad));
+    const middle = { x: (Math.min(...xs) + Math.max(...xs)) / 2, z: (Math.min(...zs) + Math.max(...zs)) / 2 };
+    return clampLook({ x: middle.x, z: middle.z, zoom: Math.max(1, Math.min(look.zoom, fits)) });
+  }
+  // Show these points (where a shot comes from and where it lands): if any is out of sight, pull back to frame them all,
+  // remembering where the camera was so it goes back once everything has landed. Zoomed right out: nothing to do
+  function showPoints(points) {
+    if (!fit || !zoomedIn() || !points.length || points.every(inView)) return;
+    // (the first pull-back remembers where it was; another during it keeps that)
+    if (!lookHome) lookHome = { x: look.x, z: look.z, zoom: look.zoom };
+    homeAt = 0;
+    const v = viewFor(points);
+    glideTo(v.x, v.z, v.zoom);
+  }
+  // Where each new shot comes from and lands, as points on the table. A bomber crosses the whole board: all of it
+  function shotPoints(f) {
+    const middleOf = (x, y) => ({ x: x + 0.5, z: y + 0.5 });
+    if (f.kind === 'flyover') return [{ x: -ZOOM.spareX, z: -ZOOM.spareZ }, { x: COLS + ZOOM.spareX, z: ROWS + ZOOM.spareZ }];
+    // (words floating off a piece, men into a boat: nothing far off)
+    if (['rally', 'crate', 'embark'].includes(f.kind)) return [];
+    const points = [];
+    // From: a gun off the board, or a piece
+    if (f.support) { const m = muzzle(f); points.push({ x: m.x, z: m.z }); }
+    else if (f.from && Number.isFinite(f.from.x)) points.push(middleOf(f.from.x, f.from.y));
+    // To: the field it lands on
+    if (Number.isFinite(f.x) && Number.isFinite(f.y)) points.push(middleOf(f.x, f.y));
+    return points;
+  }
+  // Once nothing is flying and the dice are down: back to where the camera was, after a moment. True while waiting
+  function goHomeWhenDone(now, busy) {
+    if (!lookHome) return false;
+    if (busy || lookGoal) { homeAt = 0; return true; }
+    if (!homeAt) homeAt = now + ZOOM.homeWait;
+    if (now < homeAt) return true;
+    glideTo(lookHome.x, lookHome.z, lookHome.zoom);
+    lookHome = null;
+    homeAt = 0;
+    return true;
   }
   // Is the view zoomed in at all?
   const zoomedIn = () => look.zoom > 1.001;
@@ -3375,6 +3435,8 @@ const Board = (() => {
   function startShots(st) {
     stopsNow = new Map();
     mineMoveHeard = new Set();
+    // (phone version) Every new shot's ends in sight, pulling back if they aren't
+    showPoints(st.fx.filter(f => !seenFx.has(f)).flatMap(shotPoints));
     for (const f of st.fx) {
       if (seenFx.has(f)) continue;
       seenFx.add(f);
@@ -4168,7 +4230,7 @@ const Board = (() => {
     const firing = playShots(now);
     const flying = moveCoin(now) | moveHoming(now) | moveCompass(now);
     // The camera gliding (zoom and pan): no new shadows needed, just more frames
-    const gliding = moveLook(dt);
+    const gliding = moveLook(dt) | goHomeWhenDone(now, firing || flying || !!flight || diceDue !== null);
     // Fires flicker all the time, but cast no shadows, so they don't count as busy
     const burning = burnWrecks(st, now, dt) | moveSea(now) | moveFireworks(now);
     // Shadows: worked out again only while something moves, and once more after it stops
@@ -4397,6 +4459,7 @@ const Board = (() => {
     labelBox, shownLabels, clearDice, respinCompass, flyToken, clearToken, returnTokens, fireworks: startFireworks,
     canvas: () => renderer.domElement,
     graphicsTier: () => tier, setGraphics, onGraphicsChange: f => { onTierChange = f; },
-    zoomAt, panFromTo, glideTo, wholeBoard, zoomedIn, tableAt, view: () => Object.assign({}, look),
+    zoomAt, panFromTo, glideTo, wholeBoard, zoomedIn, tableAt, view: () => Object.assign({}, look), showPoints,
+    gliding: () => !!lookGoal,
   };
 })();

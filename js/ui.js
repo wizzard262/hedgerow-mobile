@@ -465,13 +465,23 @@ const UI = (() => {
     placeMenu(menu, left, top, box);
   }
 
-  // (phone version) Words for a finger: tap, not click; the ✕ button, not Esc. Used only on a touch screen
-  function forFingers(text) {
-    // Each word for the mouse or keyboard swapped for its touch one
-    const swaps = [[/Esc cancels/g, '✕ cancels'], [/or Esc to/g, 'or ✕ to'], [/Click/g, 'Tap'], [/click/g, 'tap'], [/Point anywhere on the board to see the line; /g, '']];
-    let out = text;
-    for (const [from, to] of swaps) out = out.replace(from, to);
-    return out;
+  // (phone version) The hint short enough for a phone's slim bar, in words for a finger: tap (twice for an order), ✕
+  // not Esc. mode: the order half given (UI's view.mode); waiting: what to say with no order (whose token it is)
+  function fingerHint(mode, waiting, foeName) {
+    if (!mode) return waiting;
+    const words = {
+      'fire:bomber': 'Tap a field to see the bomber\'s line, again to send it.',
+      halfShot: 'Moved. Tap a red target twice to fire, or ✕ to hold fire.',
+      shoot: 'Tap a red target twice to fire. ✕ cancels.',
+      hullMg: 'Hull MGs: tap a red target (men only) twice. ✕ cancels.',
+      rally: 'Tap a bright green piece twice to rally it. ✕ cancels.',
+      go: 'Tap a lit field twice to go (red: Move & shoot), or a red target to shoot.',
+      charge: `Tap where in a field to go, twice. Bright red: hand to hand with the ${foeName}.`,
+      moveShoot: 'Tap where in a red field to go, twice; then it can fire.',
+    };
+    // (any gun firing but the bomber)
+    if (mode.startsWith('fire:') && !words[mode]) return 'Tap a red target twice to fire. ✕ cancels.';
+    return words[mode] || 'Tap a lit field twice. ✕ cancels.';
   }
   const touchScreen = () => window.matchMedia('(pointer: coarse)').matches;
 
@@ -803,7 +813,9 @@ const UI = (() => {
       : view.mode === 'charge' ? `${st.human === 'us' ? 'Blue hatching: the village to take. ' : ''}Click where in a field to go: by a ${Sim.hedgeWord()} to line it (green: cover), or the middle for the open. Bright red fields are held by the ${foes()}: a hand-to-hand fight. Its own field (green): line another ${Sim.hedgeWord()}. Esc cancels.`
       : view.mode === 'moveShoot' ? `Click where in a red-hatched field to go (by a ${Sim.hedgeWord()} to line it, green: cover; crossed red: close range): ${u ? u.name : 'the piece'} moves there and can fire. Esc cancels.`
       : `Click a highlighted field for ${u ? u.name : 'the piece'}. Esc cancels.`;
-    $('#hint').textContent = touchScreen() ? forFingers(text) : text;
+    // (phone version) A touch screen gets the short one
+    const fingerWaiting = st.activeId ? 'Finish its move, or Skip in its menu.' : computerToken || st.drawn !== st.human ? noAction : `${yours}: tap a piece to give it its move.`;
+    $('#hint').textContent = touchScreen() ? fingerHint(view.mode, fingerWaiting, foes()) : text;
   }
 
   // The goal on a map with nothing to take (Steve: the beach): destroy every piece of the other side
@@ -928,6 +940,6 @@ const UI = (() => {
     init, setState, update, asksForShot, asksForField, clickField, openMenu, openGunMenu, openAsk, closeMenu, litFieldRects, keepMenuClear, onARedBubble, chargesInto,
     inspect, actsOn, spots, moveSpotsFor, targets, shootTarget, rallies, rallyTarget, view, selected,
     selectSupport, inspectGun, chosenGun, dropSupport, supportState, flyToken, returnTokens, KIND,
-    parkMenu, unparkMenu, forFingers,
+    parkMenu, unparkMenu, fingerHint,
   };
 })();

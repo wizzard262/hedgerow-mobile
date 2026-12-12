@@ -214,6 +214,8 @@ window.Game = (() => {
           blast = shelling ? Sim.shellFields(shelling.which, shelling.x, shelling.y, Sim.computerSide(st)) : [];
         }
         targets = [t, ...others];
+        // (phone version) Its aim in sight: the camera pulls back if the shooter or target is out of view
+        frameAim(shot, s, t);
         // The one it picked stands out, as the target under your pointer does
         if (st.computer.aim && others.length) aimedAt = t;
       }
@@ -237,6 +239,8 @@ window.Game = (() => {
         flightLine: flightLineNow(),
       });
       if (more) dirty = true;
+      // (phone version) A glide to a picked piece over: its menu back by it
+      if (menuAfterGlide && !Board.gliding()) { menuAfterGlide = false; menuToPiece(); }
       // (phone version) Whole board shows while zoomed in; ✕ while an order is half given; the card while something is picked
       $('#whole-btn').hidden = !Board.zoomedIn();
       $('#cancel-btn').hidden = !UI.view.mode || !!(st.computer && st.computer.ask) || asking;
@@ -596,7 +600,11 @@ window.Game = (() => {
     // Your pieces there: open their menu by the click
     // Picking the next piece clears the last shots' dice off the table
     // The pick-up sound as you choose it (Steve)
-    if (mine) { Sound.play('select'); Board.bounce(mine[0]); Board.clearDice(); const r = board.getBoundingClientRect(); UI.openMenu(mine, clicked.x - r.left, clicked.y - r.top, r); $('#tip').style.display = 'none'; }
+    if (mine) {
+      Sound.play('select'); Board.bounce(mine[0]); Board.clearDice(); const r = board.getBoundingClientRect(); UI.openMenu(mine, clicked.x - r.left, clicked.y - r.top, r); $('#tip').style.display = 'none';
+      // (phone version) Picked with a finger: the camera closes in on it
+      if (fingers.lastKind() === 'touch') zoomToPick(mine[0]);
+    }
     else offerRally();
     if (st.won || st.lost) showResult();
   }
@@ -623,6 +631,37 @@ window.Game = (() => {
     UI.openMenu([cap], p.x - r.left, p.y - r.top, r);
   }
   // ---------- Fingers (phone version, layer 1) ----------
+
+  // The computer's aim, framed once: its shooter (or its gun off the board) and its target
+  let framedAim = null;
+  function frameAim(shot, shooter, target) {
+    if (framedAim === shot) return;
+    framedAim = shot;
+    const from = shooter ? { x: shooter.x + 0.5, z: shooter.y + 0.5 } : null;
+    const to = { x: target.x + 0.5, z: target.y + 0.5 };
+    // (guns off the board: their own side of the table, level with the target)
+    const gun = !shooter ? { x: Sim.computerSide(st) === 'us' ? -0.7 : COLS + 0.7, z: to.z } : null;
+    Board.showPoints([from || gun, to]);
+  }
+
+  // A piece of yours picked with a finger (phone version): the camera glides in on it (PICK_ZOOM times the whole board,
+  // or nearer if already nearer), so its fields are big enough to tap. Its menu waits until the camera is there
+  const PICK_ZOOM = 1.8;
+  let menuAfterGlide = false;
+  function zoomToPick(u) {
+    const zoom = Math.max(PICK_ZOOM, Board.view().zoom);
+    Board.glideTo(u.x + 0.5, u.y + 0.5, zoom);
+    if (!Board.gliding()) return;
+    UI.parkMenu();
+    menuAfterGlide = true;
+  }
+  // The parked menu back by the piece picked, wherever it is on the screen now
+  function menuToPiece() {
+    const u = UI.selected();
+    if (!u || u.x === null) return;
+    const box = board.getBoundingClientRect(), spot = Board.pieceScreen(u);
+    UI.unparkMenu(spot.x - box.left, spot.y - box.top, box);
+  }
 
   // The order a tap would give, as a key: a rally, a shot, or a field (and the place in it) the chosen piece acts on.
   // Null when the tap only picks or looks at something, which happens at once
@@ -671,10 +710,8 @@ window.Game = (() => {
     end() {
       // Labels placed again for the new view; the menu back by its piece
       redraw();
-      const u = UI.selected();
-      if (!u || u.x === null) return;
-      const box = board.getBoundingClientRect(), spot = Board.pieceScreen(u);
-      UI.unparkMenu(spot.x - box.left, spot.y - box.top, box);
+      menuAfterGlide = false;
+      menuToPiece();
     },
   });
   // The click a drag or pinch ends with is not a click on the table (caught before the table's own click)

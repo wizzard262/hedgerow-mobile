@@ -2224,6 +2224,16 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Assumptions: the two-tap rule covers every order on the table; menus step out of the way during a drag and come back by the piece; the stacked layout for narrow screens is kept for tall ones only
 - Tests: three new checks (fingers, the camera's limits, two taps and words); tried in a visible browser as a phone (844 × 390, touch) and as a computer (1366 × 768, mouse); no balance run (no rule changed)
 
+## 368. The phone version, layer 1 finished: the camera follows long shots, closes in on a pick, short hints (v255)
+
+- Steve: carry on with the rest of layer 1
+- Zoomed in, a shot whose shooter or target is out of sight pulls the camera back just far enough to show both (mortars, artillery and the warship from off the board too; a bomber pass shows the whole board), then it glides back to where you were once the shots and dice are down. The computer's aim is framed the same way as it shows. A drag, a pinch or Whole board cancels the going back
+- Picking one of your pieces with a finger closes the camera in on it (1.8 times the whole board, or nearer if already nearer), and its menu comes back by it once the camera is there
+- The hint on a touch screen is short (one line on a phone): "Your token: tap a piece to give it its move", "Tap a lit field twice to go (red: Move & shoot), or a red target to shoot" and so on
+- Assumptions: no edge arrow for the guns off the board, as the pull-back shows the gun itself; a mouse click never zooms in on a pick
+- Speed, as a phone with the processor slowed 6 times (Fast): about 36 frames a second, 386 draw calls
+- Tests: a new check (framing, going back, closing in), the hint check now covers every order; tried in a visible browser as a phone: the pick zoom with its menu, and a robot game zoomed into a corner (pulled back to 1.2 for a shot, back to 3.5 after)
+
 ## Sessions
 
 | # | Date | Length | What we did |
@@ -2238,3 +2248,4 @@ How the game was made: each prompt, what was built, and the assumptions made.
 | 8 | 2026-12-10 | about 30 minutes | Prompt 365: How to play cut to short bullets (with Beachhead, Railhead and Night Raid) |
 | 9 | 2026-12-12 | about an hour | Prompt 366: Hedgerow as a phone game (a view), then faster drawing: every plain colour of a piece in one go |
 | 10 | 2026-12-12 | about 2 hours | Prompt 367: the phone version, layer 1 (new repo hedgerow-mobile) |
+| 11 | 2026-12-12 | about an hour | Prompt 368: the phone version, layer 1 finished (camera follows long shots, closes in on a pick, short hints) |
