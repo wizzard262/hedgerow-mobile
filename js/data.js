@@ -581,6 +581,9 @@ const BONUS = [
   { id: 'bulge', name: 'Battle of the Bulge', date: 'December 1944' },
 ];
 // The four short points beside each battle's picture on the New game screen (phone version, Steve 2026-12-12)
+// Each army's country, printed under its token on the New game page (Steve, 2026-12-12)
+const ARMY_COUNTRY = { us: 'United States', uk: 'Britain', su: 'Soviet Union', de: 'Germany', fi: 'Finland' };
+
 const LEVEL_BULLETS = {
   beach: ['Land from the surf under fire', 'Destroy every German: no goal to hold', 'Bunkers: 3 more to hit from the front', 'Tank traps, a sea wall, wrecks on the sand'],
   deep: ['Hedges nearly everywhere, few lanes', 'More infantry, fewer tanks', 'A 4th American platoon and 2nd bazooka', 'Paratroopers drop in early on'],

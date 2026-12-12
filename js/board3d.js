@@ -581,7 +581,7 @@ const Board = (() => {
   }
 
   // ---------- The drawn token ----------
-  // It lands on the screen, in the bottom corner on its player's side (phone version, Steve 2026-12-12: see Hud and
+  // It lands on the screen, in the top corner on its player's side (phone version, Steve 2026-12-12: see Hud and
   // UI.flyToken), not on the table. The coins flying home into the bag at a new round are still on the table
   const COIN_SIZE = 0.48;
   const TIMER_HOVER = 1.2;           // how high over the board the bomber's compass hovers

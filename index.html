@@ -174,12 +174,15 @@
   .level .map-date { font-size: 12px; font-weight: normal; color: var(--muted); white-space: nowrap; }
   .level ul { margin: 0 0 8px; padding-left: 18px; font-size: 14px; line-height: 1.3; }
   .level li { margin: 0 0 2px; }
-  .level-go { margin-top: auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .level-armies { font-size: 12px; color: var(--muted); }
+  .level-go { margin-top: auto; }
+  /* Each player's army under their buttons: its round token, the country under it */
+  .ng-army { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 10px; }
+  #newgame .ng-army .tok { width: 72px; height: 72px; font-size: 44px !important; border-width: 4px !important; }
+  .ng-army .country { font: 15px "Special Elite", monospace; color: var(--ink); text-align: center; }
   /* The big, bright buttons (Steve, 2026-11-16): Start, How to play, New game */
   .level .start, #help-btn, #new-btn, #help-new { background: #e07b24; color: #1d1206; border: 2px solid #f3a65a; font-weight: bold; }
   .level .start:hover, #help-btn:hover, #new-btn:hover, #help-new:hover { background: #f08d36; border-color: #ffd08f; }
-  .level .start { font-size: 18px; padding: 8px 34px; }
+  .level .start { width: 100%; font-size: 18px; padding: 8px 34px; }
   .brand .top .links #help-btn, .brand .top .links #new-btn { font-size: 13px; padding: 3px 8px; white-space: nowrap; }
   .modal .buttons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
 
@@ -203,13 +206,15 @@
   #board { touch-action: none; }
   body { overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
   /* The drawn token and the dice, on the screen over the table (phone version, Steve 2026-12-12: see js/hud.js). The
-     token in the bottom corner on its player's side; that side's dice in upright rows above it */
+     token in the top corner on its player's side; that side's dice in upright rows below it */
   #hud { position: absolute; inset: 0; pointer-events: none; z-index: 4; perspective: 600px; }
-  .hud-coin { position: absolute; bottom: 10px; width: 80px; height: 80px; }
+  /* The token in the top corner on its player's side, the dice hanging below it (Steve, 2026-12-12: token top, card
+     far bottom) */
+  .hud-coin { position: absolute; top: 10px; width: 80px; height: 80px; }
   .hud-coin.left { left: 10px; }
   .hud-coin.right { right: 10px; }
   #hud .hud-coin .tok { width: 100% !important; height: 100% !important; font-size: 48px !important; border-width: 4px !important; box-shadow: 0 4px 14px rgba(0,0,0,.7); }
-  .hud-dice { position: absolute; top: 10px; bottom: 100px; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; overflow: hidden; max-width: 46%; }
+  .hud-dice { position: absolute; top: 100px; bottom: 10px; display: flex; flex-direction: column; justify-content: flex-start; gap: 8px; overflow: hidden; max-width: 46%; }
   .hud-dice.left { left: 10px; align-items: flex-start; }
   .hud-dice.right { right: 10px; align-items: flex-end; }
   .hud-roll { display: flex; flex-direction: column; gap: 3px; flex: none; }
@@ -247,13 +252,13 @@
     #bag-timer .timer-label { display: none; }
     #bag-timer { min-width: 24px; }
     #round { font-size: 15px; letter-spacing: 0; }
-    /* The card: at the bottom of the screen on the picked piece's side, beside its token (Steve, 2026-12-12), only while
-       something is picked; its buttons always show, a tap opens its facts */
-    #card { position: fixed; left: 70px; bottom: 60px; z-index: 7; width: max-content; max-width: min(330px, 46vw); min-width: 0; max-height: calc(100vh - 70px); overflow-y: auto;
+    /* The card: in the far bottom corner of the screen on the picked piece's side, just above the bar (Steve,
+       2026-12-12), only while something is picked; its buttons always show, a tap opens its facts */
+    #card { position: fixed; left: 6px; bottom: 60px; z-index: 7; width: max-content; max-width: min(330px, 46vw); min-width: 0; max-height: calc(100vh - 70px); overflow-y: auto;
       display: block; padding: 6px 26px 6px 8px; background: rgba(44,38,30,.95); }
     body.card-open #card { width: min(330px, 46vw); }
     /* (a piece of the side on the right of the screen: bottom right) */
-    body.card-right #card { left: auto; right: 70px; }
+    body.card-right #card { left: auto; right: 6px; }
     body:not(.picked) #card { display: none; }
     #card > .pic { float: left; width: 46px; height: 38px; margin: 0 8px 2px 0; }
     #card .name { font-size: 14px; }
@@ -270,11 +275,11 @@
     #tip { font-size: 12px; max-width: 240px; }
     #label { font-size: 12px; }
     /* The token and dice smaller on a phone */
-    .hud-coin { width: 58px; height: 58px; bottom: 6px; }
+    .hud-coin { width: 58px; height: 58px; top: 6px; }
     .hud-coin.left { left: 6px; }
     .hud-coin.right { right: 6px; }
     #hud .hud-coin .tok { font-size: 34px !important; border-width: 3px !important; }
-    .hud-dice { top: 6px; bottom: 72px; gap: 5px; }
+    .hud-dice { top: 72px; bottom: 6px; gap: 5px; }
     .hud-dice.left { left: 6px; }
     .hud-dice.right { right: 6px; }
     .hud-tag { max-width: 170px; font-size: 10.5px; padding: 2px 6px; }
@@ -286,10 +291,13 @@
     .ng-body { grid-template-columns: 96px 1fr 96px; gap: 6px; }
     .ng-side button { font-size: 14px; padding: 10px 4px; }
     .ng-side b { font-size: 13px; }
+    .ng-army { margin-top: 4px; gap: 4px; }
+    #newgame .ng-army .tok { width: 52px; height: 52px; font-size: 32px !important; border-width: 3px !important; }
+    .ng-army .country { font-size: 13px; }
     .level { gap: 8px; padding: 6px; }
     .level h3 { font-size: 15px; }
     .level ul { font-size: 12.5px; margin-bottom: 4px; }
-    .level .start { font-size: 16px; padding: 6px 24px; }
+    .level .start { font-size: 16px; padding: 6px 12px; }
     #result h3 { font-size: 14px; }
     #result p { font-size: 11px; }
     #help .help-tab > ul { columns: 2; }
@@ -300,7 +308,7 @@
 <aside id="panel">
   <div class="brand">
   <div class="top">
-    <h1>HEDGEROW <span id="ver" style="font-size:11px;color:var(--muted);letter-spacing:0">v256</span> <a id="prompts-link" href="prompts.html" target="_blank" rel="noopener" title="How the game was made, prompt by prompt">Prompts</a></h1>
+    <h1>HEDGEROW <span id="ver" style="font-size:11px;color:var(--muted);letter-spacing:0">v257</span> <a id="prompts-link" href="prompts.html" target="_blank" rel="noopener" title="How the game was made, prompt by prompt">Prompts</a></h1>
     <div class="links"><button id="gfx-btn" title="Graphics: Fast for slower computers, or Detailed. Click to swap">⚡ Fast</button><button id="sound-btn" title="Sound on or off">🔊</button><button id="help-btn">How to play</button><button id="new-btn">New game</button></div>
   </div>
   <div id="clock"></div>
@@ -329,9 +337,9 @@
       <button data-close>✕ Back to the table</button>
     </div>
     <div class="ng-body">
-      <div class="ng-side"><b>Left player</b><button id="left-human">Human</button><button id="left-robot">Computer</button></div>
+      <div class="ng-side"><b>Left player</b><button id="left-human">Human</button><button id="left-robot">Computer</button><div class="ng-army" id="left-army"></div></div>
       <div id="levels"></div>
-      <div class="ng-side"><b>Right player</b><button id="right-human">Human</button><button id="right-robot">Computer</button></div>
+      <div class="ng-side"><b>Right player</b><button id="right-human">Human</button><button id="right-robot">Computer</button><div class="ng-army" id="right-army"></div></div>
     </div>
   </div>
 </div>
@@ -562,18 +570,18 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/data.js?v=256"></script>
-<script src="js/sim.js?v=256"></script>
-<script src="js/sound.js?v=256"></script>
-<script src="js/models.js?v=256"></script>
-<script src="js/fire.js?v=256"></script>
-<script src="js/chute.js?v=256"></script>
-<script src="js/labels.js?v=256"></script>
-<script src="js/scenery.js?v=256"></script>
-<script src="js/hud.js?v=256"></script>
-<script src="js/board3d.js?v=256"></script>
-<script src="js/ui.js?v=256"></script>
-<script src="js/touch.js?v=256"></script>
-<script src="js/main.js?v=256"></script>
+<script src="js/data.js?v=257"></script>
+<script src="js/sim.js?v=257"></script>
+<script src="js/sound.js?v=257"></script>
+<script src="js/models.js?v=257"></script>
+<script src="js/fire.js?v=257"></script>
+<script src="js/chute.js?v=257"></script>
+<script src="js/labels.js?v=257"></script>
+<script src="js/scenery.js?v=257"></script>
+<script src="js/hud.js?v=257"></script>
+<script src="js/board3d.js?v=257"></script>
+<script src="js/ui.js?v=257"></script>
+<script src="js/touch.js?v=257"></script>
+<script src="js/main.js?v=257"></script>
 </body>
 </html>

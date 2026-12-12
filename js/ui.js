@@ -487,9 +487,9 @@ const UI = (() => {
     return redBubbleRects(box, Board.shownLabels()).some(b => Labels.boxOnBox(mine, b));
   }
   // Which side's piece the menu is for: it goes in the bottom corner of the screen on that side (phone version, Steve
-  // 2026-12-12), beside the drawn token
+  // 2026-12-12), in the far corner
   let menuSide = 'us';
-  const MENU_FROM_EDGE = { phone: 78, wide: 100, bottom: 8 };   // past the token in the corner, and up from the bottom
+  const MENU_FROM_EDGE = { phone: 6, wide: 10, bottom: 8 };   // the far bottom corner (the token is at the top now)
   function placeMenuNow(menu, left, top, box, extra) {
     menuPlaced = { left, top, box, extra };
     const w = menu.offsetWidth, h = menu.offsetHeight;
@@ -869,7 +869,7 @@ const UI = (() => {
     refresh();
   }
 
-  // The token drawn: a big coin flies from its place in the bar to the bottom corner of the screen on its player's side
+  // The token drawn: a big coin flies from its place in the bar to the top corner of the screen on its player's side
   // (phone version, Steve 2026-12-12: not onto the table), and stays there until the move is over (see Hud)
   function flyToken(side, done) {
     const grid = $(side === 'us' ? '#bag-us' : '#bag-de').getBoundingClientRect();
@@ -885,7 +885,7 @@ const UI = (() => {
   return {
     init, setState, update, asksForShot, asksForField, clickField, openAsk, closeMenu, litFieldRects, keepMenuClear, onARedBubble, chargesInto,
     inspect, actsOn, spots, moveSpotsFor, targets, shootTarget, rallies, rallyTarget, view, selected,
-    selectSupport, inspectGun, chosenGun, dropSupport, supportState, flyToken, returnTokens, KIND,
+    selectSupport, inspectGun, chosenGun, dropSupport, supportState, flyToken, returnTokens, KIND, TOKEN,
     parkMenu, unparkMenu, fingerHint,
   };
 })();

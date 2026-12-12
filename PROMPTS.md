@@ -2241,6 +2241,13 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Assumptions (Claude): Human or Computer is by side of the screen, so at Stalingrad (seen from the far side) the left player commands the Germans; a battle's `player` no longer picks the sides; guns that can't fire lost their grey ring too; the gun card lost its Fire button (picking a gun lights its targets); the bomber keeps its tap-to-see-the-line, as a finger can't hover; the hover-box code stays in main.js (unused) to keep merges from the PC version easy
 - Tests: the phone checks rewritten and three new ones (no timer, New game, the screen's token and dice, cards and rings); all pass. Tried as a phone (844 × 390, touch) in a visible browser: New game, two robots (close-ups, dice), a human pick, a move with one tap. No balance run or tools/check-page.js (its selectors updated). Screenshots 166
 
+## 370. New game: each player's token and country, a full-width Start, a click on picking a battle; a new token lets go; token top, card far bottom (v257)
+
+- Steve: under Left and Right player show each army's round token with its country printed below it; take the "Soviets (left) v Finns (right)" line off the battle; picking a battle clicks like picking a piece; Start can be the full width under the four points; when a move is done and a new token is drawn, nothing stays picked (the last piece's card goes); the player's token top right, the dialog far bottom left or right; the shooting info (the dice and their tag) up under the player's token, top right or left
+- Done: `#left-army` and `#right-army` under the player buttons show the picked battle's armies (`armiesOf` now gives us, uk, su, de or fi, turned round at Stalingrad; `showArmies`; `UI.TOKEN` shared; `ARMY_COUNTRY` in data.js); the armies line gone from each battle; a tap on a battle plays the `select` click; Start fills the width; `drawNext` calls `letGo()` on every token, so the piece or gun picked is let go and its card closes; the drawn token now sits in the top corner, its side's dice and their tag hanging just below it, and the card (and the Take cover question) in the far bottom corner on the piece's side
+- Assumptions (Claude): the countries read United States, Britain, Soviet Union, Germany and Finland; the Human and Computer buttons stay silent; "top right" read as the top corner on that player's side (left for the left player), as the token has always been on its own side
+- Tests: a new check (tokens and countries, no armies line, the click, full-width Start, letting go on a draw); all pass. Looked at in a visible browser on a phone (844 × 390) and a wide screen. Screenshots 167
+
 ## Sessions
 
 | # | Date | Length | What we did |
@@ -2257,3 +2264,4 @@ How the game was made: each prompt, what was built, and the assumptions made.
 | 10 | 2026-12-12 | about 2 hours | Prompt 367: the phone version, layer 1 (new repo hedgerow-mobile) |
 | 11 | 2026-12-12 | about an hour | Prompt 368: the phone version, layer 1 finished (camera follows long shots, closes in on a pick, short hints) |
 | 12 | 2026-12-12 | about 2 hours | Prompt 369: the phone version: token and dice on the screen, close-ups, a list of battles, the card by the token |
+| 13 | 2026-12-12 | about 20 minutes | Prompt 370: New game shows each player's token and country, a full-width Start, a click on picking a battle; a new token lets go; token top, card far bottom |

@@ -230,7 +230,7 @@ window.Game = (() => {
       if (menuAfterGlide && !Board.gliding()) { menuAfterGlide = false; menuToPiece(); }
       // (phone version) The card while something is picked
       document.body.classList.toggle('picked', !!(UI.selected() || UI.chosenGun()));
-      // The card at the bottom of the screen on the picked piece's (or gun's) side, beside its token (Steve, 2026-12-12)
+      // The card at the bottom of the screen on the picked piece's (or gun's) side, in the far corner (Steve, 2026-12-12)
       const pickedNow = UI.selected();
       const pickedSide = pickedNow ? pickedNow.side : UI.chosenGun() ? UI.view.supportSide || st.human : null;
       if (pickedSide) document.body.classList.toggle('card-right', Board.screenSideOf(pickedSide) === 'right');
@@ -267,9 +267,8 @@ window.Game = (() => {
     if (!side) return nextRound();
     // Every token drawn: the camera right out to the whole board (Steve, 2026-12-12)
     Board.wholeBoard();
-    // Two humans: the last player's choice goes with their token
-    if (st.mode === 'both') { UI.view.sel = null; UI.view.support = null; UI.view.mode = null; }
-    changed();
+    // Every token drawn: the last piece or gun picked is let go, and its card closes (Steve, 2026-12-12)
+    letGo();
     // (no timer token in the phone version, but a game Sim made with one still ends its round)
     if (side === 'timer') { nextRound(); return; }
     UI.flyToken(side, () => {
@@ -884,14 +883,23 @@ window.Game = (() => {
     if (usWho === 'human') return deWho === 'human' ? 'both' : 'us';
     return deWho === 'human' ? 'de' : 'none';
   }
-  // The names of the two armies in a battle, left one first
+  // The two armies in a battle (us, uk, su, de or fi), left one first
   function armiesOf(map) {
-    const usName = (map.names && map.names.us) || 'Americans';
-    const deName = (map.names && map.names.de) || 'Germans';
-    return map.flip ? [deName, usName] : [usName, deName];
+    const usArmy = Sim.armyOf({ map });
+    const deArmy = Sim.deArmyOf({ map });
+    return map.flip ? [deArmy, usArmy] : [usArmy, deArmy];
+  }
+  // Under each player's buttons: their army's round token, and their country under it (Steve, 2026-12-12)
+  function showArmies(map) {
+    const armies = armiesOf(map);
+    const screenSides = ['left', 'right'];
+    screenSides.forEach((screenSide, i) => {
+      const army = armies[i];
+      $(`#${screenSide}-army`).innerHTML = UI.TOKEN[army] + `<span class="country">${ARMY_COUNTRY[army]}</span>`;
+    });
   }
 
-  // One battle in the list: its picture, title and date, four points, the armies left and right, and Start
+  // One battle in the list: its picture, title and date, four points, and Start
   function levelRow(id, title, date) {
     const map = MAPS.find(m => m.id === id);
     const row = document.createElement('div');
@@ -899,12 +907,11 @@ window.Game = (() => {
     row.id = 'map-' + id;
     row.dataset.map = id;
     const points = (LEVEL_BULLETS[id] || []).map(p => `<li>${p}</li>`).join('');
-    const [leftArmy, rightArmy] = armiesOf(map);
     row.innerHTML = `<img src="assets/maps/${id}.jpg" alt="">`
       + `<div class="level-text"><h3>${title} <span class="map-date">${date}</span></h3><ul>${points}</ul>`
-      + `<div class="level-go"><button class="start">Start</button><span class="level-armies">${leftArmy} (left) v ${rightArmy} (right)</span></div></div>`;
-    // A tap anywhere on it picks it; Start plays it
-    row.onclick = () => { chosenMap = id; lightLevel(); };
+      + `<div class="level-go"><button class="start">Start</button></div></div>`;
+    // A tap anywhere on it picks it, with the click a piece makes when picked (Steve, 2026-12-12); Start plays it
+    row.onclick = () => { Sound.wake(); Sound.play('select'); chosenMap = id; lightLevel(); };
     row.querySelector('.start').onclick = ev => { ev.stopPropagation(); chosenMap = id; startChosen(); };
     $('#levels').append(row);
   }
@@ -928,6 +935,9 @@ window.Game = (() => {
     for (const row of document.querySelectorAll('#levels .level')) row.classList.toggle('on', row.dataset.map === chosenMap);
     const lit = $(`#levels .level[data-map="${chosenMap}"]`);
     if (scroll && lit) lit.scrollIntoView({ block: 'center' });
+    // The tokens under the players follow the battle picked
+    const map = MAPS.find(m => m.id === chosenMap);
+    if (map) showArmies(map);
   }
   // ended: a battle has just ended, and how is shown at the top; otherwise that is hidden
   function askSide(ended = false) {

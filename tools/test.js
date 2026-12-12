@@ -6176,7 +6176,7 @@ check('phone version: each token drawn shows the whole board; a shot is closed i
   assert(main.includes("if (fingers.lastKind() === 'touch') zoomToPick(mine[0]);"), 'a picked piece is not closed in on');
 });
 
-check('phone version: the token lands in the bottom corner of its side of the screen and the dice stand above it in upright rows (hud.js)', () => {
+check('phone version: the token lands in the top corner of its side of the screen and the dice stand below it in upright rows (hud.js)', () => {
   const rowsOf = vm.runInThisContext('((DICE_DOWN) => ' + pageCode('hud.js', 'function rowsOf(faces) {', '\n  }') + ')')(6);
   const rows = rowsOf([1, 2, 3, 4, 5, 6, 7, 8]);
   assert(rows.length === 2 && rows[0].length === 6 && rows[1].length === 2, 'the dice are not in upright rows of six');
@@ -6189,6 +6189,9 @@ check('phone version: the token lands in the bottom corner of its side of the sc
   assert(pageCode('board3d.js', 'function showDice(st, coming = rollsOf(st)) {', '\n  }').includes('Hud.showDice(rollLog, screenSideOf);'), 'the dice still go on the table');
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   assert(html.indexOf('js/hud.js') > 0 && html.indexOf('js/hud.js') < html.indexOf('js/board3d.js'), 'hud.js is not loaded before board3d.js');
+  // The token at the top, the card in the far bottom corner (Steve, 2026-12-12)
+  assert(/\.hud-coin \{ position: absolute; top: 10px;/.test(html) && /\.hud-coin \{ width: 58px; height: 58px; top: 6px; \}/.test(html), 'the token is not in the top corner');
+  assert(html.includes('#card { position: fixed; left: 6px; bottom: 60px;') && html.includes('body.card-right #card { left: auto; right: 6px; }'), 'the card is not in the far bottom corner');
 });
 
 check('phone version: no timer token and no I go, you go; New game is a list of battles with four points each and a Start, Human or Computer for the left and right', () => {
@@ -6213,6 +6216,26 @@ check('phone version: no timer token and no I go, you go; New game is a list of 
   const modeFor = vm.runInThisContext('((players) => ' + pageCode('main.js', 'function modeFor(map) {', '\n  }') + ')');
   assert(modeFor({ left: 'human', right: 'robot' })({}) === 'us' && modeFor({ left: 'human', right: 'robot' })({ flip: true }) === 'de', 'the left player does not get the army on the left');
   assert(modeFor({ left: 'robot', right: 'robot' })({}) === 'none' && modeFor({ left: 'human', right: 'human' })({ flip: true }) === 'both', 'two robots or two humans went wrong');
+});
+
+check('2026-12-12: each player has their army\'s token and country under their buttons; no armies line on the battle; picking a battle clicks', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  for (const id of ['left-army', 'right-army']) assert(html.includes(`id="${id}"`), `New game has no ${id}`);
+  const armiesOf = vm.runInThisContext('(' + pageCode('main.js', 'function armiesOf(map) {', '\n  }').replace('function armiesOf(map) {', 'function (map) {') + ')');
+  const fin = MAPS.find(m => m.deArmy === 'fi');
+  assert(JSON.stringify(armiesOf(fin)) === '["su","fi"]', 'the Finnish battle has the wrong armies');
+  assert(JSON.stringify(armiesOf({ flip: true })) === '["de","us"]', 'a battle seen from the far side does not swap the armies');
+  for (const army of ['us', 'uk', 'su', 'de', 'fi']) assert(ARMY_COUNTRY[army], `${army} has no country`);
+  const row = pageCode('main.js', 'function levelRow(id, title, date) {', '\n  }');
+  assert(!row.includes('(left)') && !row.includes('level-armies'), 'the battle still says who is left and right');
+  assert(row.includes("Sound.play('select')"), 'picking a battle makes no click');
+  // A new token drawn: whatever was picked is let go, and its card goes
+  const draw = pageCode('main.js', 'function drawNext() {', '\n  }');
+  assert(draw.includes('letGo();') && !draw.includes("st.mode === 'both'"), 'the last piece picked stays picked when a token is drawn');
+  const go = pageCode('main.js', 'function letGo() {', '\n  }');
+  assert(go.includes('UI.view.sel = null') && go.includes('UI.dropSupport()') && go.includes('UI.closeMenu()'), 'letting go leaves something picked');
+  // Start fills the width under the four points
+  assert(/\.level \.start \{[^}]*width: 100%/.test(html), 'Start is not the full width');
 });
 
 check('phone version: no ring round a piece that has moved; picked it still gets its white ring; the card has only what the table can\'t do', () => {

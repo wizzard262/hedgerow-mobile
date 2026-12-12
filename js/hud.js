@@ -1,5 +1,5 @@
 // Hedgerow (phone version): what sits on the screen, not on the table (Steve, 2026-12-12). The drawn token lands in the
-// bottom corner on its player's side; each side's dice stand in upright rows above it, on the shooter's side. Plain
+// top corner on its player's side; each side's dice stand in upright rows below it, on the shooter's side. Plain
 // HTML over the table, so zooming and panning never hide them
 
 window.Hud = (() => {
@@ -25,7 +25,7 @@ window.Hud = (() => {
 
   // ---------- The drawn token ----------
 
-  // It flies from its place in the bar (fromX, fromY on the page) to the bottom corner on its player's side, turning
+  // It flies from its place in the bar (fromX, fromY on the page) to the top corner on its player's side, turning
   // over as it goes; done once it is down. face: the token's HTML; screenSide: 'left' or 'right'
   function flyToken(face, screenSide, fromX, fromY, done) {
     clearToken(true);
@@ -101,8 +101,8 @@ window.Hud = (() => {
     return `<div class="hud-roll ${first.side}${mission ? ' mission' : ''}"><div class="hud-tag"><b>${safe(lines[0])}</b><span>${safe(lines[1])}</span></div><div class="hud-rows">${dice}</div></div>`;
   }
 
-  // Every roll in the log (oldest first), each on its shooter's side of the screen: the newest at the bottom, just
-  // above the token's corner, older ones above it; those that don't fit are left off the top. sideOf(side): 'left' or
+  // Every roll in the log (oldest first), each on its shooter's side of the screen: oldest just below the token's
+  // corner, newer ones under it; while they don't fit, the oldest go. sideOf(side): 'left' or
   // 'right' for 'us' or 'de'
   function showDice(rolls, sideOf) {
     for (const screenSide of ['left', 'right']) {
