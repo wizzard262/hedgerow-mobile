@@ -449,6 +449,32 @@ const UI = (() => {
     openMenu([u], spot.x - box.left, spot.y - box.top, box);
   }
 
+  // (phone version) The menu put out of the way while the table is dragged or zoomed, and back by its piece after.
+  // Not the Take cover question: that stays where it is
+  let menuParked = false;
+  function parkMenu() {
+    const menu = document.querySelector('#menu');
+    menuParked = !menu.hidden;
+    closeMenu();
+  }
+  function unparkMenu(left, top, box) {
+    if (!menuParked) return;
+    menuParked = false;
+    const menu = document.querySelector('#menu');
+    menu.hidden = false;
+    placeMenu(menu, left, top, box);
+  }
+
+  // (phone version) Words for a finger: tap, not click; the ✕ button, not Esc. Used only on a touch screen
+  function forFingers(text) {
+    // Each word for the mouse or keyboard swapped for its touch one
+    const swaps = [[/Esc cancels/g, '✕ cancels'], [/or Esc to/g, 'or ✕ to'], [/Click/g, 'Tap'], [/click/g, 'tap'], [/Point anywhere on the board to see the line; /g, '']];
+    let out = text;
+    for (const [from, to] of swaps) out = out.replace(from, to);
+    return out;
+  }
+  const touchScreen = () => window.matchMedia('(pointer: coarse)').matches;
+
   function closeMenu() {
     const m = document.querySelector('#menu'); if (m) m.hidden = true;
     const tail = document.querySelector('#menu-tail'); if (tail) tail.style.display = 'none';
@@ -777,7 +803,7 @@ const UI = (() => {
       : view.mode === 'charge' ? `${st.human === 'us' ? 'Blue hatching: the village to take. ' : ''}Click where in a field to go: by a ${Sim.hedgeWord()} to line it (green: cover), or the middle for the open. Bright red fields are held by the ${foes()}: a hand-to-hand fight. Its own field (green): line another ${Sim.hedgeWord()}. Esc cancels.`
       : view.mode === 'moveShoot' ? `Click where in a red-hatched field to go (by a ${Sim.hedgeWord()} to line it, green: cover; crossed red: close range): ${u ? u.name : 'the piece'} moves there and can fire. Esc cancels.`
       : `Click a highlighted field for ${u ? u.name : 'the piece'}. Esc cancels.`;
-    $('#hint').textContent = text;
+    $('#hint').textContent = touchScreen() ? forFingers(text) : text;
   }
 
   // The goal on a map with nothing to take (Steve: the beach): destroy every piece of the other side
@@ -902,5 +928,6 @@ const UI = (() => {
     init, setState, update, asksForShot, asksForField, clickField, openMenu, openGunMenu, openAsk, closeMenu, litFieldRects, keepMenuClear, onARedBubble, chargesInto,
     inspect, actsOn, spots, moveSpotsFor, targets, shootTarget, rallies, rallyTarget, view, selected,
     selectSupport, inspectGun, chosenGun, dropSupport, supportState, flyToken, returnTokens, KIND,
+    parkMenu, unparkMenu, forFingers,
   };
 })();

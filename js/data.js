@@ -660,6 +660,7 @@ const GRAPHICS = {
 //   gpu: the graphics chip's name as the browser gives it ('' if it won't say); cores: navigator.hardwareConcurrency
 function graphicsGuess(gpu, cores, userAgent) {
   if (/\bCrOS\b/.test(userAgent || '')) return 'fast';                                // a Chromebook
+  if (/Android|iPhone|iPad|Mobile/.test(userAgent || '')) return 'fast';                // a phone or tablet (phone version: battery too)
   if (cores && cores <= 4) return 'fast';                                               // few cores: a small laptop or tablet
   const weakChip = /SwiftShader|llvmpipe|Software|Basic Render|Mali|PowerVR|Adreno|Intel.*\b(HD|UHD) Graphics|Intel.*Iris(?! Xe)/i;
   if (weakChip.test(gpu || '')) return 'fast';                                          // drawn in software, or a small chip

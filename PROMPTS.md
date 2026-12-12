@@ -2215,6 +2215,15 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Assumptions: the whole table goes through the same merge (fields, houses, hedges), as it already went through mergeParts
 - Tests: a new check (painted parts); tools/check-page.js stops at "de fires: other player asked" (waiting for Take cover), on v252 as well, so not from this change; no balance run (no rule changed)
 
+## 367. The phone version, layer 1: drag, pinch, tap twice, a slim bar (v254, hedgerow-mobile)
+
+- Steve: start layer 1 of the phone list, in a new repo, as he doesn't want to change the PC version. He picked the name hedgerow-mobile, GitHub with Pages, and a copy with its history linked to the PC version (the `pc` remote, fetch only)
+- Drag with one finger to move about the table, pinch to zoom (up to 4 times), ⤢ Whole board to glide back out; on a computer the mouse drags and the wheel zooms (`js/touch.js`, zoom and pan in board3d.js)
+- A finger can't hover: the first tap on an order (a field to go to, a target, a rally, where the guns fire) shows it as a pointer would, with "Tap again to do it"; the second tap does it. Picking or looking at a piece is still one tap. A mouse click acts at once as before
+- A phone held sideways: a slim bar along the bottom (buttons, hint, tokens, round); the card floats over the table on the side away from the piece picked, its facts and buttons a tap away; finger-sized menu buttons; ✕ Cancel in place of Esc, and the hint says tap; held upright it asks to be turned; Start goes full screen where the browser allows; phones start on Fast graphics
+- Assumptions: the two-tap rule covers every order on the table; menus step out of the way during a drag and come back by the piece; the stacked layout for narrow screens is kept for tall ones only
+- Tests: three new checks (fingers, the camera's limits, two taps and words); tried in a visible browser as a phone (844 × 390, touch) and as a computer (1366 × 768, mouse); no balance run (no rule changed)
+
 ## Sessions
 
 | # | Date | Length | What we did |
@@ -2228,3 +2237,4 @@ How the game was made: each prompt, what was built, and the assumptions made.
 | 7 | 2026-12-05 | about 30 minutes | Prompt 364: New game no longer covered by the card, the card's facts in columns, the state beside the name |
 | 8 | 2026-12-10 | about 30 minutes | Prompt 365: How to play cut to short bullets (with Beachhead, Railhead and Night Raid) |
 | 9 | 2026-12-12 | about an hour | Prompt 366: Hedgerow as a phone game (a view), then faster drawing: every plain colour of a piece in one go |
+| 10 | 2026-12-12 | about 2 hours | Prompt 367: the phone version, layer 1 (new repo hedgerow-mobile) |

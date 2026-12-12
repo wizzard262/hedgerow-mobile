@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1f1b15">
 <title>Hedgerow</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Special+Elite&display=swap" rel="stylesheet">
@@ -190,9 +193,66 @@
     .newgame-bottom { grid-template-columns: 1fr; }
     #bonus-choice { grid-template-columns: repeat(3, 1fr); }
     #newgame .card { overflow-y: auto; }
+  }
+  /* (a phone held sideways is narrow too, but keeps the board beside a slim bar: see the phone layout below) */
+  @media (max-width: 900px) and (min-height: 521px) {
     body { flex-direction: column; overflow: auto; }
     #panel { flex: none; height: auto; flex-direction: column; border-top: 0; border-bottom: 1px solid var(--line); }
     #board { flex: none; height: 70vh; }
+  }
+
+  /* ---------- Phone version (layer 1) ---------- */
+  /* Fingers on the table go to the game (drag, pinch), never to the browser's own scrolling and zooming */
+  #board { touch-action: none; }
+  body { overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  /* Whole board (while zoomed in) and ✕ (an order half given), top right of the table */
+  .table-btns { position: absolute; top: 8px; right: 8px; z-index: 6; display: flex; gap: 6px; }
+  .table-btns button { font-size: 15px; padding: 7px 12px; background: rgba(36,30,23,.92); border-color: var(--accent); }
+  .table-btns button[hidden] { display: none; }
+  #tip .tap-again { color: var(--warn); }
+  /* Held upright: ask for it sideways */
+  #turn { display: none; position: fixed; inset: 0; z-index: 50; background: var(--bg); color: var(--accent); flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; font: 22px "Special Elite", monospace; padding: 20px; }
+  #turn .phone { font-size: 64px; animation: turn-it 2s ease-in-out infinite; }
+  @keyframes turn-it { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+  @media (orientation: portrait) and (pointer: coarse) { #turn { display: flex; } }
+
+  /* A phone held sideways (a short screen): a slim bar along the bottom, the card floating over the table's top left */
+  @media (max-height: 520px) {
+    #panel { height: 54px; padding: 4px 8px; gap: 8px; align-items: center; }
+    .brand { min-width: 0; }
+    .brand h1, #goal, #clock { display: none; }
+    .brand .top .links button, .brand .top .links #help-btn, .brand .top .links #new-btn { font-size: 12px; padding: 6px 8px; }
+    #hint { flex: 1 1 auto; width: auto; max-height: 46px; font-size: 12px; line-height: 1.25; overflow: hidden; }
+    #bagbox { gap: 6px; }
+    .bagside { grid-template-columns: repeat(6, 13px); grid-auto-rows: 13px; gap: 2px; }
+    .tok { width: 13px; height: 13px; font-size: 8px !important; border-width: 1px !important; }
+    .tok.timer { width: 22px; height: 22px; border-width: 2px !important; }
+    #bag-timer .timer-label { display: none; }
+    #bag-timer { min-width: 24px; }
+    #round { font-size: 15px; letter-spacing: 0; }
+    /* The card: over the table's top left, only while something is picked; a tap opens its facts and buttons */
+    #card { position: fixed; left: 6px; top: 6px; z-index: 7; width: max-content; max-width: min(330px, 46vw); min-width: 0; max-height: calc(100vh - 70px); overflow-y: auto;
+      display: block; padding: 6px 26px 6px 8px; background: rgba(44,38,30,.95); }
+    body.card-open #card { width: min(330px, 46vw); }
+    /* (a piece on the left of the table: the card goes top right, under the table's buttons, so it never covers it) */
+    body.card-right #card { left: auto; right: 6px; top: 50px; }
+    body:not(.picked) #card { display: none; }
+    #card > .pic { float: left; width: 46px; height: 38px; margin: 0 8px 2px 0; }
+    #card .name { font-size: 14px; }
+    #card .sub { font-size: 12px; }
+    body:not(.card-open) #card .stats, body:not(.card-open) #card .traits, body:not(.card-open) #card #actions { display: none; }
+    #card::after { content: "▾"; position: absolute; right: 8px; top: 6px; font-size: 14px; color: var(--muted); }
+    body.card-open #card::after { content: "▴"; }
+    body.card-open #card #actions, body.card-open #card .traits { clear: both; }
+    #card #actions { display: grid; grid-auto-flow: row; grid-template-columns: 1fr 1fr; grid-template-rows: none; margin-top: 6px !important; }
+    #card #actions button { padding: 8px 6px; font-size: 13px; }
+    /* Finger-sized buttons in the menu by a piece and the Take cover question */
+    #menu button { padding: 9px 12px; font-size: 14px; }
+    #tip { font-size: 12px; max-width: 240px; }
+    #label { font-size: 12px; }
+    /* New game and How to play: all of it reachable, scrolling if it must */
+    #newgame .card, #help .card { overflow-y: auto; max-height: 96vh; }
+    #help .help-tab > ul { columns: 2; }
   }
 </style>
 </head>
@@ -200,7 +260,7 @@
 <aside id="panel">
   <div class="brand">
   <div class="top">
-    <h1>HEDGEROW <span id="ver" style="font-size:11px;color:var(--muted);letter-spacing:0">v253</span> <a id="prompts-link" href="prompts.html" target="_blank" rel="noopener" title="How the game was made, prompt by prompt">Prompts</a></h1>
+    <h1>HEDGEROW <span id="ver" style="font-size:11px;color:var(--muted);letter-spacing:0">v254</span> <a id="prompts-link" href="prompts.html" target="_blank" rel="noopener" title="How the game was made, prompt by prompt">Prompts</a></h1>
     <div class="links"><button id="gfx-btn" title="Graphics: Fast for slower computers, or Detailed. Click to swap">⚡ Fast</button><button id="sound-btn" title="Sound on or off">🔊</button><button id="help-btn">How to play</button><button id="new-btn">New game</button></div>
   </div>
   <div id="clock"></div>
@@ -215,8 +275,10 @@
 
 </aside>
 
-<main id="board"><div id="banner"></div><div id="label"></div><div id="tip"></div><svg id="menu-tail"><polygon points="0,0 0,0 0,0"/></svg><div id="menu" hidden></div></main>
+<main id="board"><div class="table-btns"><button id="cancel-btn" hidden>✕ Cancel</button><button id="whole-btn" hidden>⤢ Whole board</button></div><div id="banner"></div><div id="label"></div><div id="tip"></div><svg id="menu-tail"><polygon points="0,0 0,0 0,0"/></svg><div id="menu" hidden></div></main>
 
+
+<div id="turn"><div class="phone">📱</div><div>Turn your phone sideways to play</div></div>
 
 <div class="modal" id="newgame" hidden>
   <div class="card">
@@ -470,16 +532,17 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/data.js?v=253"></script>
-<script src="js/sim.js?v=253"></script>
-<script src="js/sound.js?v=253"></script>
-<script src="js/models.js?v=253"></script>
-<script src="js/fire.js?v=253"></script>
-<script src="js/chute.js?v=253"></script>
-<script src="js/labels.js?v=253"></script>
-<script src="js/scenery.js?v=253"></script>
-<script src="js/board3d.js?v=253"></script>
-<script src="js/ui.js?v=253"></script>
-<script src="js/main.js?v=253"></script>
+<script src="js/data.js?v=254"></script>
+<script src="js/sim.js?v=254"></script>
+<script src="js/sound.js?v=254"></script>
+<script src="js/models.js?v=254"></script>
+<script src="js/fire.js?v=254"></script>
+<script src="js/chute.js?v=254"></script>
+<script src="js/labels.js?v=254"></script>
+<script src="js/scenery.js?v=254"></script>
+<script src="js/board3d.js?v=254"></script>
+<script src="js/ui.js?v=254"></script>
+<script src="js/touch.js?v=254"></script>
+<script src="js/main.js?v=254"></script>
 </body>
 </html>

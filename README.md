@@ -1,6 +1,8 @@
-# Hedgerow
+# Hedgerow (phone version)
 
-**Play it:** https://wizzard262.github.io/hedgerow/
+**Play it on a phone:** https://wizzard262.github.io/hedgerow-mobile/ (hold the phone sideways). The PC version: https://wizzard262.github.io/hedgerow/
+
+The phone version: drag with one finger to move about the table, pinch to zoom, ⤢ Whole board to see it all again. Tap a piece to pick it; tap where it should go once to see it, and again to do it. On a computer, drag with the mouse and zoom with the wheel.
 
 Normandy, 11 July 1944. Your American rifle company fights through the bocage, field by field, to take a village and hold it, or to destroy every German on the field. It is a 3D tabletop wargame in the browser, made with Claude Code.
 

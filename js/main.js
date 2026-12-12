@@ -94,6 +94,8 @@ window.Game = (() => {
   // move, the next token is drawn
   let drawing = false;
   function changed() {
+    // (a first tap shown, then the game moved on: the next tap starts afresh)
+    armed = null;
     UI.update();
     redraw();
     gameChanged = true;
@@ -235,6 +237,16 @@ window.Game = (() => {
         flightLine: flightLineNow(),
       });
       if (more) dirty = true;
+      // (phone version) Whole board shows while zoomed in; ✕ while an order is half given; the card while something is picked
+      $('#whole-btn').hidden = !Board.zoomedIn();
+      $('#cancel-btn').hidden = !UI.view.mode || !!(st.computer && st.computer.ask) || asking;
+      document.body.classList.toggle('picked', !!(UI.selected() || UI.chosenGun()));
+      // The card on the side away from the piece picked, so it never covers it
+      const pickedNow = UI.selected();
+      if (pickedNow && pickedNow.x !== null) {
+        const at = Board.pieceScreen(pickedNow), box = board.getBoundingClientRect();
+        document.body.classList.toggle('card-right', at.x - box.left < box.width / 2);
+      }
       // Red score bubbles just put on the table: the menu and the hover box move off any they cover (Steve, 2026-11-24)
       if (!same) clearRedBubbles();
       const p = Board.screenPoint(st.objective.x + 0.5, st.objective.y, 0.35), r = board.getBoundingClientRect();
@@ -504,6 +516,8 @@ window.Game = (() => {
       if (!lookAtGun('us', e)) lookAtGun('de', e);
       return;
     }
+    // A finger can't hover (phone version): the first tap on an order shows what it would do, a second tap does it
+    if (fingers.lastKind() === 'touch' && !tapConfirmed(e)) return;
     const enemy = Sim.computerSide(st);
     UI.closeMenu();
     // The captain rallying: the blue target nearest the click (Steve)
@@ -608,6 +622,77 @@ window.Game = (() => {
     const r = board.getBoundingClientRect(), p = Board.pieceScreen(cap);
     UI.openMenu([cap], p.x - r.left, p.y - r.top, r);
   }
+  // ---------- Fingers (phone version, layer 1) ----------
+
+  // The order a tap would give, as a key: a rally, a shot, or a field (and the place in it) the chosen piece acts on.
+  // Null when the tap only picks or looks at something, which happens at once
+  let armed = null;                 // the order the last tap showed, waiting for a second tap
+  function orderAt(e) {
+    // Rallying: the blue target nearest the tap
+    const rallied = Board.targetAt(UI.rallies(), e.clientX, e.clientY);
+    if (rallied) return { key: 'rally:' + rallied.id };
+    // Shooting: the red cross-hair nearest the tap (only right on it in a field it could charge into)
+    const ground = Board.fieldAt(e.clientX, e.clientY);
+    const fightThere = ground && UI.chargesInto(ground.x, ground.y);
+    const aimed = Board.targetAt(UI.targets(), e.clientX, e.clientY, fightThere ? AIM_EXACT : undefined);
+    if (aimed) return { key: 'shoot:' + aimed.id, target: aimed };
+    // A lit field: moving, charging, lining a hedge, guns firing on it
+    if (ground && UI.actsOn(ground.x, ground.y)) return { key: `field:${ground.x},${ground.y},${ground.side}` };
+    return null;
+  }
+  // Is this tap the one that does it? The first on an order shows it (the field as under a pointer, the target grown,
+  // the hover box saying tap again) and says no; the second on the same order says yes
+  function tapConfirmed(e) {
+    const order = orderAt(e);
+    // Not an order: straight through
+    if (!order) { armed = null; return true; }
+    // The same order again: do it
+    if (armed === order.key) { armed = null; return true; }
+    // A new order: show it and wait
+    armed = order.key;
+    const f = Board.fieldAt(e.clientX, e.clientY);
+    hover = f;
+    hotTarget = order.target || null;
+    UI.closeMenu();
+    redraw();
+    tooltip(e, f, 'Tap again to do it');
+    return false;
+  }
+
+  // Drag to move about the table, pinch (or the mouse wheel) to zoom. The menu by a piece steps out of the way meanwhile
+  const fingers = Touch.attach(board, {
+    start() {
+      // (not the Take cover question: it waits where it is)
+      if (!(st.computer && st.computer.ask) && !asking) UI.parkMenu();
+      $('#tip').style.display = 'none';
+    },
+    pan(fromX, fromY, toX, toY) { Board.panFromTo(fromX, fromY, toX, toY); dirty = true; },
+    zoom(factor, x, y) { Board.zoomAt(factor, x, y); dirty = true; },
+    end() {
+      // Labels placed again for the new view; the menu back by its piece
+      redraw();
+      const u = UI.selected();
+      if (!u || u.x === null) return;
+      const box = board.getBoundingClientRect(), spot = Board.pieceScreen(u);
+      UI.unparkMenu(spot.x - box.left, spot.y - box.top, box);
+    },
+  });
+  // The click a drag or pinch ends with is not a click on the table (caught before the table's own click)
+  board.addEventListener('click', e => {
+    if (!fingers.swallowClick()) return;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+  }, true);
+  // The card on a phone: a tap opens its facts and buttons, another closes them (its buttons work as ever)
+  $('#card').addEventListener('click', e => {
+    if (e.target.closest('button')) return;
+    document.body.classList.toggle('card-open');
+  });
+  // Whole board: glide back out
+  $('#whole-btn').onclick = e => { e.stopPropagation(); Board.wholeBoard(); redraw(); };
+  // ✕: the order half given is dropped, as Esc does on a computer
+  $('#cancel-btn').onclick = e => { e.stopPropagation(); cancelOrder(); };
+
   board.addEventListener('mousemove', e => {
     // The cross-hair under the pointer grows, so it is clear which target a click will fire on
     const hot = Board.targetAt(viewStale ? UI.targets() : shownTargets, e.clientX, e.clientY);
@@ -648,7 +733,7 @@ window.Game = (() => {
   }
 
   // What is in a field, on hover
-  function tooltip(e, f) {
+  function tooltip(e, f, extra = '') {
     const tip = $('#tip');
     if (!f) { tip.style.display = 'none'; return; }
     const here = Sim.at(st, f.x, f.y);
@@ -665,7 +750,7 @@ window.Game = (() => {
     const words = fieldWords(t, !!st.map.forest);
     // A village field takes the name of the nearest village
     const village = t === 'village' ? st.map.villages.slice().sort((a, b) => (Math.abs(a.x - f.x) + Math.abs(a.y - f.y)) - (Math.abs(b.x - f.x) + Math.abs(b.y - f.y)))[0].name : null;
-    tip.innerHTML = `<b>${village || words.name}</b>${words.note ? `<br><span style="color:var(--muted)">${words.note}</span>` : ''}${lines.length ? '<br>' + lines.join('<br>') : ''}`;
+    tip.innerHTML = `<b>${village || words.name}</b>${words.note ? `<br><span style="color:var(--muted)">${words.note}</span>` : ''}${lines.length ? '<br>' + lines.join('<br>') : ''}${extra ? `<br><b class="tap-again">${extra}</b>` : ''}`;
     const r = board.getBoundingClientRect();
     tip.style.display = 'block';
     tipPointer = { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -698,8 +783,15 @@ window.Game = (() => {
     Object.assign(tip.style, { left: spot.x + 'px', top: spot.y + 'px' });
   }
 
+  // The order half given dropped (Esc, or ✕ on a phone); not while Take cover is being asked
+  function cancelOrder() {
+    if ((st.computer && st.computer.ask) || asking) return;
+    UI.view.mode = null;
+    UI.closeMenu();
+    changed();
+  }
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && !(st.computer && st.computer.ask) && !asking) { UI.view.mode = null; UI.closeMenu(); changed(); }
+    if (e.key === 'Escape') cancelOrder();
   });
   $('#help-btn').onclick = openHelp;
   // The rules all on the screen at once: the text gets a little smaller until it fits (Steve: no scrolling)
@@ -713,7 +805,9 @@ window.Game = (() => {
     list.style.columns = window.innerWidth < 900 ? 2 : 3;
     let size = 16;
     card.style.fontSize = size + 'px';
-    while (!fits() && size > 7) {
+    // (a phone held sideways: no smaller than 12 px, scrolling instead; it can't all fit there)
+    const smallest = window.innerHeight <= 520 ? 12 : 7;
+    while (!fits() && size > smallest) {
       size -= 0.25;
       card.style.fontSize = size + 'px';
     }
@@ -836,7 +930,18 @@ window.Game = (() => {
     if (picked.us === 'human') return picked.de === 'human' ? 'both' : 'us';
     return picked.de === 'human' ? 'de' : 'none';
   }
+  // On a phone (phone version): the game fills the whole screen, held sideways, where the browser allows it
+  function phoneScreen() {
+    if (!window.matchMedia('(pointer: coarse)').matches) return;
+    const page = document.documentElement;
+    if (!document.fullscreenElement && page.requestFullscreen) {
+      page.requestFullscreen({ navigationUI: 'hide' })
+        .then(() => (screen.orientation && screen.orientation.lock ? screen.orientation.lock('landscape') : null))
+        .catch(() => { /* not allowed here (an iPhone): the page as it is */ });
+    }
+  }
   $('#start-game').onclick = () => {
+    phoneScreen();
     const mode = pickedMode();
     $('#newgame').hidden = true;
     rememberMode(mode);

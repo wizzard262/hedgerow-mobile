@@ -177,8 +177,95 @@ const Board = (() => {
     // Then the whole picture moved down a little (Steve: the top of the board was just out of sight; losing a little
     // of the table at the bottom doesn't matter). Picking and labels use the same camera, so they move with it
     camera.setViewOffset(w, h, 0, -h * BOARD_DOWN, w, h);
+    // The whole-board camera, kept: zoom and pan start from it (phone version)
+    fit = { centre: centre.clone(), d, dir: dir.clone() };
+    applyLook();
   }
-  const BOARD_DOWN = 0.05;           // how far down the picture moves, as a share of the screen's height
+  const BOARD_DOWN = 0.05;
+
+  // ---------- Zoom and pan (phone version, layer 1): pinch or the wheel to zoom, drag to move about ----------
+  // most: the furthest in, as times the whole board; ease: how quickly a glide closes the gap (a share a second, 0 to 1)
+  // spareX, spareZ: how far past the board's edge the middle of the view may go, so the guns off each side can be reached
+  const ZOOM = { most: 4, ease: 0.0015, spareX: 2.2, spareZ: 1 };
+  let fit = null;                          // the whole-board camera from resize: { centre, d, dir }
+  const look = { zoom: 1, x: 0, z: 0 };    // where the camera looks on the table now, and how far in
+  let lookGoal = null;                     // where it is gliding to, or null when it is still
+
+  // A view kept in reach: zoomed in no further than ZOOM.most, never out past the whole board, and its middle only as
+  // far from the board's middle as the zoom leaves spare (none at all on the whole board)
+  function clampLook(v) {
+    if (!fit) return v;
+    v.zoom = Math.min(ZOOM.most, Math.max(1, v.zoom));
+    // How much of the board is out of sight, from none (whole board) up
+    const spare = 1 - 1 / v.zoom;
+    const halfX = (COLS / 2 + ZOOM.spareX) * spare;
+    const halfZ = (ROWS / 2 + ZOOM.spareZ) * spare;
+    v.x = Math.min(fit.centre.x + halfX, Math.max(fit.centre.x - halfX, v.x));
+    v.z = Math.min(fit.centre.z + halfZ, Math.max(fit.centre.z - halfZ, v.z));
+    return v;
+  }
+  // The camera put where the view says: the same slant as the whole board, nearer by the zoom
+  function applyLook() {
+    if (!fit) return;
+    clampLook(look);
+    const target = new T.Vector3(look.x, 0, look.z);
+    camera.position.copy(target).addScaledVector(fit.dir, fit.d / look.zoom);
+    camera.lookAt(target);
+    camera.updateMatrixWorld();
+  }
+  // The point on the table under a point on the screen, or null off the table's plane
+  function tableAt(clientX, clientY) {
+    const r = renderer.domElement.getBoundingClientRect();
+    ray.setFromCamera(new T.Vector2((clientX - r.left) / r.width * 2 - 1, -(clientY - r.top) / r.height * 2 + 1), camera);
+    const p = new T.Vector3();
+    return ray.ray.intersectPlane(table, p) ? p : null;
+  }
+  // Zoom by a factor (more than 1: in), keeping the table under the screen point where it is (under the fingers)
+  function zoomAt(factor, clientX, clientY) {
+    lookGoal = null;
+    const before = tableAt(clientX, clientY);
+    look.zoom *= factor;
+    applyLook();
+    const after = tableAt(clientX, clientY);
+    if (!before || !after) return;
+    // Slide the view so the same spot is back under the fingers
+    look.x += before.x - after.x;
+    look.z += before.z - after.z;
+    applyLook();
+  }
+  // Drag the table: the spot under the finger at the first screen point follows it to the second
+  function panFromTo(fromX, fromY, toX, toY) {
+    lookGoal = null;
+    const a = tableAt(fromX, fromY), b = tableAt(toX, toY);
+    if (!a || !b) return;
+    look.x += a.x - b.x;
+    look.z += a.z - b.z;
+    applyLook();
+  }
+  // Glide to a view: the middle on the table (x across, z into it) and the zoom
+  function glideTo(x, z, zoom) {
+    lookGoal = clampLook({ x, z, zoom });
+  }
+  // Back out to the whole board, gliding
+  function wholeBoard() {
+    if (fit) glideTo(fit.centre.x, fit.centre.z, 1);
+  }
+  // Is the view zoomed in at all?
+  const zoomedIn = () => look.zoom > 1.001;
+  // One frame of a glide. True while it is still on its way
+  function moveLook(dt) {
+    if (!lookGoal) return false;
+    // (the same share of the gap closed every second, whatever the frame rate)
+    const k = 1 - Math.pow(ZOOM.ease, dt);
+    look.x += (lookGoal.x - look.x) * k;
+    look.z += (lookGoal.z - look.z) * k;
+    look.zoom += (lookGoal.zoom - look.zoom) * k;
+    // Close enough: land on it
+    const near = Math.abs(lookGoal.x - look.x) < 0.005 && Math.abs(lookGoal.z - look.z) < 0.005 && Math.abs(lookGoal.zoom - look.zoom) < 0.002;
+    if (near) { Object.assign(look, lookGoal); lookGoal = null; }
+    applyLook();
+    return !near;
+  }           // how far down the picture moves, as a share of the screen's height
 
   // ---------- The table: built once a game, hedges again when one is cut ----------
 
@@ -4080,6 +4167,8 @@ const Board = (() => {
     const waiting = pulseAmbush(now);
     const firing = playShots(now);
     const flying = moveCoin(now) | moveHoming(now) | moveCompass(now);
+    // The camera gliding (zoom and pan): no new shadows needed, just more frames
+    const gliding = moveLook(dt);
     // Fires flicker all the time, but cast no shadows, so they don't count as busy
     const burning = burnWrecks(st, now, dt) | moveSea(now) | moveFireworks(now);
     // Shadows: worked out again only while something moves, and once more after it stops
@@ -4090,7 +4179,7 @@ const Board = (() => {
     if (materialsStale || (tier === 'fast' && (busy || view.stateChanged))) matchMaterials();
     renderer.render(scene, camera);
     // (dice still to come: keep drawing until they are on the table, or they only appear at the next redraw)
-    if (firing || flying || diceDue !== null) { onlyFires = false; drawingOn = true; return true; }
+    if (firing || flying || gliding || diceDue !== null) { onlyFires = false; drawingOn = true; return true; }
     // Targets pulse, so keep drawing while they show
     const others = moving || hopping || waiting || !!(view.targets && view.targets.length);
     onlyFires = burning && !others;
@@ -4308,5 +4397,6 @@ const Board = (() => {
     labelBox, shownLabels, clearDice, respinCompass, flyToken, clearToken, returnTokens, fireworks: startFireworks,
     canvas: () => renderer.domElement,
     graphicsTier: () => tier, setGraphics, onGraphicsChange: f => { onTierChange = f; },
+    zoomAt, panFromTo, glideTo, wholeBoard, zoomedIn, tableAt, view: () => Object.assign({}, look),
   };
 })();

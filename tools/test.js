@@ -6085,5 +6085,57 @@ check('2026-11-27: Skip turn is offered only when a piece can neither lie in amb
   assert(!Sim.offersSkip(st, A), 'Skip turn was offered off its token');
 });
 
+// ---------- The phone version (hedgerow-mobile, layer 1) ----------
+
+check('phone version: one finger drags, two pinch to zoom, a short move is still a tap (touch.js)', () => {
+  load('touch.js');
+  // A finger must move GESTURE.start pixels before it is a drag
+  assert(!Touch.isDrag({ x: 100, y: 100 }, { x: 104, y: 103 }), 'a wobbly tap counted as a drag');
+  assert(Touch.isDrag({ x: 100, y: 100 }, { x: 100 + Touch.GESTURE.start, y: 100 }), 'a real drag counted as a tap');
+  // Two fingers spreading to twice as far apart: twice the zoom, about their middle
+  const p = Touch.pinch({ x: 100, y: 100 }, { x: 200, y: 100 }, { x: 50, y: 120 }, { x: 250, y: 120 });
+  assert(Math.abs(p.factor - 2) < 1e-9, 'spreading twice as far did not zoom in twice');
+  assert(p.from.x === 150 && p.from.y === 100 && p.to.x === 150 && p.to.y === 120, 'the middle of the pinch was wrong');
+  // Fingers on top of each other: no zoom, never a jump
+  assert(Touch.pinch({ x: 5, y: 5 }, { x: 5, y: 5 }, { x: 9, y: 9 }, { x: 5, y: 5 }).factor === 1, 'two fingers on one spot zoomed');
+});
+
+check('phone version: the camera zooms in at most 4 times, never out past the whole board, and keeps the board in view (board3d.js)', () => {
+  // The clamp, with a whole-board camera looking at the middle of the board
+  const clamp = vm.runInThisContext('((fit, ZOOM) => ' + pageCode('board3d.js', 'function clampLook(v) {', '\n  }') + ')');
+  const ZOOM = { most: 4, spareX: 2.2, spareZ: 1 };
+  const fit = { centre: { x: COLS / 2, z: ROWS / 2 } };
+  const look = (zoom, x, z) => clamp(fit, ZOOM)({ zoom, x, z });
+  // Whole board: always the middle, wherever it was asked to look
+  const whole = look(1, 0, 0);
+  assert(whole.x === COLS / 2 && whole.z === ROWS / 2, 'the whole board could be moved about');
+  // Out past the whole board, or in past four times: held at the limit
+  assert(look(0.3, 6, 4).zoom === 1 && look(9, 6, 4).zoom === 4, 'the zoom went past its limits');
+  // Zoomed in: as far as the corner of the board and the guns past its edge, no further
+  const far = look(4, -50, 99);
+  assert(far.x === COLS / 2 - (COLS / 2 + ZOOM.spareX) * 0.75 && far.z === ROWS / 2 + (ROWS / 2 + ZOOM.spareZ) * 0.75, 'the view could slide off the table');
+  assert(far.x < 0, 'zoomed in, the guns off the left of the board could not be reached');
+});
+
+check('phone version: the first tap on an order shows it, the second does it; words for fingers; phones start on Fast', () => {
+  const main = fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8');
+  // The table's click asks tapConfirmed first, for a finger only
+  assert(main.includes("if (fingers.lastKind() === 'touch' && !tapConfirmed(e)) return;"), 'a tap on an order does it at once');
+  assert(main.includes("tooltip(e, f, 'Tap again to do it');"), 'the first tap does not say tap again');
+  // A drag's click is swallowed before the table sees it
+  assert(main.includes('if (!fingers.swallowClick()) return;'), 'the end of a drag clicks the table');
+  // The hint in words for a finger
+  const forFingers = vm.runInThisContext('(' + pageCode('ui.js', 'function forFingers(text) {', '\n  }') + ')');
+  assert(forFingers('Click a red target to fire on it. Esc cancels.') === 'Tap a red target to fire on it. ✕ cancels.', 'the hint still says click or Esc');
+  // Phones and tablets start on Fast; a desktop still on Detailed
+  assert(graphicsGuess('Apple GPU', 6, 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148') === 'fast', 'an iPhone started on Detailed');
+  assert(graphicsGuess('ANGLE (NVIDIA, NVIDIA GeForce RTX 3060)', 16, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0') === 'detailed', 'a desktop lost Detailed');
+  // The page: no browser zoom or scrolling on the table, the fingers script before the page's own, held sideways
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert(html.includes('user-scalable=no') && html.includes('#board { touch-action: none; }'), 'the browser still zooms or scrolls the table');
+  assert(html.indexOf('js/touch.js') > 0 && html.indexOf('js/touch.js') < html.indexOf('js/main.js'), 'touch.js is not loaded before main.js');
+  assert(html.includes('id="turn"') && html.includes('id="whole-btn"') && html.includes('id="cancel-btn"'), 'no turn-sideways screen, Whole board or Cancel button');
+});
+
 console.log(failed ? `\n${failed} failed` : '\nall passed');
 process.exit(failed ? 1 : 0);
