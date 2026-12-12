@@ -33,22 +33,9 @@ window.Game = (() => {
     try { localStorage.setItem(MODE_KEY, mode); } catch (e) { /* not remembered: this game still plays that way */ }
   }
 
-  // How the bag plays (Steve, 2026-11-15: picked with the sides, the same for both): the timer token in or out, and the
-  // blind draw or I go, you go. Remembered on this computer
-  const RULES_KEY = 'hedgerow-rules';
-  function rememberedRules() {
-    try {
-      const saved = JSON.parse(localStorage.getItem(RULES_KEY) || '{}');
-      // Anything not saved yet: as the game always played (timer in, blind draw)
-      const timer = saved.timer !== false;
-      const order = saved.order === 'turns' ? 'turns' : 'bag';
-      return { timer, order };
-    } catch (e) { return { timer: true, order: 'bag' }; }
-  }
-  function rememberRules(r) {
-    try { localStorage.setItem(RULES_KEY, JSON.stringify(r)); } catch (e) { /* not remembered: this game still plays that way */ }
-  }
-  const rules = rememberedRules();
+  // How the bag plays: always a blind draw with no timer token (phone version, Steve 2026-12-12: the timer token and
+  // I go, you go are gone; Sim still has them, for merging the PC version's rule fixes across)
+  const rules = { timer: false, order: 'bag' };
 
   // A fresh table, with nothing moving yet
   function setTable(seed, mode, mapId) {
@@ -241,16 +228,12 @@ window.Game = (() => {
       if (more) dirty = true;
       // (phone version) A glide to a picked piece over: its menu back by it
       if (menuAfterGlide && !Board.gliding()) { menuAfterGlide = false; menuToPiece(); }
-      // (phone version) Whole board shows while zoomed in; ✕ while an order is half given; the card while something is picked
-      $('#whole-btn').hidden = !Board.zoomedIn();
-      $('#cancel-btn').hidden = !UI.view.mode || !!(st.computer && st.computer.ask) || asking;
+      // (phone version) The card while something is picked
       document.body.classList.toggle('picked', !!(UI.selected() || UI.chosenGun()));
-      // The card on the side away from the piece picked, so it never covers it
+      // The card at the bottom of the screen on the picked piece's (or gun's) side, beside its token (Steve, 2026-12-12)
       const pickedNow = UI.selected();
-      if (pickedNow && pickedNow.x !== null) {
-        const at = Board.pieceScreen(pickedNow), box = board.getBoundingClientRect();
-        document.body.classList.toggle('card-right', at.x - box.left < box.width / 2);
-      }
+      const pickedSide = pickedNow ? pickedNow.side : UI.chosenGun() ? UI.view.supportSide || st.human : null;
+      if (pickedSide) document.body.classList.toggle('card-right', Board.screenSideOf(pickedSide) === 'right');
       // Red score bubbles just put on the table: the menu and the hover box move off any they cover (Steve, 2026-11-24)
       if (!same) clearRedBubbles();
       const p = Board.screenPoint(st.objective.x + 0.5, st.objective.y, 0.35), r = board.getBoundingClientRect();
@@ -282,14 +265,13 @@ window.Game = (() => {
     if (flying > 0) { later(drawNext, flying + 150); return; }
     const side = Sim.drawToken(st);
     if (!side) return nextRound();
+    // Every token drawn: the camera right out to the whole board (Steve, 2026-12-12)
+    Board.wholeBoard();
     // Two humans: the last player's choice goes with their token
     if (st.mode === 'both') { UI.view.sel = null; UI.view.support = null; UI.view.mode = null; }
     changed();
-    // The timer token (Steve): it lands on the table, and the round ends at once
-    if (side === 'timer') {
-      UI.flyToken(side, () => later(() => { Board.clearToken(); nextRound(); }, 900));
-      return;
-    }
+    // (no timer token in the phone version, but a game Sim made with one still ends its round)
+    if (side === 'timer') { nextRound(); return; }
     UI.flyToken(side, () => {
       if (Sim.isRobot(st, side)) return chooseComputer();
       // No American piece able to move on it: the token is used up
@@ -330,6 +312,8 @@ window.Game = (() => {
     // A piece, or their mortars or artillery off the board
     if (move && move.id) { Sound.play('select'); Board.bounce(Sim.unitById(st, move.id)); computerPicked = move.id; }
     if (move && move.gun) { Sound.play('select'); Board.bounceGun(Sim.computerSide(st), move.gun); }
+    // (phone version, Steve 2026-12-12) The camera closes in on the piece or gun it picked, as on one of yours
+    closeInOnComputer(move);
     // The dice of the last attack go once the next piece is chosen (Steve), theirs as yours
     Board.clearDice();
     changed();
@@ -516,12 +500,13 @@ window.Game = (() => {
     if (st.mode === 'none') {
       const piece = Board.pieceUnder(st, e.clientX, e.clientY);
       if (piece) { Sound.play('select'); Board.bounce(piece); UI.inspect(piece); changed(); return; }
-      // Or any gun off the board, either side's
-      if (!lookAtGun('us', e)) lookAtGun('de', e);
+      // Or any gun off the board, either side's; or nothing: the card goes (Steve, 2026-12-12)
+      if (!lookAtGun('us', e) && !lookAtGun('de', e)) letGo();
       return;
     }
-    // A finger can't hover (phone version): the first tap on an order shows what it would do, a second tap does it
-    if (fingers.lastKind() === 'touch' && !tapConfirmed(e)) return;
+    // One tap does an order (Steve, 2026-12-12: no tapping twice to move). Only the bomber, whose line a finger can't
+    // see by hovering, shows it on the first tap and goes on the second
+    if (fingers.lastKind() === 'touch' && UI.view.mode === 'fire:bomber' && !tapConfirmed(e)) return;
     const enemy = Sim.computerSide(st);
     UI.closeMenu();
     // The captain rallying: the blue target nearest the click (Steve)
@@ -537,7 +522,6 @@ window.Game = (() => {
       askThenFire(shotAsks, () => {
         if (UI.shootTarget(aimed)) hotTarget = null;
         changed();
-        offerRally();
         if (st.won || st.lost) showResult();
       });
       return;
@@ -549,9 +533,7 @@ window.Game = (() => {
       // Picked again: the compass spins again, to the same direction (Steve)
       if (gun === 'bomber') Board.respinCompass();
       changed();
-      // Its menu by the click, with Skip turn (Steve)
-      const r = board.getBoundingClientRect();
-      UI.openGunMenu(gun, e.clientX - r.left, e.clientY - r.top, r);
+      // (phone version, Steve 2026-12-12: no menu by it; its card at the side of the screen has Skip turn)
       return;
     }
     const f = Board.fieldAt(e.clientX, e.clientY);
@@ -560,11 +542,8 @@ window.Game = (() => {
     const onPiece = Board.pieceUnder(st, e.clientX, e.clientY);
     const onAction = f && UI.actsOn(f.x, f.y);
     if (!onPiece && !onAction && lookAtGun(enemy, e)) return;
-    // Off the table: a gun or the bomber chosen is put down (Steve)
-    if (!f) {
-      if (UI.dropSupport()) changed();
-      return;
-    }
+    // Off the table: whatever was picked is put down, and its card goes (Steve, 2026-12-12)
+    if (!f) { letGo(); return; }
     // The enemy's piece clicked, when the click isn't the chosen piece's action: ring it and show what it is (Steve).
     // Its model under the pointer, or the nearest of them in a field with none of yours
     const under = Board.pieceUnder(st, e.clientX, e.clientY);
@@ -577,6 +556,15 @@ window.Game = (() => {
     if (fieldAsks && fieldAsks.length) { askThenFire(fieldAsks, () => clickOnField(f, clicked)); return; }
     clickOnField(f, clicked);
   });
+
+  // A tap on nothing that acts (Steve, 2026-12-12): the piece or gun picked is let go, so its card and menu go
+  function letGo() {
+    UI.dropSupport();
+    UI.view.sel = null;
+    UI.view.mode = null;
+    UI.closeMenu();
+    changed();
+  }
 
   // A side's gun under the pointer, if there is one: ringed, its card shown, no orders. True if there was one
   function lookAtGun(side, e) {
@@ -597,51 +585,34 @@ window.Game = (() => {
     // The one piece under the pointer (the nearest in the field if the click misses the models)
     const mine = UI.clickField(f.x, f.y, Board.pieceAt(st, clicked.x, clicked.y, st.human), f.side);
     changed();
-    // Your pieces there: open their menu by the click
-    // Picking the next piece clears the last shots' dice off the table
-    // The pick-up sound as you choose it (Steve)
+    // Your piece picked: its card at the side of the screen, with what it can do besides moving and shooting (phone
+    // version, Steve 2026-12-12: no menu by it). Picking the next piece clears the last shots' dice; the pick-up sound
+    // as you choose it (Steve)
     if (mine) {
-      Sound.play('select'); Board.bounce(mine[0]); Board.clearDice(); const r = board.getBoundingClientRect(); UI.openMenu(mine, clicked.x - r.left, clicked.y - r.top, r); $('#tip').style.display = 'none';
+      Sound.play('select'); Board.bounce(mine[0]); Board.clearDice(); UI.closeMenu(); $('#tip').style.display = 'none';
       // (phone version) Picked with a finger: the camera closes in on it
       if (fingers.lastKind() === 'touch') zoomToPick(mine[0]);
     }
-    else offerRally();
     if (st.won || st.lost) showResult();
   }
 
-  // The captain has moved or fired and can still rally someone (himself too): offer it straight away (Steve), his menu
-  // with Rally by him and blue targets on who he can rally
-  function offerRally() {
-    const cap = UI.selected();
-    // The PaK has just moved within its field: its menu by it, to lie in ambush on the same go (Steve)
-    if (cap && cap.mayAmbush && st.activeId === cap.id) {
-      const box = board.getBoundingClientRect(), spot = Board.pieceScreen(cap);
-      UI.openMenu([cap], spot.x - box.left, spot.y - box.top, box);
-      return;
-    }
-    // The T-35 after its move, its hull machine guns still to fire (Steve): its menu by it, with Hull MGs and Hold
-    if (cap && cap.acted && st.activeId === cap.id && Sim.canHullMg(st, cap)) {
-      const box = board.getBoundingClientRect(), spot = Board.pieceScreen(cap);
-      UI.openMenu([cap], spot.x - box.left, spot.y - box.top, box);
-      return;
-    }
-    // Only the captain, after his move, on his own token, with someone to rally
-    if (!cap || cap.kind !== 'captain' || !cap.acted || st.activeId !== cap.id || !Sim.captainCanRally(st, cap)) return;
-    const r = board.getBoundingClientRect(), p = Board.pieceScreen(cap);
-    UI.openMenu([cap], p.x - r.left, p.y - r.top, r);
-  }
+  // (the captain's Rally after his move, the PaK's ambush after moving and the T-35's hull MGs are on the card now)
   // ---------- Fingers (phone version, layer 1) ----------
 
-  // The computer's aim, framed once: its shooter (or its gun off the board) and its target
+  // The computer's aim (Steve, 2026-12-12): once it has picked its target, the camera goes over to it, as close as on a
+  // piece picked, the way you would look at it on your own turn. Once for each aim
   let framedAim = null;
   function frameAim(shot, shooter, target) {
     if (framedAim === shot) return;
     framedAim = shot;
-    const from = shooter ? { x: shooter.x + 0.5, z: shooter.y + 0.5 } : null;
-    const to = { x: target.x + 0.5, z: target.y + 0.5 };
-    // (guns off the board: their own side of the table, level with the target)
-    const gun = !shooter ? { x: Sim.computerSide(st) === 'us' ? -0.7 : COLS + 0.7, z: to.z } : null;
-    Board.showPoints([from || gun, to]);
+    Board.glideTo(target.x + 0.5, target.y + 0.5, Math.max(PICK_ZOOM, Board.view().zoom));
+  }
+  // The computer's pick: the camera closes in on its piece, or on its gun off the board
+  function closeInOnComputer(move) {
+    if (!move) return;
+    const u = move.id ? Sim.unitById(st, move.id) : null;
+    if (u && u.x !== null) { Board.glideTo(u.x + 0.5, u.y + 0.5, PICK_ZOOM); return; }
+    if (move.gun) { const g = Board.gunSpot(Sim.computerSide(st), move.gun); Board.glideTo(g.x, g.z, PICK_ZOOM); }
   }
 
   // A piece of yours picked with a finger (phone version): the camera glides in on it (PICK_ZOOM times the whole board,
@@ -694,7 +665,6 @@ window.Game = (() => {
     hotTarget = order.target || null;
     UI.closeMenu();
     redraw();
-    tooltip(e, f, 'Tap again to do it');
     return false;
   }
 
@@ -725,10 +695,6 @@ window.Game = (() => {
     if (e.target.closest('button')) return;
     document.body.classList.toggle('card-open');
   });
-  // Whole board: glide back out
-  $('#whole-btn').onclick = e => { e.stopPropagation(); Board.wholeBoard(); redraw(); };
-  // ✕: the order half given is dropped, as Esc does on a computer
-  $('#cancel-btn').onclick = e => { e.stopPropagation(); cancelOrder(); };
 
   board.addEventListener('mousemove', e => {
     // The cross-hair under the pointer grows, so it is clear which target a click will fire on
@@ -738,7 +704,7 @@ window.Game = (() => {
     const sameField = f && hover && f.x === hover.x && f.y === hover.y;
     if ((sameField && f.side === hover.side) || (!f && !hover)) return;
     hover = f; redraw();
-    if (!sameField && $('#menu').hidden) tooltip(e, f);
+    // (phone version, Steve 2026-12-12: no box describing each field)
   });
   board.addEventListener('mouseleave', () => { hover = null; redraw(); $('#tip').style.display = 'none'; });
 
@@ -880,93 +846,99 @@ window.Game = (() => {
   $('#sound-btn').onclick = () => { Sound.wake(); Sound.toggle(); soundIcon(); };
   soundIcon();
   $('#help [data-close]').onclick = () => { $('#help').hidden = true; };
-  // Who plays each side (Steve: human or robot, all four variations); what they had last is lit. Before the first game
-  // there is nothing to cancel back to
+  // ---------- New game (phone version, Steve 2026-12-12) ----------
+  // The battles in a list scrolling up and down, each a big picture with four points about it and its own Start button;
+  // down the left, who plays the player on the left of the screen (Human or Computer), down the right the same for the
+  // right. Which army is on which side depends on the battle (the Germans are on the left at Stalingrad)
   let gameStarted = false;
-  const picked = { us: 'human', de: 'robot' };
-  function lightSides() {
-    for (const side of ['us', 'de']) for (const who of ['human', 'robot']) $(`#${side}-${who}`).className = picked[side] === who ? 'on' : '';
+  const PLAYERS_KEY = 'hedgerow-players';
+  // Who plays each side of the screen, remembered on this computer; to begin with a human on the left
+  function rememberedPlayers() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PLAYERS_KEY) || '{}');
+      const left = saved.left === 'robot' ? 'robot' : 'human';
+      const right = saved.right === 'human' ? 'human' : 'robot';
+      return { left, right };
+    } catch (e) { return { left: 'human', right: 'robot' }; }
   }
-  // The two bag choices: whichever is in use is lit
-  function lightRules() {
-    $('#timer-on').className = rules.timer ? 'on' : '';
-    $('#timer-off').className = rules.timer ? '' : 'on';
-    $('#order-bag').className = rules.order === 'bag' ? 'on' : '';
-    $('#order-turns').className = rules.order === 'turns' ? 'on' : '';
+  function rememberPlayers() {
+    try { localStorage.setItem(PLAYERS_KEY, JSON.stringify(players)); } catch (e) { /* not remembered: this game still plays that way */ }
   }
-  $('#timer-on').onclick = () => { rules.timer = true; lightRules(); };
-  $('#timer-off').onclick = () => { rules.timer = false; lightRules(); };
-  $('#order-bag').onclick = () => { rules.order = 'bag'; lightRules(); };
-  $('#order-turns').onclick = () => { rules.order = 'turns'; lightRules(); };
+  const players = rememberedPlayers();
+  // The Human or Computer buttons: whichever is picked is lit
+  function lightPlayers() {
+    for (const screenSide of ['left', 'right']) {
+      for (const who of ['human', 'robot']) $(`#${screenSide}-${who}`).classList.toggle('on', players[screenSide] === who);
+    }
+  }
+  for (const screenSide of ['left', 'right']) {
+    for (const who of ['human', 'robot']) {
+      $(`#${screenSide}-${who}`).onclick = () => { players[screenSide] = who; lightPlayers(); };
+    }
+  }
+  // Who plays each army in a battle, from who plays each side of the screen: the Americans (or British, Soviets) are on
+  // the left, unless the battle is seen from the far side
+  function modeFor(map) {
+    const usWho = map.flip ? players.right : players.left;
+    const deWho = map.flip ? players.left : players.right;
+    if (usWho === 'human') return deWho === 'human' ? 'both' : 'us';
+    return deWho === 'human' ? 'de' : 'none';
+  }
+  // The names of the two armies in a battle, left one first
+  function armiesOf(map) {
+    const usName = (map.names && map.names.us) || 'Americans';
+    const deName = (map.names && map.names.de) || 'Germans';
+    return map.flip ? [deName, usName] : [usName, deName];
+  }
+
+  // One battle in the list: its picture, title and date, four points, the armies left and right, and Start
+  function levelRow(id, title, date) {
+    const map = MAPS.find(m => m.id === id);
+    const row = document.createElement('div');
+    row.className = 'level';
+    row.id = 'map-' + id;
+    row.dataset.map = id;
+    const points = (LEVEL_BULLETS[id] || []).map(p => `<li>${p}</li>`).join('');
+    const [leftArmy, rightArmy] = armiesOf(map);
+    row.innerHTML = `<img src="assets/maps/${id}.jpg" alt="">`
+      + `<div class="level-text"><h3>${title} <span class="map-date">${date}</span></h3><ul>${points}</ul>`
+      + `<div class="level-go"><button class="start">Start</button><span class="level-armies">${leftArmy} (left) v ${rightArmy} (right)</span></div></div>`;
+    // A tap anywhere on it picks it; Start plays it
+    row.onclick = () => { chosenMap = id; lightLevel(); };
+    row.querySelector('.start').onclick = ev => { ev.stopPropagation(); chosenMap = id; startChosen(); };
+    $('#levels').append(row);
+  }
+  // A heading in the list
+  function levelHeading(text) {
+    const h = document.createElement('h3');
+    h.className = 'levels-head';
+    h.textContent = text;
+    $('#levels').append(h);
+  }
+  levelHeading('The campaign: from the beaches to Paris, summer 1944');
+  CAMPAIGN.forEach((id, i) => {
+    const map = MAPS.find(m => m.id === id);
+    levelRow(id, `${i + 1}. ${map.name}`, map.date);
+  });
+  levelHeading('Bonus battles');
+  for (const bonus of BONUS) levelRow(bonus.id, bonus.name, bonus.date);
+
+  // The battle picked (or next, after a win) lit, and scrolled into view
+  function lightLevel(scroll = false) {
+    for (const row of document.querySelectorAll('#levels .level')) row.classList.toggle('on', row.dataset.map === chosenMap);
+    const lit = $(`#levels .level[data-map="${chosenMap}"]`);
+    if (scroll && lit) lit.scrollIntoView({ block: 'center' });
+  }
   // ended: a battle has just ended, and how is shown at the top; otherwise that is hidden
   function askSide(ended = false) {
     $('#result').hidden = ended !== true;
-    const mode = st.mode;
-    picked.us = mode === 'us' || mode === 'both' ? 'human' : 'robot';
-    picked.de = mode === 'de' || mode === 'both' ? 'human' : 'robot';
-    lightSides();
-    lightRules();
-    lightMap();
+    lightPlayers();
     $('#newgame [data-close]').hidden = !gameStarted;
     $('#newgame').hidden = false;
+    lightLevel(true);
   }
   $('#new-btn').onclick = () => askSide();
-  for (const side of ['us', 'de']) for (const who of ['human', 'robot']) {
-    $(`#${side}-${who}`).onclick = () => { picked[side] = who; lightSides(); };
-  }
-  // A card for each map, in the campaign's order, with its picture (made by tools/map-pictures.js) and date; what the one
-  // lit does is said under them
-  function lightMap() {
-    for (const b of document.querySelectorAll('#map-choice button, #bonus-choice button')) b.classList.toggle('on', b.dataset.map === chosenMap);
-    const map = MAPS.find(m => m.id === chosenMap);
-    $('#map-note').textContent = map.note;
-    // Who the 'us' side is in this battle (Steve: the British at Dunkirk)
-    $('#us-side-name').textContent = (map.names && map.names.us) || 'Americans';
-    // (the Finns in the Winter War, Steve)
-    $('#de-side-name').textContent = (map.names && map.names.de) || 'Germans';
-  }
-  // A battle that says which side the player is (Steve: the Soviets at Stalingrad): picked, the sides are set to that
-  // (one human, the other side the robot); they can still be changed before Start
-  function playerFor(id) {
-    const map = MAPS.find(m => m.id === id);
-    if (!map || !map.player) return;
-    picked.us = map.player === 'us' ? 'human' : 'robot';
-    picked.de = map.player === 'de' ? 'human' : 'robot';
-    lightSides();
-  }
-  // One card, for the campaign or the bonus battles. stamp: a word across the picture of one that can't be played yet
-  function mapCard(id, title, date, picture, into = '#map-choice', stamp = '') {
-    const b = document.createElement('button');
-    b.id = 'map-' + id;
-    b.className = 'map-card';
-    b.dataset.map = id;
-    // The stamp sits over the picture
-    const stampHtml = stamp ? `<span class="map-stamp">${stamp}</span>` : '';
-    b.innerHTML = `<span class="map-pic"><img src="${picture}" alt="">${stampHtml}</span><b>${title}</b><span class="map-date">${date}</span>`;
-    // Not ready: it can't be picked
-    if (stamp) b.disabled = true;
-    else b.onclick = () => { chosenMap = id; playerFor(id); lightMap(); };
-    $(into).append(b);
-    return b;
-  }
-  CAMPAIGN.forEach((id, i) => {
-    const map = MAPS.find(m => m.id === id);
-    mapCard(id, `${i + 1}. ${map.name}`, map.date, `assets/maps/${id}.jpg`);
-  });
-  // The bonus battles, top right. One not ready yet says what it is when the mouse is over it, as it can't be lit
-  for (const bonus of BONUS) {
-    // (a bonus battle with its map built has a picture of its table, as the others do, Steve; a drawing until then)
-    const hasMap = MAPS.some(m => m.id === bonus.id);
-    const picture = hasMap ? `assets/maps/${bonus.id}.jpg` : `assets/maps/${bonus.id}.svg`;
-    const card = mapCard(bonus.id, bonus.name, bonus.date, picture, '#bonus-choice', bonus.stamp);
-    if (bonus.note) card.title = bonus.note;
-  }
 
-  // The four variations, from the two choices
-  function pickedMode() {
-    if (picked.us === 'human') return picked.de === 'human' ? 'both' : 'us';
-    return picked.de === 'human' ? 'de' : 'none';
-  }
   // On a phone (phone version): the game fills the whole screen, held sideways, where the browser allows it
   function phoneScreen() {
     if (!window.matchMedia('(pointer: coarse)').matches) return;
@@ -977,19 +949,22 @@ window.Game = (() => {
         .catch(() => { /* not allowed here (an iPhone): the page as it is */ });
     }
   }
-  $('#start-game').onclick = () => {
+  // Start on a battle: who plays each army from the two sides, all remembered
+  function startChosen() {
     phoneScreen();
-    const mode = pickedMode();
+    const map = MAPS.find(m => m.id === chosenMap);
+    const mode = modeFor(map);
     $('#newgame').hidden = true;
     rememberMode(mode);
+    rememberPlayers();
     rememberMap(chosenMap);
-    rememberRules(rules);
     start(undefined, mode);
-  };
+  }
   $('#newgame [data-close]').onclick = () => { $('#newgame').hidden = true; };
   window.addEventListener('resize', fit);
 
   // ---------- Start ----------
+  Hud.init(board);                                                      // the token and dice on the screen, over the table
   Board.init(board);
   gfxLabel();                                                           // the tier Board picked (or the one remembered)
   UI.init(changed);

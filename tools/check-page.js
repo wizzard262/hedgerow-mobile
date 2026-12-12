@@ -15,16 +15,16 @@ async function checkPlayers() {
   await page.waitForTimeout(1500);
 
   // ---------- The choice ----------
-  const lit = () => page.evaluate(() => ['us-human', 'us-robot', 'de-human', 'de-robot'].filter(id => document.getElementById(id).className === 'on').join(','));
+  const lit = () => page.evaluate(() => ['left-human', 'left-robot', 'right-human', 'right-robot'].filter(id => document.getElementById(id).classList.contains('on')).join(','));
   console.log('version', await page.textContent('#ver'), '| opens lit:', await lit(), '| asked:', await page.isVisible('#newgame'), '| cancel:', await page.isVisible('#newgame [data-close]'));
   await page.click('#map-hedges');
-  await page.click('#de-human');
+  await page.click('#right-human');
   await page.waitForTimeout(200);
   console.log('after picking German Human:', await lit());
 
 
   // ---------- Two humans ----------
-  await page.click('#start-game');
+  await page.click('#newgame .level.on .start');
   await page.waitForTimeout(600);
   console.log('two humans: mode', await page.evaluate(() => Game.state.mode), '| players', await page.evaluate(() => JSON.stringify(Game.state.players)));
   const humanToken = async () => {
@@ -138,8 +138,8 @@ async function checkPlayers() {
   }
   console.log('  two humans ends:', await page.textContent('#result-title'), '|', await page.textContent('#result-text'));
   const was = await page.evaluate(() => Game.state.map.id);
-  console.log('  next lit:', await page.textContent('#newgame .map-card.on b'));
-  await page.click('#start-game');
+  console.log('  next lit:', await page.textContent('#newgame .level.on h3'));
+  await page.click('#newgame .level.on .start');
   await page.waitForTimeout(600);
   const after = await page.evaluate(() => ({ mode: Game.state.mode, map: Game.state.map.id }));
   const wanted = await page.evaluate(id => CAMPAIGN[(CAMPAIGN.indexOf(id) + 1) % CAMPAIGN.length], was);
@@ -150,9 +150,9 @@ async function checkPlayers() {
   await page.click('#new-btn');
   await page.waitForTimeout(300);
   console.log('new game lit:', await lit(), '| cancel:', await page.isVisible('#newgame [data-close]'));
-  await page.click('#us-robot');
-  await page.click('#de-robot');
-  await page.click('#start-game');
+  await page.click('#left-robot');
+  await page.click('#right-robot');
+  await page.click('#newgame .level.on .start');
   await page.waitForTimeout(800);
   console.log('two robots: goal:', (await page.textContent('#goal')).slice(0, 70));
   const moved = new Set();
@@ -177,8 +177,8 @@ async function checkPlayers() {
   console.log('  two robots ends:', await page.textContent('#result-title'), '|', await page.textContent('#result-text'));
   // A draw is not a win: the same battle again (Steve)
   const drawnOn = await page.evaluate(() => Game.state.map.id);
-  console.log('  next lit:', await page.textContent('#newgame .map-card.on b'));
-  await page.click('#start-game');
+  console.log('  next lit:', await page.textContent('#newgame .level.on h3'));
+  await page.click('#newgame .level.on .start');
   await page.waitForTimeout(500);
   const drawnNext = await page.evaluate(() => Game.state.map.id);
   console.log('  after a draw, the same battle again:', drawnOn, '->', drawnNext, drawnOn === drawnNext ? 'ok' : 'WRONG');
@@ -188,8 +188,8 @@ async function checkPlayers() {
   await page.reload();
   await page.waitForTimeout(1000);
   console.log('after reload lit:', await lit());
-  await page.click('#de-human');
-  await page.click('#start-game');
+  await page.click('#right-human');
+  await page.click('#newgame .level.on .start');
   await page.waitForTimeout(600);
   console.log('human German v robot:', await page.evaluate(() => Game.state.mode));
   const humanEnd = Date.now() + 60000;
@@ -215,9 +215,9 @@ async function checkOrder() {
   await page.waitForTimeout(800);
   console.log('version', await page.textContent('#ver'));
   await page.click('#map-hedges');
-  await page.click('#us-human');
-  await page.click('#de-robot');
-  await page.click('#start-game');
+  await page.click('#left-human');
+  await page.click('#right-robot');
+  await page.click('#newgame .level.on .start');
 
   const ourToken = async () => {
     const end = Date.now() + 90000;
@@ -360,7 +360,7 @@ async function checkTower() {
   page.on('pageerror', e => errors.push(e.message));
   await page.goto('http://localhost:8768/');
   await page.waitForTimeout(800);
-  await page.click('#start-game');
+  await page.click('#newgame .level.on .start');
   await page.waitForTimeout(300);
   const backEdge = () => page.evaluate(() => Math.round(Board.screenPoint(6, 0).y));
   await page.evaluate(() => Game.restart(5, 'none', 'hedges'));

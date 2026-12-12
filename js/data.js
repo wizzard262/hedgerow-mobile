@@ -393,7 +393,7 @@ const MAPS = [
     ],
     villages: [{ x: 9, y: 3, name: 'the state farm' }],
     gap: 1, wire: 0,
-    guns: { us: { artillery: '76 mm divisional guns', bomber: 'Il-2 Shturmovik' }, de: { artillery: '15 cm Nebelwerfer 41s', bomber: 'Ju 87 Stuka' } },
+    guns: { us: { artillery: 'Katyusha rockets', bomber: 'Il-2 Shturmovik' }, de: { artillery: '15 cm Nebelwerfer 41s', bomber: 'Ju 87 Stuka' } },
     ammo: { us: { mortars: 0 }, de: { mortars: 0 } },
     // Balanced by robots (80 games): Soviets 41, Germans 38, 1 draw (one T-34 more, or less, swung it to 60 to 20 or
     // 31 to 49)
@@ -580,6 +580,22 @@ const BONUS = [
   { id: 'kursk', name: 'Kursk', date: 'July 1943' },
   { id: 'bulge', name: 'Battle of the Bulge', date: 'December 1944' },
 ];
+// The four short points beside each battle's picture on the New game screen (phone version, Steve 2026-12-12)
+const LEVEL_BULLETS = {
+  beach: ['Land from the surf under fire', 'Destroy every German: no goal to hold', 'Bunkers: 3 more to hit from the front', 'Tank traps, a sea wall, wrecks on the sand'],
+  deep: ['Hedges nearly everywhere, few lanes', 'More infantry, fewer tanks', 'A 4th American platoon and 2nd bazooka', 'Paratroopers drop in early on'],
+  hedges: ['The usual battle', 'Two villages, hedges and lanes', 'Take a village and hold it a round', 'Paratroopers drop in early on'],
+  farmland: ['Few hedges and long shots', 'Barns block the view', 'Trains run across the railway', 'An armoured car each'],
+  river: ['Two bridges are the only way over', 'No American bomber', 'American Greyhound and Stuart', 'A German Puma and an extra MG 42'],
+  town: ['A town on each side of the crossroads', 'Both sides start further forward', 'A second German PaK 40', 'An M8 Greyhound for the Americans'],
+  station: ['A railway yard full of tracks', 'Engines and wagons block the view', 'Signal boxes, water towers, coal heaps', 'New places each game'],
+  paris: ['New streets every game', 'Nobody sees through a row of buildings', 'Tanks keep to the streets', 'Capture the Eiffel Tower'],
+  winterwar: ['A Soviet column in deep snowy forest', 'Finns on skis go a field further', 'Finns charge tanks with Molotovs', 'Destroy the other side'],
+  dunkirk: ['Hold the Germans off the coast road', 'Lorries drive men to the little ships', 'Get 12 sections away in 12 rounds', 'Destroyers offshore fire for you'],
+  stalingrad: ['The ruins of the Univermag store', 'Ruined walls work like hedges', 'Minefields and rubble', 'The German 88 never moves'],
+  kursk: ['Tanks only, on the open steppe', 'Many Soviet tanks, fewer heavy German ones', 'Three more Soviet tanks in round 3', 'Destroy the other side'],
+  bulge: ['Tanks and infantry in the snow', 'Tanks can\'t enter the pine forests', 'Low cloud: no bombers', 'More tanks for both sides in round 3'],
+};
 const COLS = MAPS[0].rows[0].length, ROWS = MAPS[0].rows.length;
 // Sharing a field (Steve): each field is nine areas; pieces share it while their areas don't overlap (see footprint in
 // sim.js: most pieces one area, the PaK two, a tank or a platoon of two or three sections four)

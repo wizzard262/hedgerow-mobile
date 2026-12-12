@@ -1954,7 +1954,11 @@ const Models = (() => {
   // ---------- The table and the mat ----------
   function table(cols, rows) {
     const g = new T.Group();
-    const top = new T.Mesh(new T.PlaneGeometry(cols + 14, rows + 12), new T.MeshStandardMaterial({ map: woodTex(), roughness: 1, metalness: 0 }));
+    // (phone version, Steve 2026-12-12: more table round the board, to drag the view out over: well past the 5 fields each
+    // side and 4 top and bottom it can go, so the far corners of a slanted view never reach the table's edge)
+    const wood = woodTex();
+    wood.repeat.set(4, 4);
+    const top = new T.Mesh(new T.PlaneGeometry(cols + 40, rows + 30), new T.MeshStandardMaterial({ map: wood, roughness: 1, metalness: 0 }));
     top.rotation.x = -Math.PI / 2; top.position.set(cols / 2, -0.004, rows / 2); top.receiveShadow = true;
     g.add(top);
     return g;

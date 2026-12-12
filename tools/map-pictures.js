@@ -9,7 +9,7 @@ const ONLY = process.argv.slice(2);
   const page = await browser.newPage({ viewport: { width: 800, height: 560 } });
   await page.goto('http://localhost:8768/');
   await page.waitForTimeout(800);
-  await page.click('#start-game');
+  await page.click('#newgame .level.on .start');
   await page.waitForTimeout(400);
   for (const id of Object.keys(SEEDS).filter(k => !ONLY.length || ONLY.includes(k))) {
     await page.evaluate(([seed, map]) => Game.restart(seed, 'none', map), [SEEDS[id], id]);

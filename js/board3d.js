@@ -6,7 +6,7 @@ const Board = (() => {
   const MEN = 2.45;     // the men are 1:54 models...
   const TANKS = 1.6;    // ...the tanks 1:76, so the men look big beside them, as on a real table
   let fxMarks, marksReady = false, shadowStale = true, wasBusy = true, pulsers = [];
-  let renderer, scene, camera, el, hedgeGroup = null, hedgeKey = '', marks, pieces = {}, tokens = {}, dice = [], built = null;
+  let renderer, scene, camera, el, hedgeGroup = null, hedgeKey = '', marks, pieces = {}, tokens = {}, built = null;
   let lamp = null;                   // the lamp over the table: the one light that casts shadows
   let onTierChange = null;           // told when the tier changes by itself (the page's ⚡ button shows it)
   const ray = new T.Raycaster(), table = new T.Plane(new T.Vector3(0, 1, 0), 0);
@@ -179,34 +179,74 @@ const Board = (() => {
     camera.setViewOffset(w, h, 0, -h * BOARD_DOWN, w, h);
     // The whole-board camera, kept: zoom and pan start from it (phone version)
     fit = { centre: centre.clone(), d, dir: dir.clone() };
+    fit.seen = seenFrom(fit);
     applyLook();
   }
   const BOARD_DOWN = 0.05;
 
   // ---------- Zoom and pan (phone version, layer 1): pinch or the wheel to zoom, drag to move about ----------
   // most: the furthest in, as times the whole board; ease: how quickly a glide closes the gap (a share a second, 0 to 1)
-  // spareX, spareZ: how far past the board's edge the middle of the view may go, so the guns off each side can be reached
+  // extraX, extraZ: the table past the board's edge the view can be dragged over, in fields (Steve, 2026-12-12: 5 each
+  // side, 4 top and bottom); keep: the share of the screen across (and up) that always has some of the board in it, so
+  // a corner of the board never goes out of sight
   // edge: how far in from the edge of the picture a point must be to count as seen (a share of the half-width, 0 to 1)
   // fitX, fitZ: the table seen across and into it on the whole board, in fields; pad: room kept round what is framed
   // homeWait: ms after the last shot and dice before the camera goes back to where it was
-  const ZOOM = { most: 4, ease: 0.0015, spareX: 2.2, spareZ: 1, edge: 0.85, fitX: COLS + 4, fitZ: ROWS + 1.5, pad: 1.5, homeWait: 700 };
-  let fit = null;                          // the whole-board camera from resize: { centre, d, dir }
+  // shot: how far in the camera goes to see a shot land (Steve, 2026-12-12); shotLead: ms before it lands that it starts
+  // in; follow: how far in it is while it follows the bomber across the board
+  const ZOOM = { most: 4, ease: 0.0015, extraX: 5, extraZ: 4, keep: 0.25, edge: 0.85, fitX: COLS + 4, fitZ: ROWS + 1.5, pad: 1.5, homeWait: 700, shot: 2.4, shotLead: 550, follow: 2.2 };
+  let fit = null;                          // the whole-board camera from resize: { centre, d, dir, seen }
   const look = { zoom: 1, x: 0, z: 0 };    // where the camera looks on the table now, and how far in
   let lookGoal = null;                     // where it is gliding to, or null when it is still
-  let lookHome = null;                     // pulled back to show a shot: the view to go back to afterwards, or null
+  let lookHome = null;                     // gone in to show a shot: the view to go back to afterwards, or null
   let homeAt = 0;                          // when to go back (performance.now()), once everything has landed
+  let shotFocus = null;                    // a shot about to land: { at, x, z, zoom }, the camera goes in on it then
+  let followPlane = false;                 // the camera follows the bomber across the board (a drag or pinch stops it)
 
-  // A view kept in reach: zoomed in no further than ZOOM.most, never out past the whole board, and its middle only as
-  // far from the board's middle as the zoom leaves spare (none at all on the whole board)
+  // How far the whole-board camera sees on the table, from the point it looks at: across the middle of the screen
+  // (xMin, xMax) and up and down its middle (zMin, zMax). Nearer by a zoom, the same shrunk by it
+  function seenFrom(view) {
+    camera.position.copy(view.centre).addScaledVector(view.dir, view.d);
+    camera.lookAt(view.centre);
+    camera.updateMatrixWorld();
+    // The table under a point of the picture (-1 to 1 across and up)
+    const under = (x, y) => {
+      ray.setFromCamera(new T.Vector2(x, y), camera);
+      const p = new T.Vector3();
+      return ray.ray.intersectPlane(table, p) ? p : null;
+    };
+    const left = under(-1, 0), right = under(1, 0), top = under(0, 1), bottom = under(0, -1);
+    // (a picture edge past the horizon: as far as the table reaches)
+    const far = 40;
+    const zs = [top ? top.z : view.centre.z - screenUp() * -far, bottom ? bottom.z : view.centre.z + far * screenUp()];
+    return {
+      xMin: Math.min(left ? left.x : -far, right ? right.x : far) - view.centre.x,
+      xMax: Math.max(left ? left.x : -far, right ? right.x : far) - view.centre.x,
+      zMin: Math.min(...zs) - view.centre.z,
+      zMax: Math.max(...zs) - view.centre.z,
+    };
+  }
+
+  // Where the middle of the view may go along one way of the table: some of the board always in sight (a share of the
+  // screen, so its corner never goes), and the screen's edge no further out than the table spare past the board.
+  // lo, hi: what is seen either side of the middle now; size: the board's length that way; extra: the spare table
+  function within(v, lo, hi, size, extra) {
+    const keep = Math.min(size / 2, (hi - lo) * ZOOM.keep);
+    const least = Math.max(keep - hi, -extra - lo);
+    const most = Math.min(size - keep - lo, size + extra - hi);
+    // (the screen sees more than the spare table allows: kept in the middle of the two)
+    if (least > most) return (least + most) / 2;
+    return Math.min(most, Math.max(least, v));
+  }
+
+  // A view kept in reach: zoomed in no further than ZOOM.most, never out past the whole board, and dragged no further
+  // than the spare table round the board, a corner of the board always in sight
   function clampLook(v) {
     if (!fit) return v;
     v.zoom = Math.min(ZOOM.most, Math.max(1, v.zoom));
-    // How much of the board is out of sight, from none (whole board) up
-    const spare = 1 - 1 / v.zoom;
-    const halfX = (COLS / 2 + ZOOM.spareX) * spare;
-    const halfZ = (ROWS / 2 + ZOOM.spareZ) * spare;
-    v.x = Math.min(fit.centre.x + halfX, Math.max(fit.centre.x - halfX, v.x));
-    v.z = Math.min(fit.centre.z + halfZ, Math.max(fit.centre.z - halfZ, v.z));
+    const seen = fit.seen;
+    v.x = within(v.x, seen.xMin / v.zoom, seen.xMax / v.zoom, COLS, ZOOM.extraX);
+    v.z = within(v.z, seen.zMin / v.zoom, seen.zMax / v.zoom, ROWS, ZOOM.extraZ);
     return v;
   }
   // The camera put where the view says: the same slant as the whole board, nearer by the zoom
@@ -229,6 +269,8 @@ const Board = (() => {
   function zoomAt(factor, clientX, clientY) {
     lookGoal = null;
     lookHome = null;
+    shotFocus = null;
+    followPlane = false;
     const before = tableAt(clientX, clientY);
     look.zoom *= factor;
     applyLook();
@@ -243,6 +285,8 @@ const Board = (() => {
   function panFromTo(fromX, fromY, toX, toY) {
     lookGoal = null;
     lookHome = null;
+    shotFocus = null;
+    followPlane = false;
     const a = tableAt(fromX, fromY), b = tableAt(toX, toY);
     if (!a || !b) return;
     look.x += a.x - b.x;
@@ -256,6 +300,8 @@ const Board = (() => {
   // Back out to the whole board, gliding
   function wholeBoard() {
     lookHome = null;
+    shotFocus = null;
+    followPlane = false;
     if (fit) glideTo(fit.centre.x, fit.centre.z, 1);
   }
 
@@ -285,24 +331,50 @@ const Board = (() => {
     const v = viewFor(points);
     glideTo(v.x, v.z, v.zoom);
   }
-  // Where each new shot comes from and lands, as points on the table. A bomber crosses the whole board: all of it
-  function shotPoints(f) {
-    const middleOf = (x, y) => ({ x: x + 0.5, z: y + 0.5 });
-    if (f.kind === 'flyover') return [{ x: -ZOOM.spareX, z: -ZOOM.spareZ }, { x: COLS + ZOOM.spareX, z: ROWS + ZOOM.spareZ }];
-    // (words floating off a piece, men into a boat: nothing far off)
-    if (['rally', 'crate', 'embark'].includes(f.kind)) return [];
-    const points = [];
-    // From: a gun off the board, or a piece
-    if (f.support) { const m = muzzle(f); points.push({ x: m.x, z: m.z }); }
-    else if (f.from && Number.isFinite(f.from.x)) points.push(middleOf(f.from.x, f.from.y));
-    // To: the field it lands on
-    if (Number.isFinite(f.x) && Number.isFinite(f.y)) points.push(middleOf(f.x, f.y));
-    return points;
+  // ---------- Shots close up (Steve, 2026-12-12): the camera goes in on where a shot lands, just before it lands ----------
+
+  // The view that shows every point close up: their middle, as far in as ZOOM.shot (or nearer if already nearer) while
+  // they all still fit with room round them. A mortar or artillery mission: every piece it hits (Steve)
+  function closeUpOn(points) {
+    const xs = points.map(p => p.x), zs = points.map(p => p.z);
+    const spanX = Math.max(...xs) - Math.min(...xs), spanZ = Math.max(...zs) - Math.min(...zs);
+    const fits = Math.min(ZOOM.fitX / (spanX + ZOOM.pad), ZOOM.fitZ / (spanZ + ZOOM.pad));
+    const zoom = Math.min(fits, Math.max(ZOOM.shot, look.zoom));
+    const middle = { x: (Math.min(...xs) + Math.max(...xs)) / 2, z: (Math.min(...zs) + Math.max(...zs)) / 2 };
+    return clampLook({ x: middle.x, z: middle.z, zoom });
+  }
+  // The new shots just started: where each lands and when (ms on performance.now()). The camera goes in on all of them
+  // a moment before the first lands. Bombs are seen by following the plane; words off a piece need nothing
+  function focusOnShots(fresh) {
+    const landings = [];
+    for (const { f, t0, land } of fresh) {
+      if (['rally', 'crate', 'embark', 'paradrop', 'flyover', 'bomb'].includes(f.kind)) continue;
+      if (!Number.isFinite(f.x) || !Number.isFinite(f.y)) continue;
+      landings.push({ x: f.x + 0.5, z: f.y + 0.5, at: t0 + land * 1000 });
+    }
+    if (!landings.length) return;
+    const first = Math.min(...landings.map(l => l.at));
+    const view = closeUpOn(landings);
+    shotFocus = { at: Math.max(performance.now(), first - ZOOM.shotLead), x: view.x, z: view.z, zoom: view.zoom };
+  }
+  // Each frame: the shot's moment come, the camera goes in (remembering where it was, to go back once all has landed);
+  // and while the bomber flies, the camera follows it
+  function moveFocus(now) {
+    if (shotFocus && now >= shotFocus.at) {
+      if (!lookHome) lookHome = { x: look.x, z: look.z, zoom: look.zoom };
+      homeAt = 0;
+      glideTo(shotFocus.x, shotFocus.z, shotFocus.zoom);
+      shotFocus = null;
+    }
+    if (followPlane && flight) {
+      const p = flight.model.position;
+      glideTo(p.x, p.z, Math.max(ZOOM.follow, look.zoom));
+    }
   }
   // Once nothing is flying and the dice are down: back to where the camera was, after a moment. True while waiting
   function goHomeWhenDone(now, busy) {
     if (!lookHome) return false;
-    if (busy || lookGoal) { homeAt = 0; return true; }
+    if (busy || lookGoal || shotFocus) { homeAt = 0; return true; }
     if (!homeAt) homeAt = now + ZOOM.homeWait;
     if (now < homeAt) return true;
     glideTo(lookHome.x, lookHome.z, lookHome.zoom);
@@ -500,49 +572,22 @@ const Board = (() => {
   function gunRings(state, side, chosen) {
     for (const which of state ? SUPPORT : []) {
       const isChosen = !!chosen && chosen.side === side && chosen.which === which;
-      if (!state[which].present || isChosen) continue;
-      gunRing(side, which, state[which].ready ? 0x7fd06a : 0x77776f, 0.335);
+      // (phone version: none under a gun that can't fire now, as for the pieces that have moved)
+      if (!state[which].present || isChosen || !state[which].ready) continue;
+      gunRing(side, which, 0x7fd06a, 0.335);
     }
     // (out of rounds, it isn't on the table)
     if (chosen && support[chosen.side][chosen.which].model.visible) gunRing(chosen.side, chosen.which, 0xfff6dc, 0.36);
   }
 
   // ---------- The drawn token ----------
-  // It flies from its place in the bar up onto the table, just above that side's artillery (Steve), in an arc: rising
-  // (and growing) then dropping (and shrinking), turning over as it goes, and lands flat as a thick coin about twice the
-  // size of a one-man base, then three times the radius (Steve). It sits there until that move is over, then shrinks away
+  // It lands on the screen, in the bottom corner on its player's side (phone version, Steve 2026-12-12: see Hud and
+  // UI.flyToken), not on the table. The coins flying home into the bag at a new round are still on the table
   const COIN_SIZE = 0.48;
-  const TIMER_HOVER = 1.2;           // how high over the board the timer token stops            // radius on the table (Steve: three times the first size)
-  let coinFlight = null;             // { mesh, from, to, t0, done, leaving }
-  // Where a side's drawn token lands on the table: just above its artillery, a little further out (the dice sit beside it)
-  function coinSpot(side) {
-    const gun = GUNS[side].artillery;
-    // (Dunkirk and the Normandy beach: out at sea at the top, clear of the boats, the warship being at the bottom, Steve)
-    // (lower down the sea, Steve 2026-11-15: at the very top the destroyer's dice stacked up into the corner, out of view)
-    if (side === 'us' && GUNS === DUNKIRK_GUNS) return { x: -2.2, z: 2.6 };
-    // (above it on the screen, whichever way round the table is seen)
-    return { x: gun.x + (side === 'us' ? -0.1 : 0.1), z: gun.z + screenUp() * 1.15 };
-  }
+  const TIMER_HOVER = 1.2;           // how high over the board the bomber's compass hovers
   // Which face a side's token has: the British their Union Jack (Steve)
   const coinFace = side => (side === 'us' && army !== 'us' ? army : side === 'de' && deArmy !== 'de' ? deArmy : side);
   let deArmy = 'de';
-  function flyToken(side, clientX, clientY, done) {
-    clearTokenNow();
-    const mesh = Models.coin(coinFace(side));
-    mesh.scale.set(COIN_SIZE, COIN_SIZE, COIN_SIZE);
-    // Where it starts: the bar's spot, carried down onto the table's plane (off the bottom of the screen)
-    const r = renderer.domElement.getBoundingClientRect();
-    ray.setFromCamera(new T.Vector2((clientX - r.left) / r.width * 2 - 1, -(clientY - r.top) / r.height * 2 + 1), camera);
-    const from = new T.Vector3();
-    if (!ray.ray.intersectPlane(table, from)) from.set(COLS / 2, 0, ROWS + 2);
-    // It lands above that side's artillery; the timer in the middle of the board (Steve)
-    // (the timer stops in the air over the middle of the board, Steve, so it hides nothing on the table)
-    const spot = side === 'timer' ? null : coinSpot(side);
-    const to = side === 'timer' ? new T.Vector3(COLS / 2, TIMER_HOVER, ROWS / 2) : new T.Vector3(spot.x, 0.04, spot.z);
-    mesh.position.copy(from);
-    scene.add(mesh);
-    coinFlight = { mesh, from, to, t0: performance.now(), done, leaving: 0 };
-  }
   // A new round (Steve): a small coin, a third the size, flies up off each piece (and gun) a token activated last round
   // and back into the bag in the bar (the tokens never drawn are still in it; the first round, every piece's flies in), the same way the drawn token comes out but in reverse; one after another on each side with
   // a short overlap, both sides at once, then the timer. landed(side) is called as each one arrives, done after the last
@@ -617,26 +662,8 @@ const Board = (() => {
     return homing.length > 0;
   }
 
-  // The move is over: the coin shrinks away
-  function clearToken() { if (coinFlight) coinFlight.leaving = coinFlight.leaving || performance.now(); }
-  function clearTokenNow() { if (coinFlight) { scene.remove(coinFlight.mesh); coinFlight = null; } }
-  function moveCoin(now) {
-    if (!coinFlight) return false;
-    const c = coinFlight, m = c.mesh;
-    if (c.leaving) {
-      const k = Math.min(1, (now - c.leaving) / 350);
-      m.scale.setScalar(COIN_SIZE * (1 - k));
-      if (k >= 1) { clearTokenNow(); return false; }
-      return true;
-    }
-    const p = Math.min(1, (now - c.t0) / 1150), e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
-    m.position.set(T.MathUtils.lerp(c.from.x, c.to.x, e), c.to.y + 1.8 * Math.sin(Math.PI * e), T.MathUtils.lerp(c.from.z, c.to.z, e));
-    m.scale.setScalar(COIN_SIZE * (1 + 0.9 * Math.sin(Math.PI * e)));
-    m.rotation.set(Math.PI * 2 * (1 - e), 0, 0.3 * Math.sin(Math.PI * e));
-    // (no sound as it lands, Steve)
-    if (p >= 1 && c.done) { const d = c.done; c.done = null; d(); }
-    return p < 1;
-  }
+  // The move is over: the token on the screen shrinks away
+  function clearToken() { Hud.clearToken(); }
 
   // The goal in big letters above the board (Steve): Dunkirk's score on the beach (the panel's was too small); every
   // other battle's goal the same way (Steve, 2026-11-15: capture the village or destroy all the other side). One line,
@@ -2096,6 +2123,7 @@ const Board = (() => {
   function endFlight() {
     if (flight) { scene.remove(flight.model); freeObject(flight.model); }
     flight = null;
+    followPlane = false;
   }
   function startFlight(f) {
     endFlight();
@@ -2112,6 +2140,9 @@ const Board = (() => {
     flight = { model, centre: { x: f.x + 0.5, z: f.y + 0.5 }, dir, length, start, t0: performance.now() };
     flightUntil = flight.t0 + length * 1000;
     f.length = length;
+    // (phone version, Steve 2026-12-12) The camera follows it across the board, close in, and goes back after
+    if (!lookHome) lookHome = { x: look.x, z: look.z, zoom: look.zoom };
+    followPlane = true;
     Sound.play('bomberPass', 0, false, length);
     moveFlight(0);
   }
@@ -2802,9 +2833,9 @@ const Board = (() => {
   let labelled = [];
   const shownLabels = () => labelled.filter(u => u.x !== null);
 
-  // The tags over the dice on the table (Steve: they covered the red bubbles): a sprite apiece among the dice
+  // The dice on the screen (Steve: their tags covered the red bubbles): a box for each throw
   function diceTagBoxes() {
-    return dice.filter(d => d.isSprite && d.userData.diceTag).map(spriteBox);
+    return Hud.boxes();
   }
 
   // The box a target's score bubble covers on the page, so the piece menu can keep clear of it
@@ -3435,8 +3466,8 @@ const Board = (() => {
   function startShots(st) {
     stopsNow = new Map();
     mineMoveHeard = new Set();
-    // (phone version) Every new shot's ends in sight, pulling back if they aren't
-    showPoints(st.fx.filter(f => !seenFx.has(f)).flatMap(shotPoints));
+    // (phone version) Each new shot, where and when it lands, for the camera to go in on (focusOnShots)
+    const fresh = [];
     for (const f of st.fx) {
       if (seenFx.has(f)) continue;
       seenFx.add(f);
@@ -3457,7 +3488,7 @@ const Board = (() => {
       // The bomber itself
       if (f.kind === 'flyover') { startFlight(f); shots.push({ f, t0: performance.now(), objs: [] }); continue; }
       // A mine (Steve: Stalingrad): it goes off under the piece, or it doesn't (see playShots)
-      if (f.kind === 'mine') { startMine(st, f); continue; }
+      if (f.kind === 'mine') { startMine(st, f); fresh.push({ f, t0: performance.now(), land: 0 }); continue; }
       // A bomb falls as the plane passes over its field
       if (f.kind === 'bomb' && flight) f.fall = (f.along - flight.start) / FLIGHT.speed + FLIGHT.fall;
       // Hand to hand: its own show, blow by blow
@@ -3465,6 +3496,7 @@ const Board = (() => {
         // (the blows wait until the attacker has run into the field, Steve 2026-11-22: fights went on from a field away)
         const t0 = performance.now() + shots.filter(s => performance.now() - s.t0 < 300).length * 180 + chargeRun(f) * 1000;
         shots.push({ f, t0, objs: [] });
+        fresh.push({ f, t0, land: 0 });
         startMelee(st, f, t0);
         // (it runs in among them and stays there until the fight is over: see runInToFight)
         if (pieces[f.attacker]) pieces[f.attacker].userData.engage = { attacker: f.attacker, from: f.from, x: f.x, y: f.y, defenders: f.defenders, until: t0 + fightLength(f) * 1000 };
@@ -3483,6 +3515,11 @@ const Board = (() => {
       const stop = ambushStop(st, f);
       const t0 = f.kind === 'bomb' ? performance.now() : performance.now() + shots.filter(s => performance.now() - s.t0 < 300).length * 180 + turning + stop.delay * 1000;
       shots.push({ f, t0, objs: [] });
+      // How long it takes to land: a piece's shot (the last of a tank pair's shells a moment after the first), or a shell
+      // or bomb arcing in
+      const lastRoundIn = f.weapon === 'gun' ? (roundsOf(f) - 1) * TANK_GAP : 0;
+      const landIn = f.from ? (f.weapon === 'gun' ? 0.25 : f.weapon === 'rocket' ? 0.45 : 0.35) + lastRoundIn : f.kind === 'shell' || f.kind === 'bomb' ? shellFlight(f) : 0;
+      fresh.push({ f, t0, land: landIn });
       // The target keeps its bases (or stays on the table) until this shot lands
       const target = f.to && pieces[f.to.id];
       if (target) {
@@ -3522,6 +3559,7 @@ const Board = (() => {
         Sound.play('he', wait + shellFlight(f), true);
       }
     }
+    focusOnShots(fresh);
   }
 
   // How long a mortar bomb or an artillery shell is in the air, seen arcing in
@@ -3813,164 +3851,25 @@ const Board = (() => {
     }
   }
 
-  // ---------- Dice on the table ----------
-  // The dice of every attack (Steve: shots, shells and hand to hand, both sides) sit on the table right beside the side's
-  // drawn token, the American star or the German cross, above the attacking side's artillery (Steve: not at the top of
-  // the table, where they went off the screen): the red dice, six to a row, each with a tag over it saying who rolled at
-  // whom, what each die needed and how many hit. The newest at the bottom, level with the token, the rest stacked above
-  // it. Hits are outlined in yellow on a glow; misses are dimmed. They appear once the attack has landed on the table, and
-  // stay until the next piece is chosen (Steve)
-  const DIE_SIZE = 6.5, DIE_GAP = 0.22;
-  // A fire mission's or bomber run's dice, smaller (Steve), and how far apart across and up the table (further up than
-  // across, as the table is seen at a slant)
-  const MISSION_DIE_SIZE = 4.8, MISSION_DIE_ACROSS = 0.2, MISSION_DIE_UP = 0.27;
-  const COIN_EDGE = COIN_SIZE + 0.12;  // from the token's middle to just past its edge
-  const DICE_BESIDE = COIN_EDGE + 0.6; // from the token's middle to the middle of the dice beside it (six dice across)
-  const DICE_LEVEL = 0.35;             // the newest dice's bottom row: this far down the table from the token's middle
-  let diceDue = null;                  // when the dice of the latest attack go on the table
+  // ---------- Dice on the screen (phone version, Steve 2026-12-12) ----------
+  // The dice of every attack (shots, shells and hand to hand, both sides) stand on the shooter's side of the screen, not
+  // on the table, in upright rows above that side's token corner, each with a tag saying who rolled at whom, what each
+  // die needed and how many hit (see Hud). Hits glow yellow, misses are dimmed. They appear once the attack has landed,
+  // and stay until the next piece is chosen (Steve)
+  let diceDue = null;                  // when the dice of the latest attack go up
   let diceComing = [];                 // those rolls, kept as they were (the next token clears the attacks list)
-  let rollLog = [], rollSeen = new Set();   // the rolls in the corner now, oldest first; every roll already shown
+  let rollLog = [], rollSeen = new Set();   // the rolls on the screen now, oldest first; every roll already shown
+  // Which side of the screen a side's things go on: the Americans left and the Germans right, the other way round when
+  // the table is seen from the far side (Stalingrad)
+  function screenSideOf(side) {
+    const left = side === 'us' ? !flipped : flipped;
+    return left ? 'left' : 'right';
+  }
   function showDice(st, coming = rollsOf(st)) {
     // Add the rolls not seen before (each roll's faces are its own list)
     for (const r of coming) if (!rollSeen.has(r.faces)) { rollSeen.add(r.faces); rollLog.push(r); }
     diceShownAt = performance.now();
-    shadowStale = true;
-    for (const d of dice) { scene.remove(d); freeObject(d); }
-    dice = [];
-    const rolls = rollLog;
-    for (const side of ['us', 'de']) {
-      // Where this side's dice can go: beside its token, then above it
-      const columns = diceColumns(side);
-      // Newest first, from level with the token upwards. Every roll since the last piece was picked. A fire mission or a
-      // bomber run (Steve): smaller dice, one upright column for each piece it caught, side by side, under one label for
-      // the guns or the plane (no label for each piece). When the rolls reach the top of the screen they carry on above
-      // the token; past that the oldest are left off
-      let column = 0, z = columns[0].z, inColumn = 0;
-      const list = rolls.filter(o => o.side === side).reverse();
-      for (let n = 0; n < list.length; n++) {
-        const r = list[n];
-        // A mission: every roll of it at once, first piece hit on the left
-        const group = [r];
-        while (r.mission && list[n + 1] && list[n + 1].mission === r.mission) group.unshift(list[++n]);
-        const mission = !!r.mission;
-        // How big and how far apart its dice are, how wide and tall the lot is
-        const size = mission ? MISSION_DIE_SIZE : DIE_SIZE;
-        const gap = mission ? MISSION_DIE_ACROSS : DIE_GAP, up = mission ? MISSION_DIE_UP : DIE_GAP;
-        const across = mission ? group.length : Math.min(6, r.faces.length);
-        const tall = mission ? Math.max(...group.map(g => g.faces.length)) : Math.ceil(r.faces.length / 6);
-        // Room for it and its label in this column? If not, the next column (the newest always goes beside the token)
-        const lift = 0.15;
-        const U = screenUp();
-        const reachesTop = () => offTop(new T.Vector3(columns[column].x, 0.05, z + U * ((tall - 1) * up + lift)));
-        // The newest roll always shows (Steve: a tall artillery column went off the top of the screen): moved down the
-        // table until its top is on the screen
-        if (column === 0 && inColumn === 0) for (let k = 0; k < 40 && reachesTop(); k++) z -= U * 0.1;
-        if (inColumn > 0 && reachesTop()) {
-          // No more columns: the older rolls are left off
-          if (column >= columns.length - 1) break;
-          column++;
-          z = columns[column].z;
-          inColumn = 0;
-          // (no room above the token either)
-          if (reachesTop()) break;
-        }
-        const colX = columns[column].x;
-        const left = colX - (across - 1) * gap / 2;
-        if (mission) {
-          // Each piece's dice in an upright column, from the bottom up
-          group.forEach((g, k) => g.faces.forEach((d, i) => placeDie(d, left + k * gap, z + U * i * up, i, size)));
-        } else {
-          // A shot: its dice six to a row
-          r.faces.forEach((d, i) => placeDie(d, left + (i % 6) * gap, z + U * Math.floor(i / 6) * gap, i, size));
-        }
-        // The tag just above the dice: for a mission, the guns or plane, how many pieces it caught and the hits in all
-        const top = z + U * ((tall - 1) * up + lift);
-        const hits = group.reduce((t, g) => t + g.faces.filter(d => d.hit).length, 0);
-        const lines = mission ? [r.who, `${group.length} piece${group.length === 1 ? '' : 's'} · ${hits} hit${hits === 1 ? '' : 's'}`] : r.text;
-        // Its tail at one edge of the dice, the tag running across them and on from there
-        const out = columns[column].tagOut;
-        const edge = (across - 1) * gap / 2 + 0.1;
-        const anchor = new T.Vector3(colX - out * edge, 0.05, top);
-        placeDiceTag(lines, side, anchor, mission ? 1.05 : 1.15, out);
-        // The next (older) roll goes above this one
-        z = top + U * 0.48;
-        inColumn++;
-      }
-    }
-  }
-
-  // Where a side's dice go: first beside its drawn token, on the side away from the board (slid in a little if that
-  // would be off the edge of the screen), then above the token. x: the middle of the dice; z: their bottom row; tagOut:
-  // which way across the table the tag runs from the dice (+1 east, -1 west)
-  function diceColumns(side) {
-    const coin = coinSpot(side);
-    const away = side === 'us' ? -1 : 1;
-    // Beside the token: the outer die must be on the screen
-    let besideX = coin.x + away * DICE_BESIDE;
-    for (let k = 0; k < 20; k++) {
-      const outer = new T.Vector3(besideX + away * 0.65, 0.05, coin.z).project(camera);
-      if (Math.abs(outer.x) < 0.98) break;
-      besideX -= away * 0.1;
-    }
-    // (its tag runs from the dice's edge nearest the token out away from it, so it doesn't cover the token)
-    const beside = { x: besideX, z: coin.z - screenUp() * DICE_LEVEL, tagOut: away };
-    // Above the token: its bottom row just past the token's far edge; the tag runs in towards the board
-    const above = { x: coin.x, z: coin.z + screenUp() * COIN_EDGE, tagOut: -away };
-    return [beside, above];
-  }
-
-  // One die of a throw on the table: misses dimmed, hits on a yellow glow (Steve). size: how big (a mission's are smaller)
-  function placeDie(d, x, z, i, size) {
-    const die = Models.die(d.face);
-    die.scale.setScalar(size);
-    at(die, x, 0, z, 0, (i * 1.7) % 0.4 - 0.2, 0);
-    // (a Hail Mary's first 6 stays bright: it has earned its second throw)
-    if (!d.hit && !d.lead) die.traverse(c => { if (c.isMesh && c.material === Models.M.die) { c.material = c.material.clone(); c.material.color.multiplyScalar(0.35); } });
-    scene.add(die); dice.push(die);
-    if (d.hit) {
-      const glow = hitGlow();
-      glow.scale.setScalar(size / DIE_SIZE);
-      at(glow, x, 0.002, z, -Math.PI / 2, 0, 0);
-      scene.add(glow); dice.push(glow);
-      // A yellow outline round the die itself: a slightly bigger box, only its inside faces drawn
-      die.add(at(new T.Mesh(new T.BoxGeometry(0.037, 0.037, 0.037), HIT_EDGE), 0, 0.015, 0));
-    }
-  }
-
-  // A dice tag at a point, its tail there. out: which way across the table it runs from there (+1 east, -1 west).
-  // Slid back onto the screen if it would go off a side
-  function placeDiceTag(lines, side, anchor, size, out) {
-    const tag = diceTag(lines, side, false);
-    tag.scale.multiplyScalar(size);
-    // (out is along the table: on the screen it is the other way when the table is seen from the far side)
-    tag.center.x = out * screenRight() > 0 ? 0 : 1;
-    tag.position.copy(anchor);
-    tag.renderOrder = 6;
-    tag.userData.diceTag = true;
-    keepInSide(tag);
-    scene.add(tag);
-    dice.push(tag);
-  }
-
-  const HIT_EDGE = new T.MeshBasicMaterial({ color: 0xffd23f, side: T.BackSide });
-  // A soft yellow square under a die that hit (Steve: a yellow glow border round each hitting die)
-  let dieGlowTex = null;
-  function hitGlow() {
-    if (!dieGlowTex) {
-      const c = document.createElement('canvas'); c.width = c.height = 64;
-      const g = c.getContext('2d');
-      const grad = g.createRadialGradient(32, 32, 10, 32, 32, 32);
-      grad.addColorStop(0, 'rgba(255,214,64,1)'); grad.addColorStop(0.6, 'rgba(255,200,40,.85)'); grad.addColorStop(1, 'rgba(255,190,30,0)');
-      g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
-      dieGlowTex = new T.CanvasTexture(c);
-    }
-    // A crisp yellow square just bigger than the die (the border), on a soft glow round it
-    const g = new T.Group();
-    g.add(new T.Mesh(new T.PlaneGeometry(0.36, 0.36), new T.MeshBasicMaterial({ map: dieGlowTex, transparent: true, depthWrite: false })));
-    const edge = new T.Mesh(new T.PlaneGeometry(0.175, 0.175), new T.MeshBasicMaterial({ color: 0xffd23f }));
-    edge.position.z = 0.001;
-    g.add(edge);
-    return g;
+    Hud.showDice(rollLog, screenSideOf);
   }
 
   // Every roll in the attacks on the table now, in order: { side, faces, text } for each shot or shell, and for each
@@ -4002,14 +3901,12 @@ const Board = (() => {
   let diceShownAt = 0;
   function diceLeft() {
     if (diceDue !== null) return DICE_READ;
-    return dice.length ? Math.max(0, diceShownAt + DICE_READ - performance.now()) : 0;
+    return rollLog.length ? Math.max(0, diceShownAt + DICE_READ - performance.now()) : 0;
   }
 
   // The next piece is chosen (or a new game): the corners are empty again
   function clearDice(newGame = false) {
-    if (dice.length) shadowStale = true;
-    for (const d of dice) { scene.remove(d); freeObject(d); }
-    dice = [];
+    Hud.clearDice();
     rollLog = [];
     if (newGame) rollSeen = new Set();
   }
@@ -4095,9 +3992,8 @@ const Board = (() => {
     }
   }
 
-  // The German move on show: an orange ring under the piece (or their gun off the board) and a grey word bubble over it
-  // with its name and what it does, e.g. "1. Fallschirmjäger-Zug · Fires on 2nd Platoon"
-  // Returns the bubble's box on the page, or null if there is none. targets: the pieces its red cross-hairs are on
+  // The German move on show: an orange ring under the piece (or their gun off the board). The grey word bubble that
+  // said what it does is gone (phone version, Steve 2026-12-12); returns null, as there is no bubble to keep clear of
   function computerMoveMark(st, m, targets = []) {
     let spot, name, big;
     // (the move remembers its side: it stays on show after its token has ended)
@@ -4114,40 +4010,8 @@ const Board = (() => {
     }
     const ring = new T.Mesh(new T.RingGeometry(big ? 0.36 : 0.22, big ? 0.42 : 0.27, 56), new T.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.95, depthWrite: false }));
     at(ring, spot.x, 0.01, spot.z, -Math.PI / 2, 0, 0); marks.add(ring);
-    // The ring shows as soon as it is picked; the word bubble once it has chosen what to do
-    if (!m.what) return null;
-    // Over the piece, or below it when over it would go off the top of the screen (Steve)
-    const over = new T.Vector3(m.gun ? spot.x - 1.1 : spot.x, 0.32, spot.z);
-    const under = new T.Vector3(over.x, 0.05, spot.z + 0.3 * screenUp() * -1);
-    const makeBubble = below => {
-      const b = diceTag([name, m.what], side, below);
-      // A gun's bubble sits a little in from the table's edge, so it stays on the screen
-      b.position.copy(below ? under : over);
-      keepInSide(b);
-      return b;
-    };
-    const mustHang = offTop(over);
-    let bubble = makeBubble(mustHang);
-    // Over it would cover a target's cross-hair and below wouldn't: it goes below (Steve, 2026-11-24)
-    if (!mustHang && covers(bubble, targets)) {
-      const hanging = makeBubble(true);
-      const better = !covers(hanging, targets);
-      // (the one not used is let go)
-      (better ? bubble : hanging).material.dispose();
-      if (better) bubble = hanging;
-    }
-    bubble.renderOrder = 7; marks.add(bubble);
-    return spriteBox(bubble);
-  }
-  // Does a word bubble cover any of these pieces' cross-hairs?
-  const CROSS_HAIR = 22;             // about a cross-hair's radius on the page, in pixels
-  function covers(bubble, targets) {
-    const box = spriteBox(bubble);
-    return targets.some(t => {
-      const spot = reticleHome(t);
-      const onPage = screenPoint(spot.x, spot.z, spot.y);
-      return Labels.boxOnCircle(box, { x: onPage.x, y: onPage.y, r: CROSS_HAIR });
-    });
+    // (phone version, Steve 2026-12-12: no grey word bubble saying what it does; the ring and its aim show it)
+    return null;
   }
 
   // view: { spots: [{ x, y, kind }], selected: piece, hover: { x, y }, blast: [{ x, y, main }], computerMove: { id | gun, what } }. dt: seconds since the last frame.
@@ -4160,7 +4024,7 @@ const Board = (() => {
   function freeObject(o) {
     o.traverse(c => {
       if (c.geometry && !c.isSprite) c.geometry.dispose();
-      for (const m of [].concat(c.material || [])) if (!Object.values(Models.M).includes(m) && m !== HIT_EDGE) m.dispose();
+      for (const m of [].concat(c.material || [])) if (!Object.values(Models.M).includes(m)) m.dispose();
     });
   }
 
@@ -4169,7 +4033,7 @@ const Board = (() => {
     endFireworks();
     for (const c of homing) scene.remove(c.mesh);
     homing = []; homingDone = null;
-    clearTokenNow();
+    Hud.clearToken(true);
     shots = [];
     tidyChutes();
     for (const id in held) delete held[id];
@@ -4228,8 +4092,9 @@ const Board = (() => {
     const hopping = moveHop(now);
     const waiting = pulseAmbush(now);
     const firing = playShots(now);
-    const flying = moveCoin(now) | moveHoming(now) | moveCompass(now);
+    const flying = moveHoming(now) | moveCompass(now);
     // The camera gliding (zoom and pan): no new shadows needed, just more frames
+    moveFocus(now);
     const gliding = moveLook(dt) | goHomeWhenDone(now, firing || flying || !!flight || diceDue !== null);
     // Fires flicker all the time, but cast no shadows, so they don't count as busy
     const burning = burnWrecks(st, now, dt) | moveSea(now) | moveFireworks(now);
@@ -4337,10 +4202,10 @@ const Board = (() => {
     if (view.ready) for (const u of st.units) {
       // (not round a piece still out of sight: the paratroopers before they are down)
       if (u.side !== st.human || u.x === null || !pieces[u.id] || !pieces[u.id].visible || u.ambush) continue;
-      const can = view.ready(u);
-      if (!can && !u.acted) continue;
+      // (phone version, Steve 2026-12-12: no ring at all round a piece that has moved; picked, it still gets the white one)
+      if (!view.ready(u)) continue;
       const p = pieceCentre(u), big = u.kind === 'company' || Sim.isTank(u);
-      const ring = new T.Mesh(new T.RingGeometry(big ? 0.3 : 0.17, big ? 0.335 : 0.195, 48), new T.MeshBasicMaterial({ color: can ? 0x7fd06a : 0x77776f, transparent: true, opacity: can ? 0.8 : 0.6, depthWrite: false }));
+      const ring = new T.Mesh(new T.RingGeometry(big ? 0.3 : 0.17, big ? 0.335 : 0.195, 48), new T.MeshBasicMaterial({ color: 0x7fd06a, transparent: true, opacity: 0.8, depthWrite: false }));
       at(ring, p.x, 0.006, p.z, -Math.PI / 2, 0, 0); marks.add(ring);
     }
   }
@@ -4456,7 +4321,7 @@ const Board = (() => {
   return {
     whereNow, reset, diceLeft, labelReport: () => labelReport, init, resize, render, fieldAt, pieceAt,
     pieceUnder, portrait, bounce, bounceGun, busyFor, settledIn, gunAt, targetAt, screenPoint, pieceScreen,
-    labelBox, shownLabels, clearDice, respinCompass, flyToken, clearToken, returnTokens, fireworks: startFireworks,
+    labelBox, shownLabels, clearDice, respinCompass, clearToken, returnTokens, screenSideOf, gunSpot: (side, which) => ({ x: GUNS[side][which].x, z: GUNS[side][which].z }), fireworks: startFireworks,
     canvas: () => renderer.domElement,
     graphicsTier: () => tier, setGraphics, onGraphicsChange: f => { onTierChange = f; },
     zoomAt, panFromTo, glideTo, wholeBoard, zoomedIn, tableAt, view: () => Object.assign({}, look), showPoints,

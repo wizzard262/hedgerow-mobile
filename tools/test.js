@@ -5733,7 +5733,7 @@ check('2026-11-21 fix: after a battle the New game screen comes up with the next
   assert(openResult.includes('chosenMap = nextMapId();') && openResult.includes('askSide(true)'), 'the end does not open the battles with the next one lit');
   const page = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   assert(!page.includes('again-btn'), 'the Next battle button is still on the page');
-  assert(/id="newgame"[\s\S]*id="result"[\s\S]*id="map-choice"/.test(page), 'how it ended is not at the top of the New game screen');
+  assert(/id="newgame"[\s\S]*id="result"[\s\S]*id="levels"/.test(page), 'how it ended is not at the top of the New game screen');
 });
 
 check('2026-11-21 fix: a machine-gun team can move and lie in ambush on the same go, yours and the computer\'s, and its card says so', () => {
@@ -5773,7 +5773,7 @@ check('2026-11-21 fix: a machine-gun team can move and lie in ambush on the same
   assert(move.includes('ambushAfterMoving(st, u)'), 'the computer\'s MG does not lie in ambush after moving');
   // Its card says it does
   const card = pageCode('ui.js', 'const mgAmbush = ', ';');
-  assert(card.includes('lies in ambush by itself') && pageCode('ui.js', 'const mgAmbush = ', '[strength, dice, armour, mgAmbush, where]'), 'the card says nothing of it');
+  assert(card.includes('lies in ambush by itself') && pageCode('ui.js', 'const mgAmbush = ', '[strength, dice, armour, mgAmbush]'), 'the card says nothing of it');
   Sim.newGame(1);
 });
 
@@ -5929,8 +5929,8 @@ check('2026-11-24 fix: any piece can take cover on its own token, not tanks, not
   assert(!Sim.canTakeCover(bag, bagA), 'it took cover on a German token');
   bag.drawn = 'us';
   assert(Sim.actTakeCover(bag, bagA).ok && Sim.activationOver(bag), 'the token was not used');
-  // In its pop-up menu
-  assert(pageCode('ui.js', 'function openMenu(', 'menu.append(b)').includes("'cover'"), 'not in the pop-up menu');
+  // On its card (phone version: the card has what the menu by the piece had)
+  assert(pageCode('ui.js', 'const CARD_ACTIONS', ';').includes("'cover'"), 'not on the card');
 });
 
 check('2026-11-24 fix: the computer holding the goal takes cover when an enemy could fire on it and it has no shot', () => {
@@ -6079,7 +6079,7 @@ check('2026-11-27: Skip turn is offered only when a piece can neither lie in amb
   assert(Sim.offersSkip(st, cap), 'the captain part way through his rallies had no Skip turn');
   // The menu (ui.js) shows Skip turn only then; the off-board guns' card keeps its own Skip turn
   assert(pageCode('ui.js', 'const canSkip = Sim.offersSkip(st, u);', "if (!u.mayAmbush && canSkip) b.push({ mode: 'skip'"), 'the menu does not use offersSkip');
-  assert(pageCode('ui.js', "const skip = el('button', '', '⏭️ Skip turn');", 'skip.onclick = () => skipGun(which);'), 'the guns lost their Skip turn');
+  assert(pageCode('ui.js', "const skip = el('button', '', '⏭️ Skip turn');", 'skip.onclick = ev => { ev.stopPropagation(); skipGun(which); };'), 'the guns lost their Skip turn');
   // The other side's token: nothing to skip
   st.drawn = 'de';
   assert(!Sim.offersSkip(st, A), 'Skip turn was offered off its token');
@@ -6100,37 +6100,45 @@ check('phone version: one finger drags, two pinch to zoom, a short move is still
   assert(Touch.pinch({ x: 5, y: 5 }, { x: 5, y: 5 }, { x: 9, y: 9 }, { x: 5, y: 5 }).factor === 1, 'two fingers on one spot zoomed');
 });
 
-check('phone version: the camera zooms in at most 4 times, never out past the whole board, and keeps the board in view (board3d.js)', () => {
-  // The clamp, with a whole-board camera looking at the middle of the board
-  const clamp = vm.runInThisContext('((fit, ZOOM) => ' + pageCode('board3d.js', 'function clampLook(v) {', '\n  }') + ')');
-  const ZOOM = { most: 4, spareX: 2.2, spareZ: 1 };
-  const fit = { centre: { x: COLS / 2, z: ROWS / 2 } };
-  const look = (zoom, x, z) => clamp(fit, ZOOM)({ zoom, x, z });
-  // Whole board: always the middle, wherever it was asked to look
-  const whole = look(1, 0, 0);
-  assert(whole.x === COLS / 2 && whole.z === ROWS / 2, 'the whole board could be moved about');
+check('phone version: the camera zooms in at most 4 times, never out past the whole board; dragged over the spare table, a corner of the board stays in sight (board3d.js)', () => {
+  // The clamp, with a whole-board camera seeing 8 fields either side of the board's middle and 6 up and down
+  const make = vm.runInThisContext('((fit, ZOOM, within) => ' + pageCode('board3d.js', 'function clampLook(v) {', '\n  }') + ')');
+  const within = vm.runInThisContext('((ZOOM) => ' + pageCode('board3d.js', 'function within(v, lo, hi, size, extra) {', '\n  }') + ')');
+  const ZOOM = { most: 4, extraX: 5, extraZ: 4, keep: 0.25 };
+  const fit = { centre: { x: COLS / 2, z: ROWS / 2 }, seen: { xMin: -8, xMax: 8, zMin: -6, zMax: 6 } };
+  const look = (zoom, x, z) => make(fit, ZOOM, within(ZOOM))({ zoom, x, z });
   // Out past the whole board, or in past four times: held at the limit
   assert(look(0.3, 6, 4).zoom === 1 && look(9, 6, 4).zoom === 4, 'the zoom went past its limits');
-  // Zoomed in: as far as the corner of the board and the guns past its edge, no further
+  // The whole board can still be framed
+  const whole = look(1, COLS / 2, ROWS / 2);
+  assert(whole.x === COLS / 2 && whole.z === ROWS / 2, 'the whole board could not be framed');
+  // Zoomed in and dragged far off to the left and down: stopped at the spare table, a quarter of the screen still on the board
   const far = look(4, -50, 99);
-  assert(far.x === COLS / 2 - (COLS / 2 + ZOOM.spareX) * 0.75 && far.z === ROWS / 2 + (ROWS / 2 + ZOOM.spareZ) * 0.75, 'the view could slide off the table');
-  assert(far.x < 0, 'zoomed in, the guns off the left of the board could not be reached');
+  const seenLeft = far.x - 2, seenRight = far.x + 2, seenBottom = far.z + 1.5;
+  assert(seenLeft >= -ZOOM.extraX - 1e-9 && seenRight >= 1 - 1e-9, `dragged left, the view went off the table or lost the board (${far.x})`);
+  assert(seenBottom <= ROWS + ZOOM.extraZ + 1e-9 && far.z - 1.5 <= ROWS - 0.75 + 1e-9, `dragged down, the view went off the table or lost the board (${far.z})`);
+  // Past the board's edge is allowed: the spare table round it can be seen
+  assert(far.x - 2 < 0 && far.z + 1.5 > ROWS, 'the view could not be dragged out over the spare table');
+  // The table itself is big enough for it
+  assert(/PlaneGeometry\(cols \+ (\d+), rows \+ (\d+)\)/.test(fs.readFileSync(path.join(__dirname, '..', 'js', 'models.js'), 'utf8')) && +RegExp.$1 >= 2 * ZOOM.extraX + 10 && +RegExp.$2 >= 2 * ZOOM.extraZ + 10, 'the table is too small for the spare edge');
 });
 
-check('phone version: the first tap on an order shows it, the second does it; words for fingers; phones start on Fast', () => {
+check('phone version: one tap does an order (only the bomber asks twice); no Whole board or Cancel button; words for fingers; phones start on Fast', () => {
   const main = fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8');
-  // The table's click asks tapConfirmed first, for a finger only
-  assert(main.includes("if (fingers.lastKind() === 'touch' && !tapConfirmed(e)) return;"), 'a tap on an order does it at once');
-  assert(main.includes("tooltip(e, f, 'Tap again to do it');"), 'the first tap does not say tap again');
+  // The table's click asks tapConfirmed only for the bomber's line
+  assert(main.includes("if (fingers.lastKind() === 'touch' && UI.view.mode === 'fire:bomber' && !tapConfirmed(e)) return;"), 'a tap on an order still needs a second tap');
+  // No box describing each field (Steve, 2026-12-12)
+  assert(!/^\s*(if \(.*\) )?tooltip\(e, f/m.test(main), 'a box still describes the field');
   // A drag's click is swallowed before the table sees it
   assert(main.includes('if (!fingers.swallowClick()) return;'), 'the end of a drag clicks the table');
-  // The hint short, in words for a finger, for every order
+  // The hint short, in words for a finger, for every order, and no tapping twice but for the bomber
   const fingerHint = vm.runInThisContext('(' + pageCode('ui.js', 'function fingerHint(mode, waiting, foeName) {', '\n  }') + ')');
   assert(fingerHint(null, 'Your token: tap a piece to give it its move.', 'Germans') === 'Your token: tap a piece to give it its move.', 'with no order the hint lost whose token it is');
   for (const mode of ['go', 'charge', 'moveShoot', 'shoot', 'halfShot', 'hullMg', 'rally', 'fire:bomber', 'fire:mortars', 'fire:artillery', 'something new']) {
     const h = fingerHint(mode, '', 'Germans');
     assert(h.length <= 80, `the ${mode} hint is too long for a phone (${h.length})`);
-    assert(!/click|Esc\b/i.test(h) && /tap/i.test(h), `the ${mode} hint is not in words for a finger`);
+    assert(!/click|Esc\b|✕/i.test(h) && /tap/i.test(h), `the ${mode} hint is not in words for a finger`);
+    assert(mode === 'fire:bomber' || !/twice|again/i.test(h), `the ${mode} hint still says tap twice`);
   }
   // Phones and tablets start on Fast; a desktop still on Detailed
   assert(graphicsGuess('Apple GPU', 6, 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148') === 'fast', 'an iPhone started on Detailed');
@@ -6139,33 +6147,83 @@ check('phone version: the first tap on an order shows it, the second does it; wo
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   assert(html.includes('user-scalable=no') && html.includes('#board { touch-action: none; }'), 'the browser still zooms or scrolls the table');
   assert(html.indexOf('js/touch.js') > 0 && html.indexOf('js/touch.js') < html.indexOf('js/main.js'), 'touch.js is not loaded before main.js');
-  assert(html.includes('id="turn"') && html.includes('id="whole-btn"') && html.includes('id="cancel-btn"'), 'no turn-sideways screen, Whole board or Cancel button');
+  assert(html.includes('id="turn"') && !html.includes('id="whole-btn"') && !html.includes('id="cancel-btn"'), 'no turn-sideways screen, or the Whole board or Cancel button is still there');
 });
 
-check('phone version: a shot from far off pulls the camera back to show it all, then goes back; a picked piece is closed in on', () => {
-  // The view for points spread across the board: their middle, out far enough, never further in than now
-  const make = vm.runInThisContext('((fit, ZOOM, look, clampLook) => ' + pageCode('board3d.js', 'function viewFor(points) {', '\n  }') + ')');
-  const ZOOM = { most: 4, spareX: 2.2, spareZ: 1, fitX: COLS + 4, fitZ: ROWS + 1.5, pad: 1.5 };
-  const fit = { centre: { x: COLS / 2, z: ROWS / 2 } };
-  const clampLook = vm.runInThisContext('((fit, ZOOM) => ' + pageCode('board3d.js', 'function clampLook(v) {', '\n  }') + ')')(fit, ZOOM);
-  const view = (zoom, points) => make(fit, ZOOM, { zoom }, clampLook)(points);
-  // Corner to corner: right out
-  assert(view(3, [{ x: 0.5, z: 0.5 }, { x: COLS - 0.5, z: ROWS - 0.5 }]).zoom < 1.2, 'a shot across the board did not pull (nearly) right back');
-  // Two fields apart while zoomed in 2 times: no further in, no further out than needed
-  const near = view(2, [{ x: 3.5, z: 3.5 }, { x: 5.5, z: 3.5 }]);
-  assert(near.zoom === 2 && near.x === 4.5 && near.z === 3.5, 'a short shot moved the zoom or missed its middle');
-  // A gun off the left of the board firing at the far right: out to the whole board
-  assert(view(4, [{ x: -0.7, z: 2.5 }, { x: COLS - 1, z: 2.5 }]).zoom < 1.4, 'the gun off the board was left out of sight');
-  // Every new shot is framed as it starts, and the computer's aim as it shows; the camera goes home afterwards
+check('phone version: each token drawn shows the whole board; a shot is closed in on just before it lands (a mission: every piece hit); the camera follows the bomber; the computer\'s pick and aim are closed in on', () => {
+  // The close-up for points: their middle, in to the shot's zoom, or less when they are spread out
+  const make = vm.runInThisContext('((ZOOM, look, clampLook) => ' + pageCode('board3d.js', 'function closeUpOn(points) {', '\n  }') + ')');
+  const ZOOM = { shot: 2.4, fitX: COLS + 4, fitZ: ROWS + 1.5, pad: 1.5 };
+  const closeUp = (zoom, points) => make(ZOOM, { zoom }, v => v)(points);
+  const one = closeUp(1, [{ x: 3.5, z: 2.5 }]);
+  assert(one.zoom === ZOOM.shot && one.x === 3.5 && one.z === 2.5, 'one target was not closed in on');
+  // Artillery over five fields: all of them in view, not as far in
+  const spread = closeUp(1, [{ x: 3.5, z: 1.5 }, { x: 6.5, z: 1.5 }, { x: 5, z: 4.5 }, { x: 5, z: 3 }]);
+  assert(spread.zoom < ZOOM.shot && spread.x === 5 && spread.z === 3, 'a mission\'s targets were not all framed');
   const board = fs.readFileSync(path.join(__dirname, '..', 'js', 'board3d.js'), 'utf8');
-  assert(board.includes('showPoints(st.fx.filter(f => !seenFx.has(f)).flatMap(shotPoints));'), 'new shots are not framed');
-  assert(board.includes('goHomeWhenDone(now,'), 'the camera never goes back after a shot');
-  // A drag or pinch takes over: no going back after it
-  assert(pageCode('board3d.js', 'function zoomAt(factor, clientX, clientY) {', '\n  }').includes('lookHome = null;'), 'a pinch during a pull-back is undone');
+  // Every new shot goes to focusOnShots, timed by its landing; the camera goes home afterwards
+  assert(board.includes('focusOnShots(fresh);') && board.includes('shotFocus = { at: Math.max(performance.now(), first - ZOOM.shotLead)'), 'shots are not closed in on before they land');
+  assert(board.includes('moveFocus(now);') && board.includes('goHomeWhenDone(now,'), 'the close-up never happens or never goes back');
+  // The bomber: followed, until it has gone or a finger takes over
+  assert(pageCode('board3d.js', 'function startFlight(f) {', '\n  }').includes('followPlane = true;') && pageCode('board3d.js', 'function endFlight() {', '\n  }').includes('followPlane = false;'), 'the bomber is not followed');
+  assert(pageCode('board3d.js', 'function panFromTo(fromX, fromY, toX, toY) {', '\n  }').includes('followPlane = false;'), 'a drag does not stop the following');
   const main = fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8');
-  assert(main.includes('frameAim(shot, s, t);'), "the computer's aim is not framed");
-  // Picked with a finger: the camera closes in; its menu comes back once it is there
-  assert(main.includes("if (fingers.lastKind() === 'touch') zoomToPick(mine[0]);") && main.includes('if (menuAfterGlide && !Board.gliding())'), 'a picked piece is not closed in on');
+  // Each token drawn: the whole board
+  assert(pageCode('main.js', 'function drawNext() {', '\n  }').includes('Board.wholeBoard();'), 'a token drawn does not show the whole board');
+  // The computer's pick and its aim
+  assert(main.includes('closeInOnComputer(move);') && main.includes('frameAim(shot, s, t);'), "the computer's pick or aim is not closed in on");
+  // Picked with a finger: the camera closes in
+  assert(main.includes("if (fingers.lastKind() === 'touch') zoomToPick(mine[0]);"), 'a picked piece is not closed in on');
+});
+
+check('phone version: the token lands in the bottom corner of its side of the screen and the dice stand above it in upright rows (hud.js)', () => {
+  const rowsOf = vm.runInThisContext('((DICE_DOWN) => ' + pageCode('hud.js', 'function rowsOf(faces) {', '\n  }') + ')')(6);
+  const rows = rowsOf([1, 2, 3, 4, 5, 6, 7, 8]);
+  assert(rows.length === 2 && rows[0].length === 6 && rows[1].length === 2, 'the dice are not in upright rows of six');
+  // Each side's screen side: the Americans left, the Germans right, turned round when the table is seen from the far side
+  const sideOf = flipped => vm.runInThisContext('((flipped) => ' + pageCode('board3d.js', 'function screenSideOf(side) {', '\n  }') + ')')(flipped);
+  assert(sideOf(false)('us') === 'left' && sideOf(false)('de') === 'right' && sideOf(true)('us') === 'right' && sideOf(true)('de') === 'left', 'a side\'s things are on the wrong side of the screen');
+  // The token and dice go to the screen, not the table
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'ui.js'), 'utf8');
+  assert(ui.includes('Hud.flyToken(face, Board.screenSideOf(side)'), 'the drawn token still lands on the table');
+  assert(pageCode('board3d.js', 'function showDice(st, coming = rollsOf(st)) {', '\n  }').includes('Hud.showDice(rollLog, screenSideOf);'), 'the dice still go on the table');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert(html.indexOf('js/hud.js') > 0 && html.indexOf('js/hud.js') < html.indexOf('js/board3d.js'), 'hud.js is not loaded before board3d.js');
+});
+
+check('phone version: no timer token and no I go, you go; New game is a list of battles with four points each and a Start, Human or Computer for the left and right', () => {
+  const main = fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8');
+  assert(main.includes("const rules = { timer: false, order: 'bag' };"), 'the bag can still have the timer or take turns');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert(!html.includes('timer-on') && !html.includes('order-turns') && !/sand-glass/i.test(html), 'the timer or I go, you go is still offered or explained');
+  // A whole game with those rules: the timer never comes out
+  for (let seed = 1; seed <= 5; seed++) {
+    const st = Sim.newGame(seed, 'none', 'hedges', { timer: false, order: 'bag' });
+    Sim.startRound(st);
+    assert(st.bag.timer === 0, `seed ${seed}: a timer token in the bag`);
+    for (let side = Sim.drawToken(st), k = 0; side && k < 60; side = Sim.drawToken(st), k++) {
+      assert(side !== 'timer', `seed ${seed}: the timer came out`);
+      st.drawn = null; st.computer = null;
+    }
+  }
+  // Every battle on the list has its four points
+  for (const id of CAMPAIGN.concat(BONUS.map(b => b.id))) assert(LEVEL_BULLETS[id] && LEVEL_BULLETS[id].length === 4, `${id} has no four points`);
+  // Left and right players, each Human or Computer; the army on each side from the battle (turned round at Stalingrad)
+  for (const id of ['left-human', 'left-robot', 'right-human', 'right-robot', 'levels']) assert(html.includes(`id="${id}"`), `New game has no ${id}`);
+  const modeFor = vm.runInThisContext('((players) => ' + pageCode('main.js', 'function modeFor(map) {', '\n  }') + ')');
+  assert(modeFor({ left: 'human', right: 'robot' })({}) === 'us' && modeFor({ left: 'human', right: 'robot' })({ flip: true }) === 'de', 'the left player does not get the army on the left');
+  assert(modeFor({ left: 'robot', right: 'robot' })({}) === 'none' && modeFor({ left: 'human', right: 'human' })({ flip: true }) === 'both', 'two robots or two humans went wrong');
+});
+
+check('phone version: no ring round a piece that has moved; picked it still gets its white ring; the card has only what the table can\'t do', () => {
+  const marks = pageCode('board3d.js', 'function buildMarks(st, view) {', '\n  }');
+  assert(marks.includes('if (!view.ready(u)) continue;') && !marks.includes('0x77776f'), 'a moved piece still has a grey ring');
+  assert(marks.includes('0xfff6dc'), 'a picked piece lost its white ring');
+  const actions = pageCode('ui.js', 'const CARD_ACTIONS', ';');
+  for (const mode of ['ambush', 'cover', 'skip', 'rally', 'hullMg']) assert(actions.includes(`'${mode}'`), `the card has no ${mode}`);
+  for (const mode of ['charge', 'moveShoot', 'shoot', 'halfShot']) assert(!actions.includes(`'${mode}'`), `the card still has ${mode}`);
+  // No grey word bubble saying what the computer's piece does
+  assert(pageCode('board3d.js', 'function computerMoveMark(st, m, targets = []) {', '\n  }').includes('return null;\n  }'), 'the grey word bubble is still there');
 });
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');

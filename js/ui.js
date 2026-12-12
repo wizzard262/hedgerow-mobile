@@ -308,7 +308,8 @@ const UI = (() => {
   // A click on the table: carry out the chosen action on a highlighted field, or choose the piece clicked (one piece,
   // not the whole field). Returns that piece, for its menu
   function clickField(x, y, picked, side) {
-    if (st.won || st.lost || st.computer) return null;
+    // (the other side's token: nothing to order; a tap on nothing still lets go of what was looked at, Steve 2026-12-12)
+    if (st.won || st.lost || st.computer) { if (!picked) { view.sel = null; view.support = null; view.mode = null; } return null; }
     const u = selected();
     let spot = spots().find(p => p.x === x && p.y === y);
     // Both ways shown: a click on the very area another of your pieces stands in, one that can still act, picks it
@@ -372,59 +373,17 @@ const UI = (() => {
     return '';
   }
 
-  // The menu by a piece on the table: for each of your pieces in the field, its name and state and the actions it can take now
-  function openMenu(pieces, left, top, box) {
-    const menu = document.querySelector('#menu');
-    menu.innerHTML = '';
-    for (const u of pieces) {
-      const state = statePill(u, 'Taking cover', 'Shaken');
-      menu.append(el('div', 'mhead', `<b>${u.name}${u.quality === 'elite' ? ' ★' : ''}</b><span>${state}</span>`));
-      // Moving and shooting are done by clicking the lit areas and red targets, so the menu only ever has Skip and Rally
-      // (Steve: never Move & shoot, not even its shot after the move)
-      const acts = actionButtons(u).filter(a => ['ambush', 'cover', 'skip', 'skipShot', 'rally', 'selfRally', 'hullMg', 'holdMg'].includes(a.mode));
-      for (const a of acts) {
-        const b = el('button', '', a.label);
-        b.disabled = !a.ok; b.title = a.title || '';
-        b.onclick = ev => {
-          ev.stopPropagation();
-          view.sel = u.id;
-          if (a.run) { a.run(); view.mode = null; }
-          else view.mode = a.mode;
-          closeMenu(); refresh();
-          // Rallied itself (its move) with its hull MGs still to fire: straight on to them
-          if (a.mode === 'selfRally') offerHullMg(u);
-        };
-        menu.append(b);
-      }
-      // A captain in cover: why there is no Rally (Steve)
-      const own = ownWay(u);
-      if (own) menu.append(el('div', 'mnote', own));
-      else if (u.kind === 'captain' && u.down) menu.append(el('div', 'mnote', 'In cover: he can\'t rally anyone until next round'));
-      else if (!acts.some(a => a.ok)) menu.append(el('div', 'mnote', u.shocked ? 'Shaken: it has moved this round; the captain can rally it' : 'It has moved this round'));
-      else if (u.shocked) menu.append(el('div', 'mnote', 'Shaken: it needs one more to hit and moves or charges half as far until it rallies'));
-      if (acts.some(a => a.ok) && !u.acted && !PIECES[u.kind].fixed && !Sim.chargeSpots(st, u).length) {
-        // Boxed in: say why it can't charge, and how to get out
-        menu.append(el('div', 'mnote', 'Nowhere to charge to: every way is blocked'));
-      }
-    }
-    menu.hidden = false;
-    placeMenu(menu, left, top, box);
-  }
-  // The menu by one of your guns on the table (Steve): its name and state, and Skip turn. Firing is a click on a red target
-  function openGunMenu(which, left, top, box) {
-    const menu = document.querySelector('#menu');
-    menu.innerHTML = '';
-    // Its state: ready, out of rounds, or already fired this round
-    menu.append(el('div', 'mhead', `<b>${gunTitle(st.human, which)}</b><span>${gunState(st.human, which)}</span>`));
-    // Skip turn: hold fire this round, using the token
-    const skip = el('button', '', '⏭️ Skip turn');
-    skip.disabled = !canFire(which);
-    skip.onclick = ev => { ev.stopPropagation(); skipGun(which); closeMenu(); };
-    menu.append(skip);
-    // Ready: say how to fire
-    if (canFire(which)) menu.append(el('div', 'mnote', which === 'bomber' ? 'Point anywhere on the board, and click' : 'Click a red target to fire'));
-    menu.hidden = false;
-    placeMenu(menu, left, top, box);
+  // The buttons on a piece's card (phone version, Steve 2026-12-12): only what can't be done on the table. Moving,
+  // charging and shooting are a tap on a lit field or a red target, so they have no button
+  const CARD_ACTIONS = ['ambush', 'cover', 'skip', 'skipShot', 'rally', 'selfRally', 'hullMg', 'holdMg'];
+  // What the card says under its buttons: why it can't do more (once the menu by the piece said it)
+  function pieceNotes(u, acts) {
+    const notes = [];
+    if (u.kind === 'captain' && u.down) notes.push('In cover: he can\'t rally anyone until next round');
+    else if (!acts.some(a => a.ok)) notes.push(u.shocked ? 'Shaken: it has moved this round; the captain can rally it' : 'It has moved this round');
+    // Boxed in: say why it can't charge
+    if (acts.some(a => a.ok) && !u.acted && !PIECES[u.kind].fixed && !Sim.chargeSpots(st, u).length) notes.push('Nowhere to charge to: every way is blocked');
+    return notes;
   }
 
   // A gun holds fire this round, using the token (from its menu or the panel)
@@ -443,20 +402,14 @@ const UI = (() => {
     view.sel = u.id;
     view.mode = 'hullMg';
     refresh();
-    // Its menu by the piece on the table
-    const box = document.querySelector('#board').getBoundingClientRect();
-    const spot = Board.pieceScreen(u);
-    openMenu([u], spot.x - box.left, spot.y - box.top, box);
+    // (its card shows Hull MGs and Hold MG fire)
   }
 
   // (phone version) The menu put out of the way while the table is dragged or zoomed, and back by its piece after.
   // Not the Take cover question: that stays where it is
+  // (now the menu sits in a corner of the screen, out of the way of the table: it no longer steps aside)
   let menuParked = false;
-  function parkMenu() {
-    const menu = document.querySelector('#menu');
-    menuParked = !menu.hidden;
-    closeMenu();
-  }
+  function parkMenu() {}
   function unparkMenu(left, top, box) {
     if (!menuParked) return;
     menuParked = false;
@@ -465,23 +418,23 @@ const UI = (() => {
     placeMenu(menu, left, top, box);
   }
 
-  // (phone version) The hint short enough for a phone's slim bar, in words for a finger: tap (twice for an order), ✕
-  // not Esc. mode: the order half given (UI's view.mode); waiting: what to say with no order (whose token it is)
+  // (phone version) The hint short enough for a phone's slim bar, in words for a finger: one tap does an order (Steve,
+  // 2026-12-12; the bomber shows its line first), no ✕ or Esc. mode: the order half given (UI's view.mode); waiting: what to say with no order (whose token it is)
   function fingerHint(mode, waiting, foeName) {
     if (!mode) return waiting;
     const words = {
       'fire:bomber': 'Tap a field to see the bomber\'s line, again to send it.',
-      halfShot: 'Moved. Tap a red target twice to fire, or ✕ to hold fire.',
-      shoot: 'Tap a red target twice to fire. ✕ cancels.',
-      hullMg: 'Hull MGs: tap a red target (men only) twice. ✕ cancels.',
-      rally: 'Tap a bright green piece twice to rally it. ✕ cancels.',
-      go: 'Tap a lit field twice to go (red: Move & shoot), or a red target to shoot.',
-      charge: `Tap where in a field to go, twice. Bright red: hand to hand with the ${foeName}.`,
-      moveShoot: 'Tap where in a red field to go, twice; then it can fire.',
+      halfShot: 'Moved. Tap a red target to fire, or Skip the shot in its menu.',
+      shoot: 'Tap a red target to fire.',
+      hullMg: 'Hull MGs: tap a red target (men only).',
+      rally: 'Tap a bright green piece to rally it.',
+      go: 'Tap a lit field to go (red: Move & shoot), or a red target to shoot.',
+      charge: `Tap where in a field to go. Bright red: hand to hand with the ${foeName}.`,
+      moveShoot: 'Tap where in a red field to go; then it can fire.',
     };
     // (any gun firing but the bomber)
-    if (mode.startsWith('fire:') && !words[mode]) return 'Tap a red target twice to fire. ✕ cancels.';
-    return words[mode] || 'Tap a lit field twice. ✕ cancels.';
+    if (mode.startsWith('fire:') && !words[mode]) return 'Tap a red target to fire.';
+    return words[mode] || 'Tap a lit field.';
   }
   const touchScreen = () => window.matchMedia('(pointer: coarse)').matches;
 
@@ -503,6 +456,7 @@ const UI = (() => {
       menu.append(b);
     }
     menu.hidden = false;
+    menuSide = t.side;
     // By the piece, clear of the shot's score bubble
     const box = document.querySelector('#board').getBoundingClientRect();
     const p = Board.pieceScreen(t);
@@ -532,20 +486,20 @@ const UI = (() => {
     const mine = { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight };
     return redBubbleRects(box, Board.shownLabels()).some(b => Labels.boxOnBox(mine, b));
   }
+  // Which side's piece the menu is for: it goes in the bottom corner of the screen on that side (phone version, Steve
+  // 2026-12-12), beside the drawn token
+  let menuSide = 'us';
+  const MENU_FROM_EDGE = { phone: 78, wide: 100, bottom: 8 };   // past the token in the corner, and up from the bottom
   function placeMenuNow(menu, left, top, box, extra) {
     menuPlaced = { left, top, box, extra };
     const w = menu.offsetWidth, h = menu.offsetHeight;
-    // What it must not cover: each lit field, the targets, pieces to rally and score bubbles (these matter most), and
-    // the piece itself
-    const blocked = litFieldRects(box).concat(extra.map(b => ({ ...b, weight: MENU_WEIGHT.important })));
-    blocked.push({ x: left - 20, y: top - 20, w: 40, h: 40, weight: MENU_WEIGHT.important });
-    // Further out round the piece, and the table's corners last, until a spot covers nothing (see Labels.menuSpot)
-    const best = Labels.menuSpot({ w, h }, { x: left, y: top }, blocked, box);
-    menu.style.left = best.x + 'px';
-    menu.style.top = best.y + 'px';
-    drawTail(best, left, top);
+    // In from the corner by the token's width
+    const fromEdge = box.height <= 520 ? MENU_FROM_EDGE.phone : MENU_FROM_EDGE.wide;
+    const onLeft = Board.screenSideOf(menuSide) === 'left';
+    menu.style.left = (onLeft ? fromEdge : box.width - fromEdge - w) + 'px';
+    menu.style.top = Math.max(4, box.height - h - MENU_FROM_EDGE.bottom) + 'px';
+    document.querySelector('#menu-tail').style.display = 'none';
   }
-
   // The fields lit up for the chosen piece (moves, charges, targets, the pieces the captain can rally) and the targets'
   // score bubbles, as boxes on the screen inside the table's box
   // How much it matters to keep each kind clear (Steve: the menu covered pieces to rally and targets)
@@ -572,23 +526,6 @@ const UI = (() => {
     const alsoShown = Board.shownLabels().filter(t => !scored.includes(t));
     const bubbles = redBubbleRects(box, scored.concat(alsoShown));
     return fields.concat(pieces, bubbles);
-  }
-
-  // The bubble's tail: a triangle from the menu's nearest edge to the piece, drawn under the menu so they join up
-  function drawTail(m, px, py) {
-    const tail = document.querySelector('#menu-tail');
-    // The point on the menu's edge nearest the piece
-    const ex = Math.max(m.x, Math.min(m.x + m.w, px)), ey = Math.max(m.y, Math.min(m.y + m.h, py));
-    // Clicked on the menu's own spot: no tail needed
-    if (Math.hypot(px - ex, py - ey) < 8) { tail.style.display = 'none'; return; }
-    // The tail's base runs along that edge, a little inside the menu so no seam shows
-    const sideways = ex === m.x || ex === m.x + m.w;
-    const half = 14, inset = 3;
-    const baseX = sideways ? ex + (ex === m.x ? inset : -inset) : Math.max(m.x + half + 8, Math.min(m.x + m.w - half - 8, ex));
-    const baseY = sideways ? Math.max(m.y + half + 8, Math.min(m.y + m.h - half - 8, ey)) : ey + (ey === m.y ? inset : -inset);
-    const a = sideways ? [baseX, baseY - half] : [baseX - half, baseY], b = sideways ? [baseX, baseY + half] : [baseX + half, baseY];
-    tail.querySelector('polygon').setAttribute('points', `${a.join(',')} ${px},${py} ${b.join(',')}`);
-    tail.style.display = 'block';
   }
 
   // ---------- The left-hand panel ----------
@@ -723,14 +660,11 @@ const UI = (() => {
       // The other side's: just what it is, no actions
       if (!mine) return;
       const acts = el('div'); acts.id = 'actions';
-      const fire = el('button', view.mode === 'fire:' + which ? 'on' : '', '🎯 Fire');
-      fire.disabled = !canFire(which);
-      fire.onclick = () => { view.mode = view.mode === 'fire:' + which ? null : 'fire:' + which; refresh(); };
-      acts.append(fire);
+      // (no Fire button, phone version: picked, it fires with a tap on a red target)
       // Skip turn (Steve): hold fire this round, using the token
       const skip = el('button', '', '⏭️ Skip turn');
       skip.disabled = !canFire(which);
-      skip.onclick = () => skipGun(which);
+      skip.onclick = ev => { ev.stopPropagation(); skipGun(which); };
       acts.append(skip);
       box.append(acts);
       return;
@@ -771,8 +705,8 @@ const UI = (() => {
     const nation = u.side === st.human && st.mode !== 'none' ? '' : `${adjective(u.side)} · `;
     // (no "hedge cutters" here, Steve 2026-11-27: every tank drives through hedges)
     box.append(el('div', 'sub', `${nation}${kindName(u)}${elite}`));
-    const where = `📍 At ${Sim.placeName(u.at)}`;
-    box.append(el('div', 'stats', [strength, dice, armour, mgAmbush, where].filter(Boolean).map(s => `<span>${s}</span>`).join('')));
+    // (phone version, Steve 2026-12-12: no 📍 line saying where it stands)
+    box.append(el('div', 'stats', [strength, dice, armour, mgAmbush].filter(Boolean).map(s => `<span>${s}</span>`).join('')));
     // Aboard a boat, or a lorry driving itself: no orders to give
     const own = ownWay(u);
     if (own) box.append(el('div', 'sub', own));
@@ -783,13 +717,23 @@ const UI = (() => {
     // The enemy's piece: just what it is (Steve), no actions
     if (u.side !== st.human || st.mode === 'none' || own) return;
     const acts = el('div'); acts.id = 'actions'; acts.style.marginTop = '6px';
-    // (Ambush and Take cover are in the piece's pop-up menu only, Steve: the panel has no room for more buttons)
-    for (const a of actionButtons(u).filter(o => !['ambush', 'cover'].includes(o.mode))) {
+    // Only what can't be done on the table (phone version, Steve 2026-12-12): Ambush, Take cover, Skip, Rally and so on
+    const list = actionButtons(u).filter(o => CARD_ACTIONS.includes(o.mode));
+    for (const a of list) {
       const btn = el('button', view.mode === a.mode ? 'on' : '', a.label);
       btn.disabled = !a.ok; btn.title = a.title;
-      btn.onclick = () => { if (a.run) { a.run(); view.mode = null; } else view.mode = view.mode === a.mode ? null : a.mode; refresh(); };
+      btn.onclick = ev => {
+        // (a tap on a button doesn't open or close the card's facts)
+        ev.stopPropagation();
+        if (a.run) { a.run(); view.mode = null; } else view.mode = view.mode === a.mode ? null : a.mode;
+        refresh();
+        // Rallied itself (its move) with its hull MGs still to fire: straight on to them
+        if (a.mode === 'selfRally') offerHullMg(u);
+      };
       acts.append(btn);
     }
+    // Why it can't do more, under the buttons
+    for (const note of pieceNotes(u, list)) acts.append(el('div', 'mnote', note));
     // The buttons go above the markers, so these stay at the bottom
     box.insertBefore(acts, traitList.length ? traits : null);
   }
@@ -925,10 +869,12 @@ const UI = (() => {
     refresh();
   }
 
-  // The token drawn: a thick coin flies from its place in the bar to the table above that side's artillery (see Board)
+  // The token drawn: a big coin flies from its place in the bar to the bottom corner of the screen on its player's side
+  // (phone version, Steve 2026-12-12: not onto the table), and stays there until the move is over (see Hud)
   function flyToken(side, done) {
-    const grid = $(side === 'us' ? '#bag-us' : side === 'timer' ? '#bag-timer' : '#bag-de').getBoundingClientRect();
-    Board.flyToken(side, grid.left + grid.width / 2, grid.top + grid.height / 2, done);
+    const grid = $(side === 'us' ? '#bag-us' : '#bag-de').getBoundingClientRect();
+    const face = TOKEN[side === 'us' ? Sim.armyOf(st) : Sim.deArmyOf(st)];
+    Hud.flyToken(face, Board.screenSideOf(side), grid.left + grid.width / 2, grid.top + grid.height / 2, done);
   }
 
   let refresh = () => {};
@@ -937,7 +883,7 @@ const UI = (() => {
   }
 
   return {
-    init, setState, update, asksForShot, asksForField, clickField, openMenu, openGunMenu, openAsk, closeMenu, litFieldRects, keepMenuClear, onARedBubble, chargesInto,
+    init, setState, update, asksForShot, asksForField, clickField, openAsk, closeMenu, litFieldRects, keepMenuClear, onARedBubble, chargesInto,
     inspect, actsOn, spots, moveSpotsFor, targets, shootTarget, rallies, rallyTarget, view, selected,
     selectSupport, inspectGun, chosenGun, dropSupport, supportState, flyToken, returnTokens, KIND,
     parkMenu, unparkMenu, fingerHint,

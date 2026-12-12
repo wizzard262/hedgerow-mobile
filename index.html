@@ -149,35 +149,38 @@
   #help .buttons { margin-top: 6px; }
   .modal ul { padding-left: 18px; }
   .modal li { margin: 4px 0; }
-  /* Who commands each side: a row for each, Human or Robot (Steve) */
-  .side-row { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
-  .side-row b { width: 90px; flex: none; }
-  /* The battles of the campaign, in order, each with its picture (Steve): the eight across the top, then who commands
-     each side and the bonus battles along the bottom, all on the screen with no scrolling (Steve, 2026-11-16) */
-  #newgame .card { max-width: 1400px; width: 97vw; max-height: 97vh; overflow: hidden; padding: 12px 16px; }
-  #newgame h2 { margin: 0 0 4px; }
-  .campaign-head { margin: 0 0 6px; }
-  #result { border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; margin: 0 0 10px; }
-  #result h3 { margin: 2px 0 4px; font-size: 18px; }
-  #result p { margin: 0 0 4px; font-size: 13px; }
-  #map-choice { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
-  .map-card { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 4px; text-align: left; font-size: 12px; line-height: 1.15; }
-  .map-card img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; background: rgba(0,0,0,.3); }
-  .map-card .map-date { font-size: 10.5px; color: var(--muted); }
-  .map-card.on .map-date { color: #4a3c20; }
-  .newgame-bottom { display: grid; grid-template-columns: minmax(330px, 1fr) 3fr; gap: 14px; margin-top: 10px; }
-  #bonus-choice { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
-  .bonus-head { margin: 0 0 4px; }
-  .side-row { margin: 5px 0; }
-  .map-card .map-pic { position: relative; display: block; }
-  .map-card .map-stamp { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 18px "Special Elite", monospace; color: #f3e6c4; text-shadow: 0 1px 3px #000; letter-spacing: 1px; background: rgba(0,0,0,.35); border-radius: 4px; }
-  .map-card:disabled { opacity: .75; }
+  #result { border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; margin: 0; flex: 1 1 auto; min-width: 0; }
+  #result h3 { margin: 0 0 2px; font-size: 16px; }
+  #result p { margin: 0; font-size: 12px; }
+  /* New game (phone version, Steve 2026-12-12): the whole screen. Down the left who plays the left of the screen, down
+     the right the right; between them the battles in a list scrolling up and down, a big picture each with four points
+     and its own Start button */
+  #newgame .card { width: 100vw; height: 100vh; max-width: none; max-height: none; border-radius: 0; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+  .ng-head { display: flex; align-items: center; gap: 10px; flex: none; }
+  .ng-head h2 { margin: 0; flex: none; }
+  .ng-head [data-close] { margin-left: auto; flex: none; font-size: 15px; padding: 6px 12px; }
+  .ng-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 150px 1fr 150px; gap: 10px; }
+  .ng-side { display: flex; flex-direction: column; gap: 8px; align-items: stretch; padding-top: 4px; }
+  .ng-side b { font: 15px "Special Elite", monospace; color: var(--accent); text-align: center; }
+  .ng-side button { font-size: 16px; padding: 12px 6px; }
+  #levels { overflow-y: auto; min-height: 0; padding-right: 4px; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+  .levels-head { font: 15px "Special Elite", monospace; color: var(--accent); margin: 8px 0 6px; }
+  .levels-head:first-child { margin-top: 0; }
+  .level { display: grid; grid-template-columns: minmax(0, 48%) 1fr; gap: 12px; padding: 8px; margin: 0 0 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); cursor: pointer; }
+  .level.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+  .level img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; background: rgba(0,0,0,.3); }
+  .level-text { display: flex; flex-direction: column; min-width: 0; }
+  .level h3 { margin: 0 0 4px; font-size: 17px; }
+  .level .map-date { font-size: 12px; font-weight: normal; color: var(--muted); white-space: nowrap; }
+  .level ul { margin: 0 0 8px; padding-left: 18px; font-size: 14px; line-height: 1.3; }
+  .level li { margin: 0 0 2px; }
+  .level-go { margin-top: auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .level-armies { font-size: 12px; color: var(--muted); }
   /* The big, bright buttons (Steve, 2026-11-16): Start, How to play, New game */
-  #start-game, #help-btn, #new-btn, #help-new { background: #e07b24; color: #1d1206; border: 2px solid #f3a65a; font-weight: bold; }
-  #start-game:hover, #help-btn:hover, #new-btn:hover, #help-new:hover { background: #f08d36; border-color: #ffd08f; }
-  #start-game { font-size: 20px; padding: 8px 40px; }
+  .level .start, #help-btn, #new-btn, #help-new { background: #e07b24; color: #1d1206; border: 2px solid #f3a65a; font-weight: bold; }
+  .level .start:hover, #help-btn:hover, #new-btn:hover, #help-new:hover { background: #f08d36; border-color: #ffd08f; }
+  .level .start { font-size: 18px; padding: 8px 34px; }
   .brand .top .links #help-btn, .brand .top .links #new-btn { font-size: 13px; padding: 3px 8px; white-space: nowrap; }
-  #map-note { font-size: 13px; color: var(--muted); min-height: 2.6em; margin: 6px 0 0; }
   .modal .buttons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
 
   /* A narrower screen (Steve, 2026-12-05): a smaller picture, hint and round, so the card's buttons stay in view */
@@ -188,12 +191,6 @@
     #card > .pic { width: 80px; height: 70px; }
   }
 
-  @media (max-width: 900px) {
-    #map-choice { grid-template-columns: repeat(4, 1fr); }
-    .newgame-bottom { grid-template-columns: 1fr; }
-    #bonus-choice { grid-template-columns: repeat(3, 1fr); }
-    #newgame .card { overflow-y: auto; }
-  }
   /* (a phone held sideways is narrow too, but keeps the board beside a slim bar: see the phone layout below) */
   @media (max-width: 900px) and (min-height: 521px) {
     body { flex-direction: column; overflow: auto; }
@@ -205,10 +202,30 @@
   /* Fingers on the table go to the game (drag, pinch), never to the browser's own scrolling and zooming */
   #board { touch-action: none; }
   body { overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
-  /* Whole board (while zoomed in) and ✕ (an order half given), top right of the table */
-  .table-btns { position: absolute; top: 8px; right: 8px; z-index: 6; display: flex; gap: 6px; }
-  .table-btns button { font-size: 15px; padding: 7px 12px; background: rgba(36,30,23,.92); border-color: var(--accent); }
-  .table-btns button[hidden] { display: none; }
+  /* The drawn token and the dice, on the screen over the table (phone version, Steve 2026-12-12: see js/hud.js). The
+     token in the bottom corner on its player's side; that side's dice in upright rows above it */
+  #hud { position: absolute; inset: 0; pointer-events: none; z-index: 4; perspective: 600px; }
+  .hud-coin { position: absolute; bottom: 10px; width: 80px; height: 80px; }
+  .hud-coin.left { left: 10px; }
+  .hud-coin.right { right: 10px; }
+  #hud .hud-coin .tok { width: 100% !important; height: 100% !important; font-size: 48px !important; border-width: 4px !important; box-shadow: 0 4px 14px rgba(0,0,0,.7); }
+  .hud-dice { position: absolute; top: 10px; bottom: 100px; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; overflow: hidden; max-width: 46%; }
+  .hud-dice.left { left: 10px; align-items: flex-start; }
+  .hud-dice.right { right: 10px; align-items: flex-end; }
+  .hud-roll { display: flex; flex-direction: column; gap: 3px; flex: none; }
+  .hud-dice.right .hud-roll { align-items: flex-end; }
+  .hud-tag { max-width: 230px; padding: 3px 8px; border-radius: 8px; border: 1px solid rgba(230,236,245,.75); font-size: 12px; line-height: 1.2; background: rgba(30,62,110,.94); color: #f4efe4; }
+  .hud-roll.de .hud-tag { background: rgba(70,72,74,.94); }
+  .hud-tag b { display: block; font-weight: bold; }
+  .hud-tag span { color: #ffd98a; font-weight: bold; }
+  .hud-rows { display: flex; gap: 4px; align-items: flex-end; }
+  .hud-dice.right .hud-rows { flex-direction: row-reverse; }
+  .hud-row { display: flex; flex-direction: column-reverse; gap: 4px; }
+  .hud-die { display: block; width: 24px; height: 24px; border-radius: 5px; background: #c8322a; box-shadow: 0 1px 3px rgba(0,0,0,.6); }
+  .hud-die svg { display: block; width: 100%; height: 100%; fill: #fff6e8; }
+  .hud-die.miss { opacity: .38; }
+  .hud-die.hit { outline: 2px solid #ffd23f; box-shadow: 0 0 8px 3px rgba(255,210,63,.75); }
+  .hud-roll.mission .hud-die { width: 17px; height: 17px; border-radius: 4px; }
   #tip .tap-again { color: var(--warn); }
   /* Held upright: ask for it sideways */
   #turn { display: none; position: fixed; inset: 0; z-index: 50; background: var(--bg); color: var(--accent); flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; font: 22px "Special Elite", monospace; padding: 20px; }
@@ -230,28 +247,51 @@
     #bag-timer .timer-label { display: none; }
     #bag-timer { min-width: 24px; }
     #round { font-size: 15px; letter-spacing: 0; }
-    /* The card: over the table's top left, only while something is picked; a tap opens its facts and buttons */
-    #card { position: fixed; left: 6px; top: 6px; z-index: 7; width: max-content; max-width: min(330px, 46vw); min-width: 0; max-height: calc(100vh - 70px); overflow-y: auto;
+    /* The card: at the bottom of the screen on the picked piece's side, beside its token (Steve, 2026-12-12), only while
+       something is picked; its buttons always show, a tap opens its facts */
+    #card { position: fixed; left: 70px; bottom: 60px; z-index: 7; width: max-content; max-width: min(330px, 46vw); min-width: 0; max-height: calc(100vh - 70px); overflow-y: auto;
       display: block; padding: 6px 26px 6px 8px; background: rgba(44,38,30,.95); }
     body.card-open #card { width: min(330px, 46vw); }
-    /* (a piece on the left of the table: the card goes top right, under the table's buttons, so it never covers it) */
-    body.card-right #card { left: auto; right: 6px; top: 50px; }
+    /* (a piece of the side on the right of the screen: bottom right) */
+    body.card-right #card { left: auto; right: 70px; }
     body:not(.picked) #card { display: none; }
     #card > .pic { float: left; width: 46px; height: 38px; margin: 0 8px 2px 0; }
     #card .name { font-size: 14px; }
     #card .sub { font-size: 12px; }
-    body:not(.card-open) #card .stats, body:not(.card-open) #card .traits, body:not(.card-open) #card #actions { display: none; }
+    body:not(.card-open) #card .stats, body:not(.card-open) #card .traits { display: none; }
     #card::after { content: "▾"; position: absolute; right: 8px; top: 6px; font-size: 14px; color: var(--muted); }
     body.card-open #card::after { content: "▴"; }
-    body.card-open #card #actions, body.card-open #card .traits { clear: both; }
+    #card #actions, body.card-open #card .traits { clear: both; }
+    #card #actions .mnote { grid-column: 1 / -1; font-size: 11px; color: var(--muted); }
     #card #actions { display: grid; grid-auto-flow: row; grid-template-columns: 1fr 1fr; grid-template-rows: none; margin-top: 6px !important; }
     #card #actions button { padding: 8px 6px; font-size: 13px; }
     /* Finger-sized buttons in the menu by a piece and the Take cover question */
     #menu button { padding: 9px 12px; font-size: 14px; }
     #tip { font-size: 12px; max-width: 240px; }
     #label { font-size: 12px; }
-    /* New game and How to play: all of it reachable, scrolling if it must */
-    #newgame .card, #help .card { overflow-y: auto; max-height: 96vh; }
+    /* The token and dice smaller on a phone */
+    .hud-coin { width: 58px; height: 58px; bottom: 6px; }
+    .hud-coin.left { left: 6px; }
+    .hud-coin.right { right: 6px; }
+    #hud .hud-coin .tok { font-size: 34px !important; border-width: 3px !important; }
+    .hud-dice { top: 6px; bottom: 72px; gap: 5px; }
+    .hud-dice.left { left: 6px; }
+    .hud-dice.right { right: 6px; }
+    .hud-tag { max-width: 170px; font-size: 10.5px; padding: 2px 6px; }
+    .hud-die { width: 17px; height: 17px; border-radius: 4px; }
+    .hud-rows, .hud-row { gap: 3px; }
+    .hud-roll.mission .hud-die { width: 13px; height: 13px; border-radius: 3px; }
+    /* How to play: all of it reachable, scrolling if it must; New game a little tighter */
+    #help .card { overflow-y: auto; max-height: 96vh; }
+    .ng-body { grid-template-columns: 96px 1fr 96px; gap: 6px; }
+    .ng-side button { font-size: 14px; padding: 10px 4px; }
+    .ng-side b { font-size: 13px; }
+    .level { gap: 8px; padding: 6px; }
+    .level h3 { font-size: 15px; }
+    .level ul { font-size: 12.5px; margin-bottom: 4px; }
+    .level .start { font-size: 16px; padding: 6px 24px; }
+    #result h3 { font-size: 14px; }
+    #result p { font-size: 11px; }
     #help .help-tab > ul { columns: 2; }
   }
 </style>
@@ -260,7 +300,7 @@
 <aside id="panel">
   <div class="brand">
   <div class="top">
-    <h1>HEDGEROW <span id="ver" style="font-size:11px;color:var(--muted);letter-spacing:0">v255</span> <a id="prompts-link" href="prompts.html" target="_blank" rel="noopener" title="How the game was made, prompt by prompt">Prompts</a></h1>
+    <h1>HEDGEROW <span id="ver" style="font-size:11px;color:var(--muted);letter-spacing:0">v256</span> <a id="prompts-link" href="prompts.html" target="_blank" rel="noopener" title="How the game was made, prompt by prompt">Prompts</a></h1>
     <div class="links"><button id="gfx-btn" title="Graphics: Fast for slower computers, or Detailed. Click to swap">⚡ Fast</button><button id="sound-btn" title="Sound on or off">🔊</button><button id="help-btn">How to play</button><button id="new-btn">New game</button></div>
   </div>
   <div id="clock"></div>
@@ -275,33 +315,24 @@
 
 </aside>
 
-<main id="board"><div class="table-btns"><button id="cancel-btn" hidden>✕ Cancel</button><button id="whole-btn" hidden>⤢ Whole board</button></div><div id="banner"></div><div id="label"></div><div id="tip"></div><svg id="menu-tail"><polygon points="0,0 0,0 0,0"/></svg><div id="menu" hidden></div></main>
+<main id="board"><div id="banner"></div><div id="label"></div><div id="tip"></div><svg id="menu-tail"><polygon points="0,0 0,0 0,0"/></svg><div id="menu" hidden></div></main>
 
 
 <div id="turn"><div class="phone">📱</div><div>Turn your phone sideways to play</div></div>
 
 <div class="modal" id="newgame" hidden>
   <div class="card">
-    <h2>New game</h2>
-    <!-- How the battle just played ended (Steve, 2026-11-21: no Next battle button; the battles, with the next one lit) -->
-    <div id="result" hidden><h3 id="result-title"></h3><p id="result-text"></p></div>
-    <p class="campaign-head"><b>The campaign:</b> from the beaches to Paris, summer 1944. Which battle?</p>
-    <div id="map-choice"></div>
-    <div class="newgame-bottom">
-      <div>
-        <p class="bonus-head"><b>Who commands each side?</b></p>
-        <div class="side-row"><b id="us-side-name">Americans</b><button id="us-human">Human</button><button id="us-robot">Robot</button></div>
-        <div class="side-row"><b id="de-side-name">Germans</b><button id="de-human">Human</button><button id="de-robot">Robot</button></div>
-        <div class="side-row"><b>Timer token</b><button id="timer-on">In the bag</button><button id="timer-off">Left out</button></div>
-        <div class="side-row"><b>Turns</b><button id="order-bag">Blind draw</button><button id="order-turns">I go, you go</button></div>
-      </div>
-      <div>
-        <p class="bonus-head"><b>Bonus battles</b></p>
-        <div id="bonus-choice"></div>
-      </div>
+    <div class="ng-head">
+      <h2>New game</h2>
+      <!-- How the battle just played ended (Steve, 2026-11-21: no Next battle button; the battles, with the next one lit) -->
+      <div id="result" hidden><h3 id="result-title"></h3><p id="result-text"></p></div>
+      <button data-close>✕ Back to the table</button>
     </div>
-    <p id="map-note"></p>
-    <div class="buttons"><button id="start-game">Start</button><button data-close>Cancel</button></div>
+    <div class="ng-body">
+      <div class="ng-side"><b>Left player</b><button id="left-human">Human</button><button id="left-robot">Computer</button></div>
+      <div id="levels"></div>
+      <div class="ng-side"><b>Right player</b><button id="right-human">Human</button><button id="right-robot">Computer</button></div>
+    </div>
   </div>
 </div>
 
@@ -323,15 +354,14 @@
         <li><b>Gold band and ★</b>: elite, so they need 1 less to hit</li>
       </ul></li>
       <li>🔄 <b>Human or robot</b><ul>
-        <li>New game asks who commands each side</li>
+        <li>New game asks who plays the left and the right of the screen</li>
         <li>Two humans share the screen; two robots fight while you watch</li>
       </ul></li>
       <li>📋 <b>Each round</b><ul>
         <li>Every piece puts a token in a blind bag; they come out one at a time</li>
         <li><b>Your token</b>: pick any piece that hasn't moved and give it an order</li>
         <li><b>Their token</b>: one of their pieces moves</li>
-        <li><b>Black sand-glass</b>: the round ends at once</li>
-        <li>New game can leave the sand-glass out, or make it "I go, you go"</li>
+        <li>The round ends when the bag is empty</li>
       </ul></li>
       <li>🖱️ <b>Giving orders</b><ul>
         <li>🟢 Click a piece with a <b>green ring</b>: its moves and its menu show</li>
@@ -532,17 +562,18 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/data.js?v=255"></script>
-<script src="js/sim.js?v=255"></script>
-<script src="js/sound.js?v=255"></script>
-<script src="js/models.js?v=255"></script>
-<script src="js/fire.js?v=255"></script>
-<script src="js/chute.js?v=255"></script>
-<script src="js/labels.js?v=255"></script>
-<script src="js/scenery.js?v=255"></script>
-<script src="js/board3d.js?v=255"></script>
-<script src="js/ui.js?v=255"></script>
-<script src="js/touch.js?v=255"></script>
-<script src="js/main.js?v=255"></script>
+<script src="js/data.js?v=256"></script>
+<script src="js/sim.js?v=256"></script>
+<script src="js/sound.js?v=256"></script>
+<script src="js/models.js?v=256"></script>
+<script src="js/fire.js?v=256"></script>
+<script src="js/chute.js?v=256"></script>
+<script src="js/labels.js?v=256"></script>
+<script src="js/scenery.js?v=256"></script>
+<script src="js/hud.js?v=256"></script>
+<script src="js/board3d.js?v=256"></script>
+<script src="js/ui.js?v=256"></script>
+<script src="js/touch.js?v=256"></script>
+<script src="js/main.js?v=256"></script>
 </body>
 </html>
