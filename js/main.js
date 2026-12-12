@@ -927,7 +927,8 @@ window.Game = (() => {
       + `<div class="level-text"><h3>${title} <span class="map-date">${date}</span></h3><ul>${points}</ul>`
       + `<div class="level-go"><button class="start">Start</button></div></div>`;
     // A tap anywhere on it picks it, with the click a piece makes when picked (Steve, 2026-12-12); Start plays it
-    row.onclick = () => { Sound.wake(); Sound.play('select'); chosenMap = id; lightLevel(); };
+    // and glides it to the middle of the list (Steve, 2026-12-12)
+    row.onclick = () => { Sound.wake(); Sound.play('select'); chosenMap = id; lightLevel(true, true); };
     row.querySelector('.start').onclick = ev => { ev.stopPropagation(); chosenMap = id; startChosen(); };
     $('#levels').append(row);
   }
@@ -946,11 +947,13 @@ window.Game = (() => {
   levelHeading('Bonus battles');
   for (const bonus of BONUS) levelRow(bonus.id, bonus.name, bonus.date);
 
-  // The battle picked (or next, after a win) lit, and scrolled into view
-  function lightLevel(scroll = false) {
+  // The battle picked (or next, after a win) lit, and scrolled to the middle of the list
+  // glide: a tap on a battle slides it there; opening New game jumps straight to it
+  function lightLevel(scroll = false, glide = false) {
     for (const row of document.querySelectorAll('#levels .level')) row.classList.toggle('on', row.dataset.map === chosenMap);
     const lit = $(`#levels .level[data-map="${chosenMap}"]`);
-    if (scroll && lit) lit.scrollIntoView({ block: 'center' });
+    const behavior = glide ? 'smooth' : 'auto';                         // slide, or jump
+    if (scroll && lit) lit.scrollIntoView({ block: 'center', behavior });
     // The tokens under the players, and who plays (Basic training sets it), follow the battle picked
     const map = MAPS.find(m => m.id === chosenMap);
     if (map) showArmies(map);

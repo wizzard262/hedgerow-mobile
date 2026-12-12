@@ -2255,6 +2255,13 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Assumptions (Claude): the board, the pieces, the date and place, the lesson words and order; no German captain (nobody rallies the Germans while you learn), no German guns or bombers; after it the campaign goes on to the beach
 - Tests: a new check (first in the campaign, locked players, the same board, the pieces, the guns, the lessons in order, the tips, the box, the robot wins it 7+ times in 10); the campaign and every-map checks allow for it; all pass. Played through as a phone in a visible browser: every lesson came up in turn. Screenshots 168
 
+## 372. A battle tapped glides to the middle of the list (v259)
+
+- Steve: selecting a battle's picture should scroll it into the centre of the view
+- Done: a tap anywhere on a battle in New game now slides it to the middle of the list (`lightLevel(true, true)`: `scrollIntoView` with `block: 'center'`, smooth); opening New game still jumps straight to the battle picked
+- Assumptions (Claude): the whole battle row, not just its picture, does it; it slides rather than jumps so you can see where it went
+- Tests: the New game check now also checks the tap scrolls to the middle; it passes. No screenshot (a scroll doesn't show in one)
+
 ## Sessions
 
 | # | Date | Length | What we did |
@@ -2273,3 +2280,4 @@ How the game was made: each prompt, what was built, and the assumptions made.
 | 12 | 2026-12-12 | about 2 hours | Prompt 369: the phone version: token and dice on the screen, close-ups, a list of battles, the card by the token |
 | 13 | 2026-12-12 | about 20 minutes | Prompt 370: New game shows each player's token and country, a full-width Start, a click on picking a battle; a new token lets go; token top, card far bottom |
 | 14 | 2026-12-12 | about an hour | Prompt 371: Basic training, a tutorial battle first in the campaign |
+| 15 | 2026-12-12 | about 10 minutes | Prompt 372: a battle tapped glides to the middle of the list |

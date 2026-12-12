@@ -6233,6 +6233,10 @@ check('2026-12-12: each player has their army\'s token and country under their b
   const row = pageCode('main.js', 'function levelRow(id, title, date) {', '\n  }');
   assert(!row.includes('(left)') && !row.includes('level-armies'), 'the battle still says who is left and right');
   assert(row.includes("Sound.play('select')"), 'picking a battle makes no click');
+  // A tap on a battle slides it to the middle of the list (Steve, 2026-12-12)
+  assert(row.includes('lightLevel(true, true)'), 'a battle tapped is not scrolled to the middle');
+  const light = pageCode('main.js', 'function lightLevel(', '\n  }');
+  assert(light.includes("block: 'center'") && light.includes("'smooth'"), 'the battle picked does not glide to the middle');
   // A new token drawn: whatever was picked is let go, and its card goes
   const draw = pageCode('main.js', 'function drawNext() {', '\n  }');
   assert(draw.includes('letGo();') && !draw.includes("st.mode === 'both'"), 'the last piece picked stays picked when a token is drawn');
