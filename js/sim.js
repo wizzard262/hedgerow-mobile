@@ -235,8 +235,9 @@ const Sim = (() => {
   // rules (Steve, 2026-11-15: picked with the sides): { timer: false } takes the timer token out of the bag;
   // { order: 'turns' } plays I go, you go in place of the blind draw
   function newGame(seed, mode = 'us', mapId = MAPS[0].id, rules = {}) {
-    seed = seed || (Date.now() % 1e9);
     let map = MAPS.find(m => m.id === mapId) || MAPS[0];
+    // (a map with its own seed, Steve: Basic training is the same board every time)
+    seed = seed || map.seed || (Date.now() % 1e9);
     const human = mode === 'de' ? 'de' : 'us';
     const players = { us: mode === 'us' || mode === 'both' ? 'human' : 'robot', de: mode === 'de' || mode === 'both' ? 'human' : 'robot' };
     const R = rng(seed);

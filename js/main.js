@@ -87,6 +87,7 @@ window.Game = (() => {
     redraw();
     gameChanged = true;
     viewStale = true;
+    Tutorial.check();
     if (!drawing && Sim.activationOver(st)) {
       drawing = true;
       Sim.passToken(st);
@@ -263,6 +264,8 @@ window.Game = (() => {
     // roll can be read
     const flying = Math.max(Board.busyFor(), Board.diceLeft());
     if (flying > 0) { later(drawNext, flying + 150); return; }
+    // Basic training: a lesson being read holds the next token until "Got it"
+    if (Tutorial.holds()) { later(drawNext, 300); return; }
     const side = Sim.drawToken(st);
     if (!side) return nextRound();
     // Every token drawn: the camera right out to the whole board (Steve, 2026-12-12)
@@ -864,10 +867,22 @@ window.Game = (() => {
     try { localStorage.setItem(PLAYERS_KEY, JSON.stringify(players)); } catch (e) { /* not remembered: this game still plays that way */ }
   }
   const players = rememberedPlayers();
-  // The Human or Computer buttons: whichever is picked is lit
+  // Who plays each side of the screen in a battle: as chosen, unless the battle sets it (Basic training: a human on the
+  // left against the computer, Steve 2026-12-12)
+  function playersFor(map) {
+    return (map && map.locked) || players;
+  }
+  // The Human or Computer buttons: whichever plays is lit; a battle that sets who plays can't be changed
   function lightPlayers() {
+    const map = MAPS.find(m => m.id === chosenMap);
+    const playing = playersFor(map);
+    const locked = !!(map && map.locked);
     for (const screenSide of ['left', 'right']) {
-      for (const who of ['human', 'robot']) $(`#${screenSide}-${who}`).classList.toggle('on', players[screenSide] === who);
+      for (const who of ['human', 'robot']) {
+        const button = $(`#${screenSide}-${who}`);
+        button.classList.toggle('on', playing[screenSide] === who);
+        button.disabled = locked;
+      }
     }
   }
   for (const screenSide of ['left', 'right']) {
@@ -878,8 +893,9 @@ window.Game = (() => {
   // Who plays each army in a battle, from who plays each side of the screen: the Americans (or British, Soviets) are on
   // the left, unless the battle is seen from the far side
   function modeFor(map) {
-    const usWho = map.flip ? players.right : players.left;
-    const deWho = map.flip ? players.left : players.right;
+    const playing = playersFor(map);
+    const usWho = map.flip ? playing.right : playing.left;
+    const deWho = map.flip ? playing.left : playing.right;
     if (usWho === 'human') return deWho === 'human' ? 'both' : 'us';
     return deWho === 'human' ? 'de' : 'none';
   }
@@ -935,9 +951,10 @@ window.Game = (() => {
     for (const row of document.querySelectorAll('#levels .level')) row.classList.toggle('on', row.dataset.map === chosenMap);
     const lit = $(`#levels .level[data-map="${chosenMap}"]`);
     if (scroll && lit) lit.scrollIntoView({ block: 'center' });
-    // The tokens under the players follow the battle picked
+    // The tokens under the players, and who plays (Basic training sets it), follow the battle picked
     const map = MAPS.find(m => m.id === chosenMap);
     if (map) showArmies(map);
+    lightPlayers();
   }
   // ended: a battle has just ended, and how is shown at the top; otherwise that is hidden
   function askSide(ended = false) {
@@ -975,6 +992,7 @@ window.Game = (() => {
 
   // ---------- Start ----------
   Hud.init(board);                                                      // the token and dice on the screen, over the table
+  Tutorial.init();                                                      // Basic training's lessons, over the table
   Board.init(board);
   gfxLabel();                                                           // the tier Board picked (or the one remembered)
   UI.init(changed);

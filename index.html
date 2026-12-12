@@ -163,6 +163,8 @@
   .ng-side { display: flex; flex-direction: column; gap: 8px; align-items: stretch; padding-top: 4px; }
   .ng-side b { font: 15px "Special Elite", monospace; color: var(--accent); text-align: center; }
   .ng-side button { font-size: 16px; padding: 12px 6px; }
+  /* (a battle that sets who plays, Basic training: the one playing still bright) */
+  .ng-side button.on:disabled { opacity: 1; }
   #levels { overflow-y: auto; min-height: 0; padding-right: 4px; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
   .levels-head { font: 15px "Special Elite", monospace; color: var(--accent); margin: 8px 0 6px; }
   .levels-head:first-child { margin-top: 0; }
@@ -205,6 +207,13 @@
   /* Fingers on the table go to the game (drag, pinch), never to the browser's own scrolling and zooming */
   #board { touch-action: none; }
   body { overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  /* Basic training's lesson box (js/tutorial.js): top middle, between the two tokens. A tap on it goes through to the
+     table under it (only its button takes taps), so it never hides a piece you need */
+  #coach { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 8; width: min(460px, 50vw); padding: 8px 12px 10px; border: 2px solid var(--accent); border-radius: 10px; background: rgba(36,30,23,.9); box-shadow: 0 6px 24px rgba(0,0,0,.6); font-size: 15px; line-height: 1.35; pointer-events: none; }
+  #coach[hidden] { display: none; }
+  #coach .coach-step { font: 12px "Special Elite", monospace; color: var(--accent); margin-bottom: 3px; }
+  #coach .coach-text b { color: #fff3d6; }
+  #coach button { display: block; margin: 8px 0 0 auto; padding: 6px 18px; background: #e07b24; color: #1d1206; border: 2px solid #f3a65a; font-weight: bold; pointer-events: auto; }
   /* The drawn token and the dice, on the screen over the table (phone version, Steve 2026-12-12: see js/hud.js). The
      token in the top corner on its player's side; that side's dice in upright rows below it */
   #hud { position: absolute; inset: 0; pointer-events: none; z-index: 4; perspective: 600px; }
@@ -283,6 +292,9 @@
     .hud-dice.left { left: 6px; }
     .hud-dice.right { right: 6px; }
     .hud-tag { max-width: 170px; font-size: 10.5px; padding: 2px 6px; }
+    #coach { top: 6px; width: min(400px, 48vw); padding: 5px 9px 6px; font-size: 12px; line-height: 1.28; }
+    #coach .coach-step { font-size: 10.5px; margin-bottom: 1px; }
+    #coach button { margin-top: 3px; padding: 5px 14px; font-size: 13px; }
     .hud-die { width: 17px; height: 17px; border-radius: 4px; }
     .hud-rows, .hud-row { gap: 3px; }
     .hud-roll.mission .hud-die { width: 13px; height: 13px; border-radius: 3px; }
@@ -308,7 +320,7 @@
 <aside id="panel">
   <div class="brand">
   <div class="top">
-    <h1>HEDGEROW <span id="ver" style="font-size:11px;color:var(--muted);letter-spacing:0">v257</span> <a id="prompts-link" href="prompts.html" target="_blank" rel="noopener" title="How the game was made, prompt by prompt">Prompts</a></h1>
+    <h1>HEDGEROW <span id="ver" style="font-size:11px;color:var(--muted);letter-spacing:0">v258</span> <a id="prompts-link" href="prompts.html" target="_blank" rel="noopener" title="How the game was made, prompt by prompt">Prompts</a></h1>
     <div class="links"><button id="gfx-btn" title="Graphics: Fast for slower computers, or Detailed. Click to swap">⚡ Fast</button><button id="sound-btn" title="Sound on or off">🔊</button><button id="help-btn">How to play</button><button id="new-btn">New game</button></div>
   </div>
   <div id="clock"></div>
@@ -326,6 +338,8 @@
 <main id="board"><div id="banner"></div><div id="label"></div><div id="tip"></div><svg id="menu-tail"><polygon points="0,0 0,0 0,0"/></svg><div id="menu" hidden></div></main>
 
 
+<!-- Basic training: one lesson at a time (js/tutorial.js) -->
+<div id="coach" hidden><div class="coach-step"></div><div class="coach-text"></div><button></button></div>
 <div id="turn"><div class="phone">📱</div><div>Turn your phone sideways to play</div></div>
 
 <div class="modal" id="newgame" hidden>
@@ -570,18 +584,19 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/data.js?v=257"></script>
-<script src="js/sim.js?v=257"></script>
-<script src="js/sound.js?v=257"></script>
-<script src="js/models.js?v=257"></script>
-<script src="js/fire.js?v=257"></script>
-<script src="js/chute.js?v=257"></script>
-<script src="js/labels.js?v=257"></script>
-<script src="js/scenery.js?v=257"></script>
-<script src="js/hud.js?v=257"></script>
-<script src="js/board3d.js?v=257"></script>
-<script src="js/ui.js?v=257"></script>
-<script src="js/touch.js?v=257"></script>
-<script src="js/main.js?v=257"></script>
+<script src="js/data.js?v=258"></script>
+<script src="js/sim.js?v=258"></script>
+<script src="js/sound.js?v=258"></script>
+<script src="js/models.js?v=258"></script>
+<script src="js/fire.js?v=258"></script>
+<script src="js/chute.js?v=258"></script>
+<script src="js/labels.js?v=258"></script>
+<script src="js/scenery.js?v=258"></script>
+<script src="js/hud.js?v=258"></script>
+<script src="js/board3d.js?v=258"></script>
+<script src="js/ui.js?v=258"></script>
+<script src="js/tutorial.js?v=258"></script>
+<script src="js/touch.js?v=258"></script>
+<script src="js/main.js?v=258"></script>
 </body>
 </html>

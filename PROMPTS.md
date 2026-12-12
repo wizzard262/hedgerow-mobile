@@ -2248,6 +2248,13 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Assumptions (Claude): the countries read United States, Britain, Soviet Union, Germany and Finland; the Human and Computer buttons stay silent; "top right" read as the top corner on that player's side (left for the left player), as the token has always been on its own side
 - Tests: a new check (tokens and countries, no armies line, the click, full-width Start, letting go on a draw); all pass. Looked at in a visible browser on a phone (844 × 390) and a wide screen. Screenshots 167
 
+## 371. Basic training: a tutorial battle, the first of the campaign (v258)
+
+- Steve: make a new basic bocage tutorial level, the first level; it is locked to a human USA against the German computer, and teaches all the basics
+- Done: a new map `tutorial` ("Basic training", 1 June 1944, hedgerows in Devon before D-Day), first in CAMPAIGN; the same board every time (`seed: 1944`, Sim.newGame takes a map's own seed), more gaps in the hedges and no wire; the Americans with two platoons, the captain, a Sherman and a bazooka against an MG 42 dug in at Saint-Fromond, a platoon and a Panzer IV; only the American mortars (two rounds) fire. New game: `map.locked` sets Human left and Computer right (`playersFor`; the buttons can't be changed). `js/tutorial.js`: twelve lessons in a box at the top of the screen, each when the game gets to it (welcome, the bag, pick, move, the computer's go, cover, shooting, dice, the card's buttons, mortars, charges, how to win); a lesson to read holds the next token until Got it, one to do goes once done (or Skip); tips once each: shaken (rally with the captain), a German tank near (bazooka or Sherman), and two urgent ones that come over a lesson because the game waits on them: the Take cover question, and a token only the mortars can use. The box lets taps through to the table, only its button takes them. Its picture made with tools/map-pictures.js (which now backs out to the whole board first)
+- Assumptions (Claude): the board, the pieces, the date and place, the lesson words and order; no German captain (nobody rallies the Germans while you learn), no German guns or bombers; after it the campaign goes on to the beach
+- Tests: a new check (first in the campaign, locked players, the same board, the pieces, the guns, the lessons in order, the tips, the box, the robot wins it 7+ times in 10); the campaign and every-map checks allow for it; all pass. Played through as a phone in a visible browser: every lesson came up in turn. Screenshots 168
+
 ## Sessions
 
 | # | Date | Length | What we did |
@@ -2265,3 +2272,4 @@ How the game was made: each prompt, what was built, and the assumptions made.
 | 11 | 2026-12-12 | about an hour | Prompt 368: the phone version, layer 1 finished (camera follows long shots, closes in on a pick, short hints) |
 | 12 | 2026-12-12 | about 2 hours | Prompt 369: the phone version: token and dice on the screen, close-ups, a list of battles, the card by the token |
 | 13 | 2026-12-12 | about 20 minutes | Prompt 370: New game shows each player's token and country, a full-width Start, a click on picking a battle; a new token lets go; token top, card far bottom |
+| 14 | 2026-12-12 | about an hour | Prompt 371: Basic training, a tutorial battle first in the campaign |

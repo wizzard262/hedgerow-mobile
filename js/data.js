@@ -567,9 +567,40 @@ const MAPS = [
       ],
     },
   },
+  // Basic training (Steve, 2026-12-12): the first battle, a tutorial. Always a human American against the German
+  // computer (locked), the same board every time (seed), a few pieces each, and step-by-step lessons on the screen
+  // (js/tutorial.js). Hedgerows to learn in, in Devon before D-Day
+  {
+    id: 'tutorial', date: '1 June 1944', name: 'Basic training', tutorial: true, seed: 1944,
+    note: 'Learn to play, step by step: your Americans against a few Germans dug in at a hamlet.',
+    locked: { left: 'human', right: 'robot' },
+    rows: [
+      '..|..o...h..',
+      '.o|.........',
+      '==+=========',
+      '..|..h.vv..o',
+      '..|.o..vv...',
+      '.h|.......o.',
+      '..|..o..h...',
+      'o.|.........',
+    ],
+    villages: [{ x: 7, y: 4, name: 'Saint-Fromond' }],
+    gap: 0.55,          // (more gaps in the hedges than usual, so the first moves are easy)
+    wire: 0,            // (no barbed wire to learn yet)
+    ammo: { us: { mortars: 2, artillery: 0, bomber: 0 }, de: { mortars: 0, artillery: 0, bomber: 0 } },
+    us: { remove: ['C', 'T2', 'mg1', 'sn1'] },
+    de: {
+      only: [
+        { id: 'dmg1', kind: 'mg42', name: 'MG 42 Team', post: [0, 0], garrison: true },
+        { id: 'd2', kind: 'company', name: '2. Zug', quality: 'standard', post: [0, 1] },
+        { id: 'dt1', kind: 'pz4', name: 'Panzer IV', reserve: true },
+      ],
+    },
+  },
 ];
-// The maps as a campaign (Steve): in order across France, from the beaches through the bocage and the farms to Paris
-const CAMPAIGN = ['beach', 'deep', 'hedges', 'farmland', 'river', 'town', 'station', 'paris'];
+// The maps as a campaign (Steve): in order across France, from the beaches through the bocage and the farms to Paris;
+// Basic training first (Steve, 2026-12-12)
+const CAMPAIGN = ['tutorial', 'beach', 'deep', 'hedges', 'farmland', 'river', 'town', 'station', 'paris'];
 // Bonus battles (Steve, 2026-11-11): outside the campaign, shown at the top right of the New game choice, Dunkirk on the
 // left and Stalingrad on the right. stamp: the word across its picture while it can't be played yet (no map in MAPS). One with a map takes its note from there
 const BONUS = [
@@ -585,6 +616,7 @@ const BONUS = [
 const ARMY_COUNTRY = { us: 'United States', uk: 'Britain', su: 'Soviet Union', de: 'Germany', fi: 'Finland' };
 
 const LEVEL_BULLETS = {
+  tutorial: ['Learn to play, step by step', 'You lead the Americans; the computer the Germans', 'Move, shoot, take cover, call the mortars, rally', 'A few Germans dug in at a hamlet'],
   beach: ['Land from the surf under fire', 'Destroy every German: no goal to hold', 'Bunkers: 3 more to hit from the front', 'Tank traps, a sea wall, wrecks on the sand'],
   deep: ['Hedges nearly everywhere, few lanes', 'More infantry, fewer tanks', 'A 4th American platoon and 2nd bazooka', 'Paratroopers drop in early on'],
   hedges: ['The usual battle', 'Two villages, hedges and lanes', 'Take a village and hold it a round', 'Paratroopers drop in early on'],

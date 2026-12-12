@@ -3556,7 +3556,9 @@ check('every map: nobody starts in a river, every piece has its place, and all o
         const mine = live(st).filter(u => u.side === side);
         // (Kursk is tanks only, Steve: no platoons, no captains)
         if (map.id === 'kursk') { assert(mine.length >= 4 && mine.every(u => Sim.isTank(u)), `${map.id}: ${side} short of tanks`); continue; }
-        assert(mine.some(u => u.kind === 'company') && mine.some(u => u.kind === 'captain'), `${map.id}: ${side} short of pieces`);
+        // (Basic training, 2026-12-12: no German captain, so nobody rallies the Germans while you learn)
+        const needsCaptain = !(map.tutorial && side === 'de');
+        assert(mine.some(u => u.kind === 'company') && (!needsCaptain || mine.some(u => u.kind === 'captain')), `${map.id}: ${side} short of pieces`);
       }
       // Every field that isn't river can reach the objective on foot
       for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
@@ -4172,7 +4174,8 @@ check('the campaign has every map once, from the beach to Paris, each with a dat
     assert(/1944$/.test(m.date), `${m.id} has no date`);
     assert(fs.existsSync(path.join(__dirname, '..', 'assets', 'maps', m.id + '.jpg')), `${m.id} has no picture`);
   }
-  assert(CAMPAIGN[0] === 'beach' && CAMPAIGN[CAMPAIGN.length - 1] === 'paris', 'it does not run from the beach to Paris');
+  // (Basic training first, Steve 2026-12-12, then the beach)
+  assert(CAMPAIGN[0] === 'tutorial' && CAMPAIGN[1] === 'beach' && CAMPAIGN[CAMPAIGN.length - 1] === 'paris', 'it does not run from Basic training and the beach to Paris');
   const at = id => CAMPAIGN.indexOf(id);
   assert(at('deep') < at('farmland') && at('hedges') < at('farmland') && at('farmland') < at('station') && at('station') < at('paris'), 'the battles are out of order');
   // The dates run in the same order
@@ -4462,7 +4465,8 @@ check('mortars and artillery: half the rounds, one more to hit, and nobody takes
 check('one more American artillery round in Hedge country, Deep bocage, the Train station and on the beach; one fewer in Crossroads town; four at Dunkirk; two elsewhere', () => {
   for (const map of MAPS) {
     // (Dunkirk: four for the destroyers; the beach: three for USS Texas, Steve 2026-11-12)
-    const want = map.id === 'dunkirk' ? 4 : ['hedges', 'deep', 'station', 'beach'].includes(map.id) ? 3 : map.id === 'town' ? 1 : 2;
+    // (Basic training: no artillery, only the mortars to learn on)
+    const want = map.tutorial ? 0 : map.id === 'dunkirk' ? 4 : ['hedges', 'deep', 'station', 'beach'].includes(map.id) ? 3 : map.id === 'town' ? 1 : 2;
     assert(Sim.newGame(1, 'us', map.id).ammo.us.artillery === want, `${map.id}: ${Sim.newGame(1, 'us', map.id).ammo.us.artillery} rounds`);
   }
   Sim.newGame(1);
@@ -6213,7 +6217,7 @@ check('phone version: no timer token and no I go, you go; New game is a list of 
   for (const id of CAMPAIGN.concat(BONUS.map(b => b.id))) assert(LEVEL_BULLETS[id] && LEVEL_BULLETS[id].length === 4, `${id} has no four points`);
   // Left and right players, each Human or Computer; the army on each side from the battle (turned round at Stalingrad)
   for (const id of ['left-human', 'left-robot', 'right-human', 'right-robot', 'levels']) assert(html.includes(`id="${id}"`), `New game has no ${id}`);
-  const modeFor = vm.runInThisContext('((players) => ' + pageCode('main.js', 'function modeFor(map) {', '\n  }') + ')');
+  const modeFor = vm.runInThisContext('((players) => { ' + pageCode('main.js', 'function playersFor(map) {', '\n  }') + '\n' + pageCode('main.js', 'function modeFor(map) {', '\n  }') + '\n return modeFor; })');
   assert(modeFor({ left: 'human', right: 'robot' })({}) === 'us' && modeFor({ left: 'human', right: 'robot' })({ flip: true }) === 'de', 'the left player does not get the army on the left');
   assert(modeFor({ left: 'robot', right: 'robot' })({}) === 'none' && modeFor({ left: 'human', right: 'human' })({ flip: true }) === 'both', 'two robots or two humans went wrong');
 });
@@ -6236,6 +6240,44 @@ check('2026-12-12: each player has their army\'s token and country under their b
   assert(go.includes('UI.view.sel = null') && go.includes('UI.dropSupport()') && go.includes('UI.closeMenu()'), 'letting go leaves something picked');
   // Start fills the width under the four points
   assert(/\.level \.start \{[^}]*width: 100%/.test(html), 'Start is not the full width');
+});
+
+check('2026-12-12: Basic training is the first battle: a human American against the German computer, the same board each time, a few pieces, lessons on the screen', () => {
+  const map = MAPS.find(m => m.id === 'tutorial');
+  assert(map && map.tutorial && CAMPAIGN[0] === 'tutorial', 'no Basic training first');
+  assert(map.locked && map.locked.left === 'human' && map.locked.right === 'robot', 'Basic training does not set who plays');
+  // Who plays is locked, whatever the player buttons say
+  const modeFor = vm.runInThisContext('((players) => { ' + pageCode('main.js', 'function playersFor(map) {', '\n  }') + '\n' + pageCode('main.js', 'function modeFor(map) {', '\n  }') + '\n return modeFor; })');
+  assert(modeFor({ left: 'robot', right: 'human' })(map) === 'us', 'Basic training can be played as the Germans or by the computer');
+  assert(pageCode('main.js', 'function lightPlayers() {', '\n  }').includes('button.disabled = locked'), 'the player buttons can still be changed for Basic training');
+  // The same board every time: hedges, objective and starting places
+  const a = Sim.newGame(undefined, 'us', 'tutorial'), b = Sim.newGame(undefined, 'us', 'tutorial');
+  assert(a.seed === map.seed && JSON.stringify(a.hedges) === JSON.stringify(b.hedges) && JSON.stringify(a.units.map(u => [u.id, u.x, u.y])) === JSON.stringify(b.units.map(u => [u.id, u.x, u.y])), 'Basic training is a different board each time');
+  // A few pieces: two platoons, the captain, a Sherman and a bazooka against an MG 42, a platoon and a Panzer IV; no wire
+  const kinds = side => a.units.filter(u => u.side === side).map(u => u.kind).sort().join();
+  assert(kinds('us') === 'bazooka,captain,company,company,sherman', `the Americans are ${kinds('us')}`);
+  assert(kinds('de') === 'company,mg42,pz4', `the Germans are ${kinds('de')}`);
+  assert(Object.keys(a.wire).length === 0, 'Basic training has barbed wire');
+  // Only the American mortars fire: no German guns or bombers to shell a beginner
+  assert(a.ammo.us.mortars > 0 && a.ammo.us.artillery === 0 && a.ammo.us.bomber === 0 && a.ammo.de.mortars === 0 && a.ammo.de.artillery === 0 && a.ammo.de.bomber === 0, 'the guns are not just the American mortars');
+  // The lessons: every basic, in order, and tips for being shaken and for a tank
+  const tut = fs.readFileSync(path.join(__dirname, '..', 'js', 'tutorial.js'), 'utf8');
+  const order = ['welcome', 'bag', 'pick', 'move', 'theirs', 'cover', 'shoot', 'dice', 'card', 'guns', 'charge', 'win'].map(id => tut.indexOf(`id: '${id}'`));
+  assert(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), 'a lesson is missing or out of order');
+  for (const id of ['shaken', 'tank', 'duck', 'gunsLeft']) assert(tut.includes(`id: '${id}'`), `no tip for ${id}`);
+  // The Take cover question and a token only the mortars can use come up even over a lesson to do (the game waits on them)
+  assert(/id: 'duck', read: false, urgent: true/.test(tut) && /id: 'gunsLeft', read: false, urgent: true/.test(tut), 'the game can wait on something no lesson explains');
+  // A tap on the lesson box goes through to the table, so it never hides a piece; only its button takes taps
+  assert(/#coach \{[^}]*pointer-events: none/.test(fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8')), 'the lesson box blocks taps on the table');
+  // A lesson to read holds the next token; only for a human in Basic training
+  assert(pageCode('main.js', 'function drawNext() {', '\n  }').includes('if (Tutorial.holds()) { later(drawNext, 300); return; }'), 'the next token does not wait for a lesson');
+  assert(tut.includes("st.map.tutorial && st.mode === 'us'"), 'lessons show outside Basic training');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert(html.includes('id="coach"') && html.indexOf('src="js/tutorial.js') > html.indexOf('src="js/ui.js') && html.indexOf('src="js/tutorial.js') < html.indexOf('src="js/main.js'), 'no lesson box, or tutorial.js out of place');
+  // The robot as the Americans wins it most of the time (a beginner's battle)
+  let wins = 0;
+  for (let seed = 1; seed <= 10; seed++) if (play(seed, true, 30, 'tutorial').won) wins++;
+  assert(wins >= 7, `the bot won Basic training only ${wins} times in 10`);
 });
 
 check('phone version: no ring round a piece that has moved; picked it still gets its white ring; the card has only what the table can\'t do', () => {
