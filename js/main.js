@@ -10,6 +10,8 @@ window.Game = (() => {
   // The German move just made ({ id or gun, what }), kept on the table for COMPUTER_MOVE_SHOWN ms after its token ends
   let shownMove = null;
   const COMPUTER_MOVE_SHOWN = 2200;
+  // A computer's Move & shoot: true while the piece is on its way, its aim not shown yet (arriveThenAim)
+  let aimHeld = false;
   const $ = s => document.querySelector(s);
   const board = $('#board');
 
@@ -70,6 +72,7 @@ window.Game = (() => {
   // mode: who plays each side; left out, as now. mapId: one of MAPS; left out, as chosen
   function start(seed, mode, mapId) {
     setTable(seed, mode || st.mode, mapId || chosenMap);
+    aimHeld = false;                                                    // no aim left waiting from the last game
     gameStarted = true;
     Sim.startRound(st);
     changed();
@@ -159,7 +162,9 @@ window.Game = (() => {
       // Aiming (before it fires): every target it could hit, with its score and why, as yours show (Steve)
       // A German piece just picked: where it could go, as yours show (Steve)
       if (computerPicked && st.computer) spots.push(...UI.moveSpotsFor(Sim.unitById(st, computerPicked)));
-      const planned = st.computer && (st.computer.ask || st.computer.aim);
+      // (a Move & shoot's aim waits, hidden, until the piece has got there: aimHeld)
+      const shownAim = aimHeld ? null : st.computer && st.computer.aim;
+      const planned = st.computer && (st.computer.ask || shownAim);
       let others = [];
       // Their bomber: nothing lit while it chooses (as with yours), then its line, and any piece of yours asked
       const bombing = planned && (planned.bomber || planned.bombed);
@@ -330,10 +335,11 @@ window.Game = (() => {
   function runComputer() {
     computerPicked = null;
     const r = Sim.computerStep(st, true);
+    // A Move & shoot: the move first, then its aim
+    if (r.aim && r.aim.moving) return arriveThenAim(r.aim);
     if (r.aim) {
       changed();
-      const arriving = r.aim.moving ? COMPUTER_ARRIVES : 0;
-      later(runComputer, COMPUTER_AIM_SHOWN + arriving + Board.busyFor());
+      later(runComputer, COMPUTER_AIM_SHOWN + Board.busyFor());
       return;
     }
     if (r.ask) return ask(r.ask);
@@ -600,6 +606,23 @@ window.Game = (() => {
 
   // (the captain's Rally after his move, the PaK's ambush after moving and the T-35's hull MGs are on the card now)
   // ---------- Fingers (phone version, layer 1) ----------
+
+  // A computer's Move & shoot (Steve, 2026-12-12): the camera goes with the piece as it moves, and only once it has
+  // got there does its aim show (the red target, its score), the camera then going over to the target
+  function arriveThenAim(shot) {
+    aimHeld = true;                                                     // the aim waits
+    const mover = Sim.unitById(st, shot.shooter);                       // the piece moving (already there in the rules)
+    const zoom = Math.max(PICK_ZOOM, Board.view().zoom);                // as close as on a pick, or closer
+    if (mover.x !== null) Board.glideTo(mover.x + 0.5, mover.y + 0.5, zoom);  // the camera goes with it
+    changed();                                                          // the move plays on the table
+    later(showHeldAim, COMPUTER_ARRIVES + Board.busyFor());             // until it is there (and any ambush shown)
+  }
+  // The piece is there: its aim shows, the camera goes to the target (frameAim), then it fires
+  function showHeldAim() {
+    aimHeld = false;                                                    // the aim is shown now
+    changed();                                                          // draws it, and frames the target
+    later(runComputer, COMPUTER_AIM_SHOWN + Board.busyFor());           // a moment to see it, then the shot
+  }
 
   // The computer's aim (Steve, 2026-12-12): once it has picked its target, the camera goes over to it, as close as on a
   // piece picked, the way you would look at it on your own turn. Once for each aim

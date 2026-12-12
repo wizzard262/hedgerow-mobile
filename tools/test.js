@@ -6246,6 +6246,29 @@ check('2026-12-12: each player has their army\'s token and country under their b
   assert(/\.level \.start \{[^}]*width: 100%/.test(html), 'Start is not the full width');
 });
 
+check('2026-12-12: a computer Move & shoot moves first, the camera with it, and only then shows its aim on the target', () => {
+  const run = pageCode('main.js', 'function runComputer() {', '\n  }');
+  assert(run.includes('r.aim.moving') && run.includes('arriveThenAim(r.aim)'), 'a Move & shoot does not wait to show its aim');
+  const arrive = pageCode('main.js', 'function arriveThenAim(shot) {', '\n  }');
+  assert(arrive.includes('aimHeld = true') && arrive.includes('Board.glideTo(mover.x') && arrive.includes('later(showHeldAim, COMPUTER_ARRIVES'), 'the camera does not go with the moving piece');
+  const show = pageCode('main.js', 'function showHeldAim() {', '\n  }');
+  assert(show.includes('aimHeld = false') && show.includes('later(runComputer, COMPUTER_AIM_SHOWN'), 'the held aim is never shown');
+  // While held, the table shows no aim (and so the camera does not go to the target yet)
+  const main = fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8');
+  assert(main.includes('const shownAim = aimHeld ? null : st.computer && st.computer.aim;'), 'the aim shows while the piece is still moving');
+  const start = pageCode('main.js', 'function start(seed, mode, mapId) {', '\n  }');
+  assert(start.includes('aimHeld = false'), 'a new game can start with an aim still held');
+});
+
+check('2026-12-12: on a phone the piece card is tall and thin: one fact a line, one button a row', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const phone = html.slice(html.indexOf('@media (max-height: 520px)'));
+  assert(/#card \{ position: fixed;[^}]*max-width: min\(215px, 30vw\)/.test(phone), 'the card is still wide');
+  assert(/#card \.stats \{ columns: auto;/.test(phone), 'the facts are still in columns');
+  assert(/#card #actions \{[^}]*grid-template-columns: 1fr;/.test(phone), 'the buttons are still two to a row');
+  assert(/#card \.name \{[^}]*flex-direction: column/.test(phone), 'the state is not under the name');
+});
+
 check('2026-12-12: Basic training is the first battle: a human American against the German computer, the same board each time, a few pieces, lessons on the screen', () => {
   const map = MAPS.find(m => m.id === 'tutorial');
   assert(map && map.tutorial && CAMPAIGN[0] === 'tutorial', 'no Basic training first');

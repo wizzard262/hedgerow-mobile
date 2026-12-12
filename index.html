@@ -263,21 +263,27 @@
     #round { font-size: 15px; letter-spacing: 0; }
     /* The card: in the far bottom corner of the screen on the picked piece's side, just above the bar (Steve,
        2026-12-12), only while something is picked; its buttons always show, a tap opens its facts */
-    #card { position: fixed; left: 6px; bottom: 60px; z-index: 7; width: max-content; max-width: min(330px, 46vw); min-width: 0; max-height: calc(100vh - 70px); overflow-y: auto;
-      display: block; padding: 6px 26px 6px 8px; background: rgba(44,38,30,.95); }
-    body.card-open #card { width: min(330px, 46vw); }
+    /* Tall and thin (Steve, 2026-12-12: it was too wide): one fact a line, one button a row, clear of the token */
+    #card { position: fixed; left: 6px; bottom: 60px; z-index: 7; width: max-content; max-width: min(215px, 30vw); min-width: 0; max-height: calc(100vh - 140px); overflow-y: auto;
+      display: block; padding: 6px 22px 6px 8px; background: rgba(44,38,30,.95); }
+    body.card-open #card { width: min(215px, 30vw); }
     /* (a piece of the side on the right of the screen: bottom right) */
     body.card-right #card { left: auto; right: 6px; }
     body:not(.picked) #card { display: none; }
     #card > .pic { float: left; width: 46px; height: 38px; margin: 0 8px 2px 0; }
-    #card .name { font-size: 14px; }
-    #card .sub { font-size: 12px; }
+    /* (its name and state stacked beside the picture) */
+    #card .name { font-size: 14px; line-height: 1.2; display: flex; flex-direction: column; align-items: flex-start; }
+    #card .name .pill { margin: 3px 0 0; }
+    #card .sub { font-size: 12px; line-height: 1.25; }
+    #card .stats { columns: auto; font-size: 12px; }
+    #card .stats > span { margin: 0 0 2px; }
+    #card .traits { flex-direction: column; font-size: 11.5px; }
     body:not(.card-open) #card .stats, body:not(.card-open) #card .traits { display: none; }
     #card::after { content: "▾"; position: absolute; right: 8px; top: 6px; font-size: 14px; color: var(--muted); }
     body.card-open #card::after { content: "▴"; }
     #card #actions, body.card-open #card .traits { clear: both; }
     #card #actions .mnote { grid-column: 1 / -1; font-size: 11px; color: var(--muted); }
-    #card #actions { display: grid; grid-auto-flow: row; grid-template-columns: 1fr 1fr; grid-template-rows: none; margin-top: 6px !important; }
+    #card #actions { display: grid; grid-auto-flow: row; grid-template-columns: 1fr; grid-template-rows: none; margin-top: 6px !important; }
     #card #actions button { padding: 8px 6px; font-size: 13px; }
     /* Finger-sized buttons in the menu by a piece and the Take cover question */
     #menu button { padding: 9px 12px; font-size: 14px; }
@@ -320,7 +326,7 @@
 <aside id="panel">
   <div class="brand">
   <div class="top">
-    <h1>HEDGEROW <span id="ver" style="font-size:11px;color:var(--muted);letter-spacing:0">v259</span> <a id="prompts-link" href="prompts.html" target="_blank" rel="noopener" title="How the game was made, prompt by prompt">Prompts</a></h1>
+    <h1>HEDGEROW <span id="ver" style="font-size:11px;color:var(--muted);letter-spacing:0">v260</span> <a id="prompts-link" href="prompts.html" target="_blank" rel="noopener" title="How the game was made, prompt by prompt">Prompts</a></h1>
     <div class="links"><button id="gfx-btn" title="Graphics: Fast for slower computers, or Detailed. Click to swap">⚡ Fast</button><button id="sound-btn" title="Sound on or off">🔊</button><button id="help-btn">How to play</button><button id="new-btn">New game</button></div>
   </div>
   <div id="clock"></div>
@@ -584,19 +590,19 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/data.js?v=259"></script>
-<script src="js/sim.js?v=259"></script>
-<script src="js/sound.js?v=259"></script>
-<script src="js/models.js?v=259"></script>
-<script src="js/fire.js?v=259"></script>
-<script src="js/chute.js?v=259"></script>
-<script src="js/labels.js?v=259"></script>
-<script src="js/scenery.js?v=259"></script>
-<script src="js/hud.js?v=259"></script>
-<script src="js/board3d.js?v=259"></script>
-<script src="js/ui.js?v=259"></script>
-<script src="js/tutorial.js?v=259"></script>
-<script src="js/touch.js?v=259"></script>
-<script src="js/main.js?v=259"></script>
+<script src="js/data.js?v=260"></script>
+<script src="js/sim.js?v=260"></script>
+<script src="js/sound.js?v=260"></script>
+<script src="js/models.js?v=260"></script>
+<script src="js/fire.js?v=260"></script>
+<script src="js/chute.js?v=260"></script>
+<script src="js/labels.js?v=260"></script>
+<script src="js/scenery.js?v=260"></script>
+<script src="js/hud.js?v=260"></script>
+<script src="js/board3d.js?v=260"></script>
+<script src="js/ui.js?v=260"></script>
+<script src="js/tutorial.js?v=260"></script>
+<script src="js/touch.js?v=260"></script>
+<script src="js/main.js?v=260"></script>
 </body>
 </html>

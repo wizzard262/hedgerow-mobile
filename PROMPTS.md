@@ -2262,6 +2262,20 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Assumptions (Claude): the whole battle row, not just its picture, does it; it slides rather than jumps so you can see where it went
 - Tests: the New game check now also checks the tap scrolls to the middle; it passes. No screenshot (a scroll doesn't show in one)
 
+## 373. A computer's Move & shoot: the move first, then its aim (v260)
+
+- Steve: when a computer piece moves we saw its move before the camera went to the piece it shoots at; he wants the piece to move with the camera on it, then its aim to show, then the red target on the target
+- Done: a computer Move & shoot holds its aim (`aimHeld`) while the piece moves: the camera glides with the piece (`arriveThenAim`), and once it is there (COMPUTER_ARRIVES and anything still landing) the aim shows (`showHeldAim`): the red target and score, the camera going over to the target (`frameAim`), then the shot as before
+- Assumptions (Claude): the camera goes to where the piece ends up, as close as on a pick; a shot without a move is unchanged
+- Tests: a new check (the aim waits, the camera goes with the piece, then the aim shows; cleared on a new game); all pass. Two computers played 80 seconds as a phone in a visible browser: a Sherman moved and fired with no errors
+
+## 374. The piece card on a phone: tall and thin (v260)
+
+- Steve: the info box for each piece is too wide; make it taller and thinner by reorganising its content
+- Done: on a phone held sideways the card is at most 215 px wide (was 330): the name with its state (Ready, Moved…) under it beside the picture, one fact a line, the markers one a line, one button a row; it stays clear of the token at the top
+- Assumptions (Claude): only the phone layout (the wide-screen card sits in the bottom bar, where wide fits); 215 px is Claude's
+- Tests: a new check (width, one column of facts, one button a row, state under the name); all pass. Looked at as a phone in a visible browser (a platoon, the captain, a Sherman, a Panzer IV, the .50 cal)
+
 ## Sessions
 
 | # | Date | Length | What we did |
@@ -2280,4 +2294,4 @@ How the game was made: each prompt, what was built, and the assumptions made.
 | 12 | 2026-12-12 | about 2 hours | Prompt 369: the phone version: token and dice on the screen, close-ups, a list of battles, the card by the token |
 | 13 | 2026-12-12 | about 20 minutes | Prompt 370: New game shows each player's token and country, a full-width Start, a click on picking a battle; a new token lets go; token top, card far bottom |
 | 14 | 2026-12-12 | about an hour | Prompt 371: Basic training, a tutorial battle first in the campaign |
-| 15 | 2026-12-12 | about 10 minutes | Prompt 372: a battle tapped glides to the middle of the list |
+| 15 | 2026-12-12 | about 40 minutes | Prompts 372–374: a battle tapped glides to the middle of the list; a computer's Move & shoot moves before it aims; a tall, thin piece card |
