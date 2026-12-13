@@ -2276,6 +2276,33 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Assumptions (Claude): only the phone layout (the wide-screen card sits in the bottom bar, where wide fits); 215 px is Claude's
 - Tests: a new check (width, one column of facts, one button a row, state under the name); all pass. Looked at as a phone in a visible browser (a platoon, the captain, a Sherman, a Panzer IV, the .50 cal)
 
+## 375. "In ambush" on the table (v262)
+
+- Steve: when a unit ends in ambush, we need to see it say "in ambush"
+- Done: every way into ambush (the card's Ambush, an MG team or anti-tank gun after moving, the computer's PaK, 88 and last resort) now goes through one `layAmbush` in sim.js, which puts "In ambush" on the table: yellow words rising off the piece for 2.6 s, riding with it if it is still on its way (`say` fx, `sayOver` and `liveCentre` in board3d.js)
+- Assumptions (Claude): yellow, to go with the red and yellow ambush ring; either side's pieces
+- Tests: a new check; the ambush checks pass
+
+## 376. Closed in on with the mouse too; the camera follows a piece that moves (v262)
+
+- Steve: playing the phone version on a computer, the camera must close in on each piece as it is picked, and follow a piece as it moves
+- Done: a pick with the mouse closes in as a finger's does (`zoomToPick`). A piece of yours or the computer's that moves to another field is followed by the camera, field by field, until it stops (`followIfMoved` in main.js, `followPiece`, `followMover` in board3d.js); a shot shown close up takes the camera meanwhile; a drag, pinch or Whole board stops it; the computer's aim takes over from it
+- Assumptions (Claude): followed as close as on a pick (1.8); a move within its own field isn't followed
+- Tests: a new check; all pass
+
+## 377. The phone version on a computer plays as on a phone (v262)
+
+- Steve: on a desktop the phone version should play just like on a phone, the bottom bar and all, so he can give good feedback
+- Done: on a computer `index.html` opens `phone.html`: the game in a phone held sideways (844 × 390, like an iPhone 14) in a black case, as big as the window allows. Inside it (`?phone`) the game lays itself out as on that phone, the hints are for fingers, the bomber asks twice, and graphics start on Fast with their own remembered choice. "Play in the whole window" (bottom right) opens `index.html?desktop`; the test tools use `?desktop`
+- Assumptions (Claude): an iPhone 14's size; not on a touch screen or in a window already that short
+- Tests: a new check; two screenshots (169)
+
+## 378. Rings go with the piece (v262)
+
+- Steve: the picked piece's ring and the ambush ring appear where a piece is going before it gets there
+- Done: the white ring of a picked piece, the green ring of a ready one and the ambush ring are put under the piece where it is drawn, every frame (`ringOnPiece`, `keepRingsOnPieces` in board3d.js)
+- Tests: a new check; all pass
+
 ## Sessions
 
 | # | Date | Length | What we did |

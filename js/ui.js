@@ -436,7 +436,9 @@ const UI = (() => {
     if (mode.startsWith('fire:') && !words[mode]) return 'Tap a red target to fire.';
     return words[mode] || 'Tap a lit field.';
   }
-  const touchScreen = () => window.matchMedia('(pointer: coarse)').matches;
+  // In the phone frame on a computer (phone.html, ?phone): played as with fingers, the mouse standing in for one
+  const phoneFrame = new URLSearchParams(location.search).has('phone');
+  const touchScreen = () => phoneFrame || window.matchMedia('(pointer: coarse)').matches;
 
   function closeMenu() {
     const m = document.querySelector('#menu'); if (m) m.hidden = true;
@@ -883,6 +885,7 @@ const UI = (() => {
   }
 
   return {
+    phoneFrame,
     init, setState, update, asksForShot, asksForField, clickField, openAsk, closeMenu, litFieldRects, keepMenuClear, onARedBubble, chargesInto,
     inspect, actsOn, spots, moveSpotsFor, targets, shootTarget, rallies, rallyTarget, view, selected,
     selectSupport, inspectGun, chosenGun, dropSupport, supportState, flyToken, returnTokens, KIND, TOKEN,

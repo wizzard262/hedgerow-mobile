@@ -7,7 +7,7 @@ const ONLY = process.argv.slice(2);
 (async () => {
   const browser = await chromium.launch({ headless: false, slowMo: 25 });
   const page = await browser.newPage({ viewport: { width: 800, height: 560 } });
-  await page.goto('http://localhost:8768/');
+  await page.goto('http://localhost:8768/?desktop');
   await page.waitForTimeout(800);
   await page.click('#newgame .level.on .start');
   await page.waitForTimeout(400);

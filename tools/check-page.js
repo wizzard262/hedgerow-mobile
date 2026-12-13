@@ -11,7 +11,7 @@ async function checkPlayers() {
   const page = await browser.newPage({ viewport: { width: 1600, height: 950 } });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  await page.goto('http://localhost:8768/');
+  await page.goto('http://localhost:8768/?desktop');
   await page.waitForTimeout(1500);
 
   // ---------- The choice ----------
@@ -211,7 +211,7 @@ async function checkOrder() {
   const page = await browser.newPage({ viewport: { width: 1600, height: 950 } });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  await page.goto('http://localhost:8768/');
+  await page.goto('http://localhost:8768/?desktop');
   await page.waitForTimeout(800);
   console.log('version', await page.textContent('#ver'));
   await page.click('#map-hedges');
@@ -358,7 +358,7 @@ async function checkTower() {
   const page = await browser.newPage({ viewport: { width: 1600, height: 950 } });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  await page.goto('http://localhost:8768/');
+  await page.goto('http://localhost:8768/?desktop');
   await page.waitForTimeout(800);
   await page.click('#newgame .level.on .start');
   await page.waitForTimeout(300);

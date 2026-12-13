@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111">
+<title>Hedgerow</title>
+<style>
+  /* The game played on a computer as on a phone (Steve, 2026-12-13): a phone held sideways, 844 by 390 points like an
+     iPhone 14, made as big as the window allows. The game inside it lays itself out exactly as on that phone */
+  html, body { margin: 0; height: 100%; background: #111; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; font: 13px Georgia, serif; color: #8a8378; }
+  /* The phone: a black case round the screen, scaled as one (see fit below) */
+  #phone { position: relative; flex: none; padding: 14px 22px; border-radius: 46px; background: #050505; box-shadow: 0 0 0 2px #2b2b2b, 0 20px 60px rgba(0,0,0,.8); transform-origin: center; }
+  #phone iframe { display: block; width: 844px; height: 390px; border: 0; border-radius: 30px; background: #1f1b15; }
+  /* Under it: the way back to the whole-window game */
+  #full { position: fixed; bottom: 8px; right: 12px; color: #8a8378; }
+</style>
+</head>
+<body>
+<div id="phone"><iframe id="game" title="Hedgerow" allow="fullscreen; autoplay"></iframe></div>
+<a id="full" href="index.html?desktop">Play in the whole window</a>
+<script>
+  // The game, told it is in the phone frame (?phone), with anything else the address asked for (?paris=… and so on)
+  const asked = new URLSearchParams(location.search);
+  asked.set('phone', '');
+  document.getElementById('game').src = 'index.html?' + asked.toString() + location.hash;
+
+  // The phone as big as the window allows, with a little room round it
+  const ROOM = 24;
+  function fit() {
+    const phone = document.getElementById('phone');
+    const across = (window.innerWidth - ROOM * 2) / phone.offsetWidth;
+    const down = (window.innerHeight - ROOM * 2) / phone.offsetHeight;
+    const scale = Math.min(across, down);
+    phone.style.transform = `scale(${scale})`;
+  }
+  window.addEventListener('resize', fit);
+  fit();
+</script>
+</body>
+</html>

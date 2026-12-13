@@ -333,6 +333,9 @@ window.Game = (() => {
   // A Move & shoot: the piece gets there before its shot is aimed at for that long
   const COMPUTER_ARRIVES = 1100;
   function runComputer() {
+    // The piece it picked, and where it stood, to follow it if it moves
+    const picked = computerPicked ? Sim.unitById(st, computerPicked) : null;
+    const stoodAt = picked ? { x: picked.x, y: picked.y } : null;
     computerPicked = null;
     const r = Sim.computerStep(st, true);
     // A Move & shoot: the move first, then its aim
@@ -347,6 +350,8 @@ window.Game = (() => {
     shownMove = st.computer && st.computer.move;
     Sim.endComputerToken(st);
     changed();
+    // It moved (Steve, 2026-12-13): the camera goes with it
+    followIfMoved(picked, stoodAt);
     // The Germans' move wiped one side out: the game is over
     if (st.won || st.lost) return showResult();
     later(() => { shownMove = null; redraw(); Board.clearToken(); later(drawNext, 400); }, COMPUTER_MOVE_SHOWN + Board.busyFor());
@@ -514,7 +519,9 @@ window.Game = (() => {
     }
     // One tap does an order (Steve, 2026-12-12: no tapping twice to move). Only the bomber, whose line a finger can't
     // see by hovering, shows it on the first tap and goes on the second
-    if (fingers.lastKind() === 'touch' && UI.view.mode === 'fire:bomber' && !tapConfirmed(e)) return;
+    // (the mouse in the phone frame counts as a finger)
+    const finger = fingers.lastKind() === 'touch' || UI.phoneFrame;
+    if (finger && UI.view.mode === 'fire:bomber' && !tapConfirmed(e)) return;
     const enemy = Sim.computerSide(st);
     UI.closeMenu();
     // The captain rallying: the blue target nearest the click (Steve)
@@ -590,16 +597,21 @@ window.Game = (() => {
 
   // A click on a field: the chosen piece's action there, or the piece under the pointer chosen
   function clickOnField(f, clicked) {
+    // The piece picked before, and where it stood, to follow it if this moves it
+    const chosen = UI.selected();
+    const stoodAt = chosen ? { x: chosen.x, y: chosen.y } : null;
     // The one piece under the pointer (the nearest in the field if the click misses the models)
     const mine = UI.clickField(f.x, f.y, Board.pieceAt(st, clicked.x, clicked.y, st.human), f.side);
     changed();
+    // Your piece moved (Steve, 2026-12-13): the camera goes with it
+    followIfMoved(chosen, stoodAt);
     // Your piece picked: its card at the side of the screen, with what it can do besides moving and shooting (phone
     // version, Steve 2026-12-12: no menu by it). Picking the next piece clears the last shots' dice; the pick-up sound
     // as you choose it (Steve)
     if (mine) {
       Sound.play('select'); Board.bounce(mine[0]); Board.clearDice(); UI.closeMenu(); $('#tip').style.display = 'none';
-      // (phone version) Picked with a finger: the camera closes in on it
-      if (fingers.lastKind() === 'touch') zoomToPick(mine[0]);
+      // (phone version) Picked: the camera closes in on it (with the mouse too, Steve 2026-12-13)
+      zoomToPick(mine[0]);
     }
     if (st.won || st.lost) showResult();
   }
@@ -612,9 +624,8 @@ window.Game = (() => {
   function arriveThenAim(shot) {
     aimHeld = true;                                                     // the aim waits
     const mover = Sim.unitById(st, shot.shooter);                       // the piece moving (already there in the rules)
-    const zoom = Math.max(PICK_ZOOM, Board.view().zoom);                // as close as on a pick, or closer
-    if (mover.x !== null) Board.glideTo(mover.x + 0.5, mover.y + 0.5, zoom);  // the camera goes with it
     changed();                                                          // the move plays on the table
+    if (mover.x !== null) Board.followPiece(mover.id, PICK_ZOOM);      // the camera goes with it, field by field
     later(showHeldAim, COMPUTER_ARRIVES + Board.busyFor());             // until it is there (and any ambush shown)
   }
   // The piece is there: its aim shows, the camera goes to the target (frameAim), then it fires
@@ -624,12 +635,24 @@ window.Game = (() => {
     later(runComputer, COMPUTER_AIM_SHOWN + Board.busyFor());           // a moment to see it, then the shot
   }
 
+  // A piece that has just moved to another field (Steve, 2026-12-13: "when a piece moves we must follow it"): the
+  // camera goes with it, as close as on a pick, until it stands still
+  function followIfMoved(u, stoodAt) {
+    // Nothing picked, or it was killed on its way
+    if (!u || !stoodAt || u.x === null) return;
+    // Still in the same field: nothing to follow
+    const moved = u.x !== stoodAt.x || u.y !== stoodAt.y;
+    if (!moved) return;
+    Board.followPiece(u.id, PICK_ZOOM);
+  }
+
   // The computer's aim (Steve, 2026-12-12): once it has picked its target, the camera goes over to it, as close as on a
   // piece picked, the way you would look at it on your own turn. Once for each aim
   let framedAim = null;
   function frameAim(shot, shooter, target) {
     if (framedAim === shot) return;
     framedAim = shot;
+    Board.followPiece(null);                                            // (the target has the camera now)
     Board.glideTo(target.x + 0.5, target.y + 0.5, Math.max(PICK_ZOOM, Board.view().zoom));
   }
   // The computer's pick: the camera closes in on its piece, or on its gun off the board

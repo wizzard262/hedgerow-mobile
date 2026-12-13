@@ -2704,7 +2704,7 @@ const Sim = (() => {
   function actAmbush(st, u) {
     if (!canAmbush(st, u)) return { ok: false };
     spend(st, u);
-    u.ambush = true;
+    layAmbush(st, u);
     // (an MG team turns to the nearest enemy, Steve 2026-11-22)
     faceNearestEnemy(st, u);
     // (lying in ambush instead of the shot it could have taken after moving within its field)
@@ -2713,6 +2713,16 @@ const Sim = (() => {
     // The captain gives up any rallies he has left too, as when he skips
     if (u.kind === 'captain') u.skipped = true;
     return { ok: true, lines: [`🪤 ${u.name} lies in ambush.`] };
+  }
+
+  // Into ambush, either side's piece, whichever way it got there (Steve, 2026-12-13: on a phone you must see it say so):
+  // "In ambush" rises off the piece on the table
+  function layAmbush(st, u) {
+    // It waits
+    u.ambush = true;
+    // The words on the table (see playShots in board3d.js)
+    const words = { kind: 'say', what: 'ambush', text: 'In ambush', x: u.x, y: u.y, to: { id: u.id } };
+    st.fx.push(words);
   }
 
   // A piece has just moved or shot in the open: every enemy lying in ambush that can see it and hit it on 6 or less fires
@@ -2917,7 +2927,7 @@ const Sim = (() => {
   // 2026-11-22: they never would not). Returns true if it did
   function ambushAfterMoving(st, u) {
     if (!movesThenAmbushes(u) || u.x === null) return false;
-    u.ambush = true;
+    layAmbush(st, u);
     u.mayAmbush = false;
     u.halfShot = false;
     faceNearestEnemy(st, u);
@@ -3460,7 +3470,7 @@ const Sim = (() => {
           u.aim = way;
           computerSays(st, `Turns to face ${e.name}`);
           rep.push(`↪️ ${u.name} turns to face ${e.name} and lies in ambush.`);
-          u.ambush = true;
+          layAmbush(st, u);
           return null;
         }
       }
@@ -3475,7 +3485,7 @@ const Sim = (() => {
         computerSays(st, 'Moves its gun and lies in ambush');
         rep.push(`🌳 ${u.name} moves to ${placeName(u.at)} and lies in ambush.`);
         springAmbushes(st, u, []);
-        if (u.x !== null) u.ambush = true;
+        if (u.x !== null) layAmbush(st, u);
         return null;
       }
     }
@@ -3531,7 +3541,7 @@ const Sim = (() => {
     const longShot = targets(st, u)[0];
     if (longShot) { computerSays(st, `Hail Mary at ${longShot.name}`); return { shooter: u.id, target: longShot.id }; }
     if (mayFire(u)) {
-      u.ambush = true;
+      layAmbush(st, u);
       // (an MG team turns to the nearest enemy, Steve 2026-11-22)
       faceNearestEnemy(st, u);
       computerSays(st, 'Lies in ambush');

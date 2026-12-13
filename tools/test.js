@@ -1216,7 +1216,7 @@ check('ambush: any piece can go into it, not after moving; it uses the token; a 
   const mg = Sim.unitById(st, 'mg1');
   const r = Sim.actAmbush(st, mg);
   assert(r.ok && mg.ambush && mg.acted, 'it did not go into ambush');
-  assert(st.fx.length === 0, 'it fired on a piece already in sight');
+  assert(st.fx.filter(f => f.kind !== 'say').length === 0, 'it fired on a piece already in sight');
   assert(!Sim.canAmbush(st, mg) && !Sim.actAmbush(st, mg).ok, 'it went into ambush twice');
   // Not on the other side's token
   const bag = tableWith({ A: [0, 5], d1: [9, 1] });
@@ -6130,7 +6130,7 @@ check('phone version: the camera zooms in at most 4 times, never out past the wh
 check('phone version: one tap does an order (only the bomber asks twice); no Whole board or Cancel button; words for fingers; phones start on Fast', () => {
   const main = fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8');
   // The table's click asks tapConfirmed only for the bomber's line
-  assert(main.includes("if (fingers.lastKind() === 'touch' && UI.view.mode === 'fire:bomber' && !tapConfirmed(e)) return;"), 'a tap on an order still needs a second tap');
+  assert(main.includes("if (finger && UI.view.mode === 'fire:bomber' && !tapConfirmed(e)) return;"), 'a tap on an order still needs a second tap');
   // No box describing each field (Steve, 2026-12-12)
   assert(!/^\s*(if \(.*\) )?tooltip\(e, f/m.test(main), 'a box still describes the field');
   // A drag's click is swallowed before the table sees it
@@ -6176,8 +6176,8 @@ check('phone version: each token drawn shows the whole board; a shot is closed i
   assert(pageCode('main.js', 'function drawNext() {', '\n  }').includes('Board.wholeBoard();'), 'a token drawn does not show the whole board');
   // The computer's pick and its aim
   assert(main.includes('closeInOnComputer(move);') && main.includes('frameAim(shot, s, t);'), "the computer's pick or aim is not closed in on");
-  // Picked with a finger: the camera closes in
-  assert(main.includes("if (fingers.lastKind() === 'touch') zoomToPick(mine[0]);"), 'a picked piece is not closed in on');
+  // Picked, with a finger or the mouse (Steve, 2026-12-13): the camera closes in
+  assert(pageCode('main.js', 'function clickOnField(f, clicked) {', '\n  }').includes('\n      zoomToPick(mine[0]);'), 'a picked piece is not closed in on');
 });
 
 check('phone version: the token lands in the top corner of its side of the screen and the dice stand below it in upright rows (hud.js)', () => {
@@ -6250,7 +6250,7 @@ check('2026-12-12: a computer Move & shoot moves first, the camera with it, and 
   const run = pageCode('main.js', 'function runComputer() {', '\n  }');
   assert(run.includes('r.aim.moving') && run.includes('arriveThenAim(r.aim)'), 'a Move & shoot does not wait to show its aim');
   const arrive = pageCode('main.js', 'function arriveThenAim(shot) {', '\n  }');
-  assert(arrive.includes('aimHeld = true') && arrive.includes('Board.glideTo(mover.x') && arrive.includes('later(showHeldAim, COMPUTER_ARRIVES'), 'the camera does not go with the moving piece');
+  assert(arrive.includes('aimHeld = true') && arrive.includes('Board.followPiece(mover.id, PICK_ZOOM)') && arrive.includes('later(showHeldAim, COMPUTER_ARRIVES'), 'the camera does not go with the moving piece');
   const show = pageCode('main.js', 'function showHeldAim() {', '\n  }');
   assert(show.includes('aimHeld = false') && show.includes('later(runComputer, COMPUTER_AIM_SHOWN'), 'the held aim is never shown');
   // While held, the table shows no aim (and so the camera does not go to the target yet)
@@ -6316,6 +6316,59 @@ check('phone version: no ring round a piece that has moved; picked it still gets
   for (const mode of ['charge', 'moveShoot', 'shoot', 'halfShot']) assert(!actions.includes(`'${mode}'`), `the card still has ${mode}`);
   // No grey word bubble saying what the computer's piece does
   assert(pageCode('board3d.js', 'function computerMoveMark(st, m, targets = []) {', '\n  }').includes('return null;\n  }'), 'the grey word bubble is still there');
+});
+
+check('2026-12-13: a piece going into ambush, either side, by any route, says "In ambush" on the table', () => {
+  // Yours, from the card
+  const st = tableWith({ mg1: [0, 5], d1: [3, 5] });
+  const mg = Sim.unitById(st, 'mg1');
+  Sim.actAmbush(st, mg);
+  const said = st.fx.filter(f => f.kind === 'say');
+  assert(said.length === 1 && said[0].text === 'In ambush' && said[0].what === 'ambush' && said[0].to.id === 'mg1' && said[0].x === 0 && said[0].y === 5, 'no "In ambush" on the table');
+  // Every way into ambush goes through layAmbush (the MG team after moving, the computer's PaK, 88 and last resort)
+  const sim = fs.readFileSync(path.join(__dirname, '..', 'js', 'sim.js'), 'utf8');
+  assert((sim.match(/\.ambush = true/g) || []).length === 1 && pageCode('sim.js', 'function layAmbush(st, u) {', '\n  }').includes('u.ambush = true;'), 'a way into ambush says nothing');
+  // The table shows the words over the piece, going with it, then they fade
+  const play = pageCode('board3d.js', 'function playShots(now) {', '\n  }');
+  assert(play.includes("if (f.kind === 'say') {") && play.includes('sayOver(add, f, t);'), 'the words are never drawn');
+  assert(pageCode('board3d.js', 'function sayOver(add, f, t) {', '\n  }').includes('liveCentre(f.to.id)'), 'the words do not go with the piece');
+});
+
+check('2026-12-13: a piece picked with the mouse is closed in on too, and a piece that moves (yours or the computer\'s) is followed by the camera', () => {
+  const click = pageCode('main.js', 'function clickOnField(f, clicked) {', '\n  }');
+  assert(click.includes('\n      zoomToPick(mine[0]);') && !click.includes("lastKind() === 'touch') zoomToPick"), 'only a finger closes in');
+  assert(click.includes('followIfMoved(chosen, stoodAt);'), 'your piece is not followed');
+  assert(pageCode('main.js', 'function runComputer() {', '\n  }').includes('followIfMoved(picked, stoodAt);'), "the computer's piece is not followed");
+  const follow = pageCode('main.js', 'function followIfMoved(u, stoodAt) {', '\n  }');
+  assert(follow.includes('if (!moved) return;') && follow.includes('Board.followPiece(u.id, PICK_ZOOM);'), 'it follows a piece that did not move');
+  // The camera goes after the piece where it is each frame, until it stops; a drag, a pinch or Whole board stop it
+  const mover = pageCode('board3d.js', 'function followMover(now) {', '\n  }');
+  assert(mover.includes('liveCentre(following.id)') && mover.includes('!pieceMoving(g)'), 'the camera does not go with the piece');
+  for (const fn of ['function panFromTo(fromX, fromY, toX, toY) {', 'function zoomAt(factor, clientX, clientY) {', 'function wholeBoard() {']) assert(pageCode('board3d.js', fn, '\n  }').includes('following = null;'), `${fn} does not stop the following`);
+  // The rings round a piece (picked, ready, in ambush) go with it, never waiting where it is going
+  const marks = pageCode('board3d.js', 'function buildMarks(st, view) {', '\n  }');
+  assert(marks.includes('ringOnPiece(ring, view.selected.id);') && marks.includes('ringOnPiece(ring, u.id);') && pageCode('board3d.js', 'function markAmbush(u) {', '\n  }').includes('ringOnPiece(ring, u.id);'), 'a ring waits where the piece is going');
+  assert(pageCode('board3d.js', 'function keepRingsOnPieces() {', '\n  }').includes('liveCentre(r.id)') && fs.readFileSync(path.join(__dirname, '..', 'js', 'board3d.js'), 'utf8').includes('    keepRingsOnPieces();\n'), 'the rings are not moved with the pieces each frame');
+  // The computer's aim takes the camera off it
+  assert(pageCode('main.js', 'function frameAim(shot, shooter, target) {', '\n  }').includes('Board.followPiece(null);'), 'the following fights the aim');
+});
+
+check('2026-12-13: on a computer the game opens in a phone-sized frame, laid out and played as on a phone held sideways', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const go = html.slice(html.indexOf('(function playAsPhone() {'), html.indexOf('})();', html.indexOf('(function playAsPhone() {')));
+  assert(go.includes("location.replace('phone.html'") && go.includes("asked.has('desktop')") && go.includes("asked.has('phone')") && go.includes('window.top !== window') && go.includes('(pointer: coarse)'), 'a computer does not get the phone frame, or the frame or a phone loops');
+  // Before any game script, so the page underneath never starts a game of its own
+  assert(html.indexOf('playAsPhone') < html.indexOf('<script src='), 'the frame is chosen after the game has loaded');
+  const phone = fs.readFileSync(path.join(__dirname, '..', 'phone.html'), 'utf8');
+  assert(phone.includes('width: 844px; height: 390px;') && phone.includes("asked.set('phone', '')") && phone.includes("'index.html?'"), 'the frame is not a phone held sideways, or does not tell the game');
+  assert(phone.includes('href="index.html?desktop"'), 'no way back to the whole window');
+  // Inside it the mouse is a finger: finger hints, the bomber asks twice
+  assert(pageCode('ui.js', 'const touchScreen', ';').includes('phoneFrame ||'), 'the frame gets the mouse hints');
+  assert(fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8').includes("const finger = fingers.lastKind() === 'touch' || UI.phoneFrame;"), 'the bomber does not ask twice in the frame');
+  // Graphics as on a phone: Fast to start, its own remembered choice
+  assert(pageCode('board3d.js', 'function startingTier() {', '\n  }').includes("if (inPhoneFrame) return 'fast';"), 'the frame does not start on Fast');
+  // The tools still test the whole-window page
+  for (const tool of ['check-page.js', 'shot.js', 'map-pictures.js']) assert(!fs.readFileSync(path.join(__dirname, tool), 'utf8').includes("8768/')"), `${tool} would land in the phone frame`);
 });
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');

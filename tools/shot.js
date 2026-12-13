@@ -8,7 +8,7 @@ const { chromium } = require(path.join(__dirname, '..', '..', 'harrier-carrier-p
   const page = await browser.newPage({ viewport: { width: +width, height: +height } });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  await page.goto('http://localhost:8768/');
+  await page.goto('http://localhost:8768/?desktop');
   // The game starts by asking which side
   await page.click('#newgame .level.on .start');
   await page.waitForTimeout(2500);

@@ -12,7 +12,9 @@ const Board = (() => {
   const ray = new T.Raycaster(), table = new T.Plane(new T.Vector3(0, 1, 0), 0);
 
   // ---------- Detailed or Fast graphics (Steve, v248: it has to play well on slower machines; see GRAPHICS in data.js) ----------
-  const GRAPHICS_KEY = 'hedgerow.graphics';
+  // (in the phone frame on a computer, phone.html: its own choice, starting on Fast as a phone does, Steve 2026-12-13)
+  const inPhoneFrame = new URLSearchParams(location.search).has('phone');
+  const GRAPHICS_KEY = inPhoneFrame ? 'hedgerow.graphics.phone' : 'hedgerow.graphics';
   let tier = 'detailed', graphics = GRAPHICS.detailed;
   // The graphics chip's name, if the browser will say
   function chipName(gl) {
@@ -24,6 +26,7 @@ const Board = (() => {
     let saved = null;
     try { saved = localStorage.getItem(GRAPHICS_KEY); } catch (e) { /* no storage: guess every time */ }
     if (GRAPHICS[saved]) return saved;
+    if (inPhoneFrame) return 'fast';
     const probe = document.createElement('canvas').getContext('webgl');          // a throwaway drawing, just to ask its chip
     return graphicsGuess(chipName(probe), navigator.hardwareConcurrency, navigator.userAgent);
   }
@@ -202,6 +205,7 @@ const Board = (() => {
   let homeAt = 0;                          // when to go back (performance.now()), once everything has landed
   let shotFocus = null;                    // a shot about to land: { at, x, z, zoom }, the camera goes in on it then
   let followPlane = false;                 // the camera follows the bomber across the board (a drag or pinch stops it)
+  let following = null;                    // a piece on the move the camera goes with: { id, zoom, from, until }
 
   // How far the whole-board camera sees on the table, from the point it looks at: across the middle of the screen
   // (xMin, xMax) and up and down its middle (zMin, zMax). Nearer by a zoom, the same shrunk by it
@@ -271,6 +275,7 @@ const Board = (() => {
     lookHome = null;
     shotFocus = null;
     followPlane = false;
+    following = null;
     const before = tableAt(clientX, clientY);
     look.zoom *= factor;
     applyLook();
@@ -287,6 +292,7 @@ const Board = (() => {
     lookHome = null;
     shotFocus = null;
     followPlane = false;
+    following = null;
     const a = tableAt(fromX, fromY), b = tableAt(toX, toY);
     if (!a || !b) return;
     look.x += a.x - b.x;
@@ -302,6 +308,7 @@ const Board = (() => {
     lookHome = null;
     shotFocus = null;
     followPlane = false;
+    following = null;
     if (fit) glideTo(fit.centre.x, fit.centre.z, 1);
   }
 
@@ -348,7 +355,7 @@ const Board = (() => {
   function focusOnShots(fresh) {
     const landings = [];
     for (const { f, t0, land } of fresh) {
-      if (['rally', 'crate', 'embark', 'paradrop', 'flyover', 'bomb'].includes(f.kind)) continue;
+      if (['rally', 'say', 'crate', 'embark', 'paradrop', 'flyover', 'bomb'].includes(f.kind)) continue;
       if (!Number.isFinite(f.x) || !Number.isFinite(f.y)) continue;
       landings.push({ x: f.x + 0.5, z: f.y + 0.5, at: t0 + land * 1000 });
     }
@@ -370,6 +377,37 @@ const Board = (() => {
       const p = flight.model.position;
       glideTo(p.x, p.z, Math.max(ZOOM.follow, look.zoom));
     }
+    followMover(now);
+  }
+  // A piece moving (Steve, 2026-12-13): the camera goes with it, field by field, until it stands still
+  const FOLLOW = { least: 300, most: 8000 };   // milliseconds: at least that long (it may not have set off yet), at most
+  function followPiece(id, zoom) {
+    // (none: stop following)
+    if (id === null) { following = null; return; }
+    const now = performance.now();
+    following = { id, zoom, from: now, until: now + FOLLOW.most };
+  }
+  function followMover(now) {
+    if (!following) return;
+    const g = pieces[following.id];
+    // Gone, or too long: stop
+    if (!g || now > following.until) { following = null; return; }
+    // A shot shown close up is going on: it has the camera, the piece is followed again after
+    if (lookHome || shotFocus) return;
+    // Where it is this moment, the camera after it
+    const spot = liveCentre(following.id);
+    glideTo(spot.x, spot.z, Math.max(following.zoom, look.zoom));
+    // Stopped (after the least time): the camera finishes its glide there, and lets go
+    const early = now - following.from < FOLLOW.least;
+    if (!early && !pieceMoving(g)) following = null;
+  }
+  // Is a piece still on its way: a route left, or not yet at its last spot
+  function pieceMoving(g) {
+    const way = g.userData.way;
+    if (way && way.length) return true;
+    const to = g.userData.to;
+    if (!to) return false;
+    return Math.hypot(to.x - g.position.x, to.z - g.position.z) > 0.01;
   }
   // Once nothing is flying and the dice are down: back to where the camera was, after a moment. True while waiting
   function goHomeWhenDone(now, busy) {
@@ -3000,6 +3038,29 @@ const Board = (() => {
     s.scale.set(size * t.wide, size / 4, 1);
     return s;
   }
+  // Words about a piece: how long they show (seconds) and their colour
+  const SAY_FOR = 2.6;
+  const SAY_COLOUR = { ambush: '#ffe45c' };
+  // One frame of them: over the piece as it is now (still on its way, they go with it), rising slowly, fading at the end
+  function sayOver(add, f, t) {
+    // Where the piece stands this moment
+    const spot = liveCentre(f.to.id);
+    // The words, in the colour for what they say
+    const w = add(word(f.text, SAY_COLOUR[f.what] || '#f0e8d6', true));
+    // Full strength until the last half second
+    w.material.opacity = Math.min(1, 2 * (SAY_FOR - t));
+    // A little over the piece, rising
+    w.position.set(spot.x, 0.5 + t * 0.15, spot.z);
+  }
+  // The middle of a piece where it is drawn this moment (pieceCentre gives where it is going)
+  function liveCentre(id) {
+    const g = pieces[id];
+    // Its bases' middle, from the piece's own place
+    const bases = g.userData.bases.filter(b => b.visible);
+    const sum = bases.reduce((c, b) => ({ x: c.x + b.position.x, z: c.z + b.position.z }), { x: 0, z: 0 });
+    const n = Math.max(1, bases.length);
+    return new T.Vector3(g.position.x + sum.x / n, 0, g.position.z + sum.z / n);
+  }
   const RESULT_COLOUR = { 'Missed': '#d8d2c4', 'No effect': '#e6d29a', 'Shaken': '#ffb04a', 'Section lost': '#ff6a50', 'Tank knocked out': '#ff6a50', 'Wiped out': '#ff3b2e', 'Destroyed': '#ff3b2e' };
 
   let shots = [];              // effects playing: { fx, t0 }
@@ -3473,6 +3534,8 @@ const Board = (() => {
       seenFx.add(f);
       // A rally: its words float up off the piece
       if (f.kind === 'rally') { shots.push({ f, t0: performance.now(), objs: [] }); continue; }
+      // Words about a piece ("In ambush"): they float up off it too, riding with it while it still moves
+      if (f.kind === 'say') { shots.push({ f, t0: performance.now(), objs: [] }); continue; }
       // The crate taken: its words float up off the field
       if (f.kind === 'crate') { shots.push({ f, t0: performance.now(), objs: [] }); continue; }
       // Dunkirk: the men run out of the back of a lorry into the boat (see playShots)
@@ -3659,6 +3722,12 @@ const Board = (() => {
         const w = add(word(f.result, f.ok ? '#9fe08a' : '#ff6a50', true));
         w.material.opacity = Math.min(1, 2 * (1.8 - t));
         w.position.set(p.x, 0.5 + t * 0.2, p.z);
+        continue;
+      }
+      // Words about a piece (Steve, 2026-12-13: "In ambush"), rising off it where it is now
+      if (f.kind === 'say') {
+        if (t > SAY_FOR || !pieces[f.to.id]) continue;
+        sayOver(add, f, t);
         continue;
       }
       const { from, to } = shotEnds(f);
@@ -4091,6 +4160,7 @@ const Board = (() => {
     openWireReached();
     const hopping = moveHop(now);
     const waiting = pulseAmbush(now);
+    keepRingsOnPieces();
     const firing = playShots(now);
     const flying = moveHoming(now) | moveCompass(now);
     // The camera gliding (zoom and pan): no new shadows needed, just more frames
@@ -4146,6 +4216,24 @@ const Board = (() => {
     const ring = at(new T.Mesh(stripedRing(inner, outer), material), p.x, 0.0075, p.z, -Math.PI / 2, 0, 0);
     marks.add(ring);
     ambushRings.push({ ring, material });
+    ringOnPiece(ring, u.id);
+  }
+  // A ring round a piece (picked, ready, in ambush) goes with the piece (Steve, 2026-12-13: it showed where the piece was
+  // going before the piece got there): each frame it is put under the piece where it is drawn
+  let piecesRings = [];
+  function ringOnPiece(ring, id) {
+    piecesRings.push({ ring, id });
+    // (straight away under it, not where it is going)
+    keepRingsOnPieces();
+  }
+  function keepRingsOnPieces() {
+    for (const r of piecesRings) {
+      // (a piece gone from the table: its ring stays where it was until the marks are made again)
+      if (!pieces[r.id]) continue;
+      const spot = liveCentre(r.id);
+      r.ring.position.x = spot.x;
+      r.ring.position.z = spot.z;
+    }
   }
   // One frame of the pulse: the striped circle swells and shrinks, brightest at its widest. Returns true while any is
   // showing, so the page keeps drawing
@@ -4170,6 +4258,7 @@ const Board = (() => {
   function buildMarks(st, view) {
     pulsers = [];
     ambushRings = [];
+    piecesRings = [];
     while (marks.children.length) { const o = marks.children[0]; marks.remove(o); freeObject(o); }
     setCompass(view.compass);
     if (view.hover) mark(view.hover.x, view.hover.y, 'hover', 0.02);
@@ -4183,6 +4272,7 @@ const Board = (() => {
       const p = pieceCentre(view.selected), big = view.selected.kind === 'company' || Sim.isTank(view.selected);
       const ring = new T.Mesh(new T.RingGeometry(big ? 0.34 : 0.21, big ? 0.39 : 0.25, 56), new T.MeshBasicMaterial({ color: 0xfff6dc, transparent: true, opacity: 0.95, depthWrite: false }));
       at(ring, p.x, 0.009, p.z, -Math.PI / 2, 0, 0); marks.add(ring);
+      ringOnPiece(ring, view.selected.id);
     }
     // The German piece or gun moving now: a ring round it and a word bubble saying what it does (Steve). Made first, so
     // the red score bubbles can keep clear of it
@@ -4207,6 +4297,7 @@ const Board = (() => {
       const p = pieceCentre(u), big = u.kind === 'company' || Sim.isTank(u);
       const ring = new T.Mesh(new T.RingGeometry(big ? 0.3 : 0.17, big ? 0.335 : 0.195, 48), new T.MeshBasicMaterial({ color: 0x7fd06a, transparent: true, opacity: 0.8, depthWrite: false }));
       at(ring, p.x, 0.006, p.z, -Math.PI / 2, 0, 0); marks.add(ring);
+      ringOnPiece(ring, u.id);
     }
   }
 
@@ -4324,7 +4415,7 @@ const Board = (() => {
     labelBox, shownLabels, clearDice, respinCompass, clearToken, returnTokens, screenSideOf, gunSpot: (side, which) => ({ x: GUNS[side][which].x, z: GUNS[side][which].z }), fireworks: startFireworks,
     canvas: () => renderer.domElement,
     graphicsTier: () => tier, setGraphics, onGraphicsChange: f => { onTierChange = f; },
-    zoomAt, panFromTo, glideTo, wholeBoard, zoomedIn, tableAt, view: () => Object.assign({}, look), showPoints,
+    zoomAt, panFromTo, glideTo, followPiece, wholeBoard, zoomedIn, tableAt, view: () => Object.assign({}, look), showPoints,
     gliding: () => !!lookGoal,
   };
 })();
