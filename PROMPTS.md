@@ -2308,7 +2308,7 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Steve: show text when a piece takes cover, skips its go (especially the computer's) or does anything else that isn't obvious
 - Done: "Takes cover", "Skips its go", "Holds fire", "Stuck in the wire" and "Turns, in ambush" rise off the piece, either side's, as "In ambush" does; a gun off the board says "Hold fire", the bomber "Stays away" (`says`, `gunSays` in sim.js; `sayingSpot`, `bringIntoView` in board3d.js). Under fire, "Takes cover" goes higher, clear of the shot's own words. The next token waits until they have been read (`wordsLeft`)
 - Assumptions (Claude): a move and a shot are plain to see, so they get no words; a captain who moved or rallied and then stops hasn't skipped
-- Still to come: a trumpet for a rally; six to choose from in `tools/bugle-options.html`
+- Still to come: a sound for a rally. Six trumpets were turned down ("they're not right"); six others (whistle, shouts, cheer, drums) to choose from in `tools/rally-options.html`
 
 ## 380. Men heard running (v263)
 

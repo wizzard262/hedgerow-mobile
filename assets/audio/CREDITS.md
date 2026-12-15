@@ -18,9 +18,10 @@ All free to use. The clips were cut, mixed to mono, resampled to 48 kHz and leve
 | step1, step2 | gravel.ogg, two steps | "Different steps on wood, stone, leaves, gravel and mud", via [OpenGameArt](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) | CC0 |
 | step3 | stone01.ogg | The same set | CC0 |
 
-The rally trumpets to choose from (`tools/bugles/`), all public domain, US armed forces bands, from Wikimedia Commons:
-1 "Attention (typical U.S. military version)", 2 "First Call for Mess", 3 "Assembly bugle call", 4 "Recall bugle call",
-5 "Charge - Concert Band - United States Air Force Heritage of America Band", 6 "Attention (Full bugle section)".
+The rally sounds to choose from (`tools/rally/`), cut, layered and given a little echo for Hedgerow:
+- 1 and 4, whistle: "referee-whistle-blow-gymnasium" (218318) by splicesound, via [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:218318_splicesound_referee-whistle-blow-gymnasium.wav), CC0
+- 2 to 5, shouts: "Soldier Voice Acting" by kurt, via [OpenGameArt](https://opengameart.org/content/soldier-voice-acting), **CC-BY 3.0: kurt must be credited if one of these is used**
+- 6, drums: "Drums - Four Flams", via [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Drums_-_Four_Flams.ogg), public domain
 
 Made in the browser instead (no recording): bazookas, mortars firing, shells whistling in, a shell striking armour,
 bullets landing and tank engines.

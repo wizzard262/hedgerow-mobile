@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hedgerow: rally trumpets</title>
+<title>Hedgerow: rally sounds</title>
 <style>
-  /* Six trumpets to choose from for a rally (Steve, 2026-12-15): tap one to hear it */
+  /* Six sounds to choose from for a rally, after the trumpets were turned down (Steve, 2026-12-15): tap one to hear it */
   body { margin: 0; min-height: 100vh; background: #1f1b15; color: #f0e8d6; font: 18px Georgia, serif; display: flex; align-items: center; justify-content: center; }
   main { width: min(560px, 92vw); padding: 24px 0; }
   h1 { font-size: 26px; margin: 0 0 16px; color: #d9b45a; }
@@ -18,13 +18,13 @@
 </head>
 <body>
 <main>
-  <h1>🎺 Tap to hear each trumpet</h1>
-  <button data-n="1"><b>1</b><span>Attention<small>One trumpet, 2.3 seconds</small></span></button>
-  <button data-n="2"><b>2</b><span>First Call<small>One trumpet, short notes then one held, 1.9 seconds</small></span></button>
-  <button data-n="3"><b>3</b><span>Assembly<small>One trumpet, "everyone gather", 1.9 seconds</small></span></button>
-  <button data-n="4"><b>4</b><span>Recall<small>One trumpet, quick and busy, 2 seconds</small></span></button>
-  <button data-n="5"><b>5</b><span>Charge!<small>The end of the cavalry charge, 2 seconds</small></span></button>
-  <button data-n="6"><b>6</b><span>Attention, full section<small>Several trumpets together, 2.3 seconds</small></span></button>
+  <h1>Tap to hear each rally sound</h1>
+  <button data-n="1"><b>1</b><span>Whistle<small>An officer's whistle: one short blow, one long, 1 second</small></span></button>
+  <button data-n="2"><b>2</b><span>"Move out!"<small>One man shouts, 1 second</small></span></button>
+  <button data-n="3"><b>3</b><span>"Forward we go!"<small>The whole squad shouts together, 1.7 seconds</small></span></button>
+  <button data-n="4"><b>4</b><span>Whistle, then "Move out!"<small>The officer blows, the squad shouts, 2.1 seconds</small></span></button>
+  <button data-n="5"><b>5</b><span>Cheer<small>The squad gives three short yells, 1.4 seconds</small></span></button>
+  <button data-n="6"><b>6</b><span>Drums<small>Four beats of army drums, 2.1 seconds</small></span></button>
 </main>
 <script>
   // One at a time: a new tap stops the last
@@ -34,7 +34,7 @@
       if (playing) playing.pause();
       for (const other of document.querySelectorAll('button')) other.classList.remove('on');
       button.classList.add('on');
-      playing = new Audio(`bugles/bugle${button.dataset.n}.mp3`);
+      playing = new Audio(`rally/rally${button.dataset.n}.mp3`);
       playing.onended = () => button.classList.remove('on');
       playing.play();
     };
