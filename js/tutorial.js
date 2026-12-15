@@ -64,68 +64,68 @@ window.Tutorial = (() => {
     {
       id: 'welcome', read: true,
       when: st => !!st.tokens,
-      text: st => `<b>Welcome to basic training!</b> You lead the <b>Americans</b> on the left; the computer has a few <b>Germans</b> on the right. To win, take <b>${st.objective.name}</b> and hold it for a whole round, or destroy every German.`,
+      text: st => `<b>Welcome!</b> You lead the <b>Americans</b>, on the left. To win, take <b>${st.objective.name}</b> and hold it for a whole round, or destroy every German.`,
     },
     {
       id: 'bag', read: true,
       when: st => !!st.drawn,
-      text: () => `<b>The bag.</b> Each round every piece puts a token in the bag, and they come out one at a time. A token in the <b>top left</b> is your go: you move <b>one piece</b>. A token in the <b>top right</b> is the computer's. The bar at the bottom shows the tokens still in the bag.`,
+      text: () => `<b>The bag.</b> Every piece, and your mortars, has a token in it. They come out one at a time. <b>Top left</b>: your go, move <b>one piece</b>. <b>Top right</b>: the computer's go.`,
     },
     {
       id: 'pick', read: false,
       when: st => yourGo(st),
       done: st => !!yourPick(st),
-      text: () => `<b>Your go!</b> Tap one of your pieces with a <b>green ring</b> to pick it.`,
+      text: () => `<b>Your go!</b> Tap a piece with a <b>green ring</b>.`,
     },
     {
       id: 'move', read: false,
       when: st => !!yourPick(st),
       start: (st, memo) => { memo.places = yourPlaces(st); },
       done: (st, memo) => yourPlaces(st) !== memo.places || !yourGo(st),
-      text: () => `<b>Its card</b> is at the bottom of the screen. The <b>lit fields</b> are where it can go: tap one to move there. Climbing a hedge bank costs an extra move. Tap anywhere else to put the piece down and pick another.`,
+      text: () => `<b>Move.</b> Tap a <b>lit field</b> to go there. Climbing a hedge costs one extra move. To change piece, tap another.`,
     },
     {
       id: 'theirs', read: false,
       when: st => !!st.computer,
       done: st => !st.computer,
-      text: () => `<b>The computer's go.</b> Watch which German piece it picks, and what it does with it.`,
+      text: () => `<b>The computer's go.</b> Watch what it does.`,
     },
     {
       id: 'cover', read: true,
       when: st => !st.computer,
-      text: () => `<b>Cover.</b> A piece lining a <b>hedge</b>, or in an <b>orchard</b> or among <b>houses</b>, is harder to hit. Go forward from hedge to hedge, and don't stand in the open where the Germans can see you.`,
+      text: () => `<b>Cover.</b> Hedges, orchards and houses make a piece harder to hit. Go from hedge to hedge and keep out of the open.`,
     },
     {
       id: 'shoot', read: false,
       when: st => yourGo(st),
       done: st => yourDiceUp(st),
-      text: () => `<b>Shooting.</b> Pick a piece that can see a German: <b>red bubbles</b> come up on what it can shoot, with the score each die needs. Cover, long range and moving first make that higher. Tap a red bubble to fire.`,
+      text: () => `<b>Shoot.</b> Pick a piece that can see a German, then tap the <b>red bubble</b>. It shows the score each die needs. Cover, long range and moving first make that higher.`,
     },
     {
       id: 'dice', read: true,
       when: () => true,
-      text: () => `<b>Your dice</b> are under your token, top left. The <b>bright dice hit</b>. Every hit <b>shakes</b> the target, and may knock out a section, a team or a tank. A piece hit while shaken loses more.`,
+      text: () => `<b>Your dice</b> are top left. <b>Bright dice hit.</b> A hit <b>shakes</b> the target and may knock some of it out. A hit on a shaken piece <b>always</b> does.`,
     },
     {
       id: 'card', read: true,
       when: st => yourGo(st) && !!yourPick(st),
-      text: () => `<b>The card's buttons.</b> <b>Take cover</b>: the piece gets down, harder to hit, but it stays put. <b>Ambush</b>: it waits, and fires at the first German that moves where it can see. <b>Skip</b> (when it shows): it does nothing this go.`,
+      text: () => `<b>The card.</b> <b>Take cover</b>: harder to hit, but that is its go (not tanks). <b>Ambush</b>: it waits, and fires when a German it can see moves or shoots.`,
     },
     {
       id: 'guns', read: false,
       when: st => yourGo(st) && st.ammo[st.human].mortars > 0,
       done: st => !!st.fired[st.human].mortars,
-      text: () => `<b>Your mortars</b> stand at the <b>left edge</b> of the table. On your go, tap them, then tap a German they can reach. They have only a couple of rounds, so save them for a good target.`,
+      text: () => `<b>Your mortars</b> are at the <b>left edge</b>. Tap them, then a German your men can see. They have only two rounds.`,
     },
     {
       id: 'charge', read: true,
       when: st => yourGo(st),
-      text: () => `<b>Charge!</b> A lit field with a German in it is a <b>charge</b>: hand to hand, to the finish. <b>Red</b> lit fields are a <b>Move &amp; shoot</b>: move, then fire. A charge is strong but risky: shake the Germans with fire first.`,
+      text: () => `<b>Charge!</b> Tap a lit field with a German in it to fight <b>hand to hand</b>, to the finish. Shoot first: shaken men fight worse. <b>Red stripes</b> mean you can move there, then shoot.`,
     },
     {
       id: 'win', read: true,
       when: st => yourGo(st),
-      text: st => `<b>That's the basics!</b> Now take <b>${st.objective.name}</b> and hold it for a whole round, or destroy every German. Good luck!`,
+      text: st => `<b>That's it!</b> Take <b>${st.objective.name}</b> and hold it for a whole round, or destroy every German. Good luck!`,
     },
   ];
   // Tips: once each, whenever it first happens (after the welcome), between lessons. urgent: it comes up even over a
@@ -135,23 +135,23 @@ window.Tutorial = (() => {
       id: 'duck', read: false, urgent: true,
       when: () => askedToDuck(),
       done: () => !askedToDuck(),
-      text: () => `<b>The Germans are firing at you!</b> Choose in the box at the bottom: <b>Take cover</b> makes the piece harder to hit, but it uses up its go (this round's, or the next if it has already gone). <b>Stand fast</b> keeps its go and takes the shot.`,
+      text: () => `<b>You're being shot at!</b> <b>Take cover</b>: harder to hit, but it loses its go this round. <b>Stand fast</b>: it keeps its go.`,
     },
     {
       id: 'gunsLeft', read: false, urgent: true,
       when: st => onlyGunsLeft(st),
       done: st => !yourGo(st),
-      text: () => `<b>Every piece has had its go</b> this round, but your <b>mortars</b> still have a token. Tap them at the <b>left edge</b> of the table, then tap a German they can reach, or tap <b>Skip</b> on their card.`,
+      text: () => `<b>Only your mortars are left.</b> Tap them at the <b>left edge</b>, then a German your men can see. Or tap <b>Skip turn</b>.`,
     },
     {
       id: 'shaken', read: true,
       when: st => !!yourShaken(st),
-      text: st => `<b>${yourShaken(st).name} is shaken.</b> It shoots worse and moves only half as far, and another hit hurts it more. Pick your <b>captain</b> on your go and tap the <b>blue target</b> over it to rally it.`,
+      text: st => `<b>${yourShaken(st).name} is shaken.</b> It shoots worse and moves half as far. Pick your <b>captain</b>, within three fields, and tap the <b>blue target</b> on it. Or it can use its own go to rally itself.`,
     },
     {
       id: 'tank', read: true,
       when: st => tankNear(st),
-      text: () => `<b>A German tank!</b> Rifles and machine guns can't hurt it. Hit it with your <b>bazooka team</b> or your <b>Sherman</b>, from the side if you can.`,
+      text: () => `<b>A German tank!</b> Rifles and machine guns can't hurt it. Use your <b>bazooka</b> or your <b>Sherman</b>.`,
     },
   ];
 

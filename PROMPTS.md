@@ -2330,6 +2330,12 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Done: those parts stand out by a hair (`PROUD`), the camera's nearest distance is 1 field (`NEAREST`), and Fast in the phone version smooths edges and draws up to 2 pixels to a point within the same budget of pixels. Pixels that flash in a tiny pan: Paris 11,212 to 37, Stalingrad 1,986 to 11
 - Tests for 379–382: five new checks; all pass. Played in a visible browser with both sides' camera logged. No balance run. Speed on a real phone not checked. Screenshots 170
 
+## 383. The tutorial's words shorter and right (v264)
+
+- Steve: show him the tutorial text, as some is wrong; then: change it, but shorter
+- Done: every lesson and tip rewritten shorter. Put right: the mortars have a token too; a hit on a shaken piece always knocks something out; an ambush also fires at a German that shoots; tanks can't take cover; mortars need a German your men can see; red stripes (not red fields) are a Move & shoot; taking cover under fire only ever costs this round's go; a tank has no weaker side; the captain reaches three fields, and a shaken piece can rally itself
+- Tests: one new check (lengths, numbers); all the tutorial's pass
+
 ## Sessions
 
 | # | Date | Length | What we did |
@@ -2349,4 +2355,4 @@ How the game was made: each prompt, what was built, and the assumptions made.
 | 13 | 2026-12-12 | about 20 minutes | Prompt 370: New game shows each player's token and country, a full-width Start, a click on picking a battle; a new token lets go; token top, card far bottom |
 | 14 | 2026-12-12 | about an hour | Prompt 371: Basic training, a tutorial battle first in the campaign |
 | 15 | 2026-12-12 | about 40 minutes | Prompts 372–374: a battle tapped glides to the middle of the list; a computer's Move & shoot moves before it aims; a tall, thin piece card |
-| 16 | 2026-12-15 | about an hour | Prompts 379–382: words for taking cover and skipping, boots heard, one camera for both sides, no flashing city walls |
+| 16 | 2026-12-15 | about an hour | Prompts 379–383: shorter tutorial words; words for taking cover and skipping, boots heard, one camera for both sides, no flashing city walls |

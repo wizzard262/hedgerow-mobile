@@ -6465,5 +6465,15 @@ check('2026-12-15: no two faces of the city walls in the very same place, and th
   assert(fs.readFileSync(path.join(__dirname, '..', 'js', 'board3d.js'), 'utf8').includes('new T.PerspectiveCamera(34, 16 / 9, NEAREST, 80)'), 'the camera is back to seeing from a hair away');
 });
 
+check('2026-12-15: the tutorial is short and says what the rules do', () => {
+  const tut = fs.readFileSync(path.join(__dirname, '..', 'js', 'tutorial.js'), 'utf8');
+  const texts = [...tut.matchAll(/\n      text: (?:st|\(\)) => `(.*)`,\n/g)].map(m => m[1].replace(/<[^>]*>/g, ''));
+  assert(texts.length === 16, `${texts.length} lessons and tips, not 16`);
+  for (const t of texts) assert(t.length <= 210, `too long (${t.length}): ${t}`);
+  // The numbers in the words, and the rules that were told wrongly before
+  assert(MAPS.find(m => m.id === 'tutorial').ammo.us.mortars === 2 && RALLY_RANGE === 3 && CLIMB === 1, 'the mortar rounds, the captain\'s reach or the climb are not what the tutorial says');
+  assert(!/from the side|or the next if/.test(tut), 'a rule that is not in the game is back in the tutorial');
+});
+
 console.log(failed ? `\n${failed} failed` : '\nall passed');
 process.exit(failed ? 1 : 0);
