@@ -1,6 +1,6 @@
 // Hedgerow: battle sounds. Real recordings (free to use, see assets/audio/CREDITS.md) for rifles, the two machine guns,
 // tank guns and explosions, with a deep thump added under the big ones; made on the spot with the Web Audio API for the
-// rest: bazookas, mortars and shells whistling in, men running, tank engines (their tracks are a recording). A battle goes on in the
+// rest: bazookas, mortars and shells whistling in, tank engines (their tracks, and the boots of men running, are recordings). A battle goes on in the
 // distance all the while. Future City Battle's pick-up for choosing a piece. Off until the first click (browsers
 // insist), and can be muted
 
@@ -55,6 +55,7 @@ const Sound = (() => {
     mg42: ['mg42a.mp3', 'mg42b.mp3'],
     boom: ['boom1.mp3', 'boom3.mp3'],
     bigBoom: ['boom2.mp3'],
+    step: ['step1.mp3', 'step2.mp3', 'step3.mp3'],   // a boot on gravel and stone (Steve, 2026-12-15)
     tracks: ['tracks.mp3'],           // a tank's tracks rattling as it drives (Steve)
   };
   const recorded = {};
@@ -303,17 +304,9 @@ const Sound = (() => {
       if (playFile(big ? 'bigBoom' : 'boom', t, 1, 0.8 + Math.random() * 0.2)) { tone(t, 1.2, 65, 22, big ? 0.9 : 0.6); return; }
       blast(t, big ? 1 : 0.75);
     },
-    // Men running: four sets of boots, each step a heel thud and a crunch of grit, kit rattling, fading as they go
+    // Men who don't get anywhere (a mine stops them where they started): a few steps of the running sound
     run(t) {
-      for (let m = 0; m < 4; m++) {
-        const start = t + Math.random() * 0.12, pace = 0.15 + Math.random() * 0.03;
-        for (let s = 0; s < 8; s++) {
-          const w = start + s * pace + Math.random() * 0.015, loud = 1 - s / 9;
-          noise(w, 0.06, 150 + Math.random() * 60, 0.7, 0.26 * loud);
-          for (let g = 0; g < 3; g++) noise(w + 0.012 + g * 0.014, 0.025, 1300 + Math.random() * 1400, 1.4, 0.07 * loud, 'bandpass');
-          if (s % 2) noise(w + 0.04, 0.03, 5200 + Math.random() * 1500, 5, 0.035 * loud, 'bandpass');
-        }
-      }
+      for (let k = 0; k < 4; k++) boots(t + k * BOOTS.beat);
     },
     // A tank that doesn't get anywhere (a mine stops it where it started): a short burst of the driving sound
     tank(t) {
@@ -405,6 +398,39 @@ const Sound = (() => {
     }
   }
 
+  // ---------- men running, for exactly as long as any are moving on the table (Steve, 2026-12-15) ----------
+  // (the old made-up sound was one short low thud, too deep for a phone's speaker, over before they got there, and
+  // silent when they only moved about inside their field)
+  //   beat: seconds between strides; men: boots heard on each; spread: seconds they are out of step by;
+  //   loud: how loud each is; ahead: seconds of steps lined up in front, so they keep time whatever the frame rate
+  const BOOTS = { beat: 0.27, men: 3, spread: 0.2, loud: 0.2, ahead: 0.15 };
+  let nextBoots = 0;                 // when the next stride is due, on the audio clock
+
+  // One stride of a few men: their boots landing a little out of step, no two alike
+  function boots(when) {
+    for (let m = 0; m < BOOTS.men; m++) {
+      const lands = when + Math.random() * BOOTS.spread;
+      const loud = BOOTS.loud * (0.6 + Math.random() * 0.4);
+      const pitch = 0.85 + Math.random() * 0.3;
+      if (playFile('step', lands, loud, pitch)) continue;
+      // (not loaded yet: a made-up crunch)
+      noise(lands, 0.06, 1200 + Math.random() * 600, 1, 0.4 * loud, 'bandpass');
+    }
+  }
+
+  // Called every frame by the table: are any men on the move now? Their strides go on until they stop
+  function menRunning(now) {
+    const canPlay = on && ctx && ctx.state === 'running';
+    if (!now || !canPlay) return;
+    // Just set off: the first stride now
+    if (nextBoots < ctx.currentTime) nextBoots = ctx.currentTime + 0.01;
+    while (nextBoots < ctx.currentTime + BOOTS.ahead) {
+      bus = master;
+      boots(nextBoots);
+      nextBoots += BOOTS.beat;
+    }
+  }
+
   // The far-off battle: now and then guns rumbling, a machine gun, a few rifle shots, far away and muffled
   let battleTimer = null, bomberTimer = null;
   function startBattle() {
@@ -447,5 +473,5 @@ const Sound = (() => {
     return on;
   }
 
-  return { play, toggle, isOn: () => on, wake, tanksDriving };
+  return { play, toggle, isOn: () => on, wake, tanksDriving, menRunning };
 })();

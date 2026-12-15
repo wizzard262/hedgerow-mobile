@@ -14,6 +14,7 @@ const Board = (() => {
   // ---------- Detailed or Fast graphics (Steve, v248: it has to play well on slower machines; see GRAPHICS in data.js) ----------
   // (in the phone frame on a computer, phone.html: its own choice, starting on Fast as a phone does, Steve 2026-12-13)
   const inPhoneFrame = new URLSearchParams(location.search).has('phone');
+  const PHONE_RATIO = 3;             // pixels to a point on an iPhone 14
   const GRAPHICS_KEY = inPhoneFrame ? 'hedgerow.graphics.phone' : 'hedgerow.graphics';
   let tier = 'detailed', graphics = GRAPHICS.detailed;
   // The graphics chip's name, if the browser will say
@@ -113,17 +114,22 @@ const Board = (() => {
     Object.assign(lamp.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 30 });
     scene.add(lamp, lamp.target);
     const fill = new T.DirectionalLight(0xcfe0ff, 0.2); fill.position.set(COLS + 6, 5, ROWS + 6); scene.add(fill);
-    camera = new T.PerspectiveCamera(34, 16 / 9, 0.1, 80);
+    // (nothing is ever nearer the camera than NEAREST: the further off that starts, the more exactly the card can tell
+    // which of two close surfaces is in front, and thin trims on a roof or wall don't flash through each other)
+    camera = new T.PerspectiveCamera(34, 16 / 9, NEAREST, 80);
     marks = new T.Group(); scene.add(marks);
     fxMarks = new T.Group(); scene.add(fxMarks);
   }
 
+  const NEAREST = 1;                 // in fields, from the camera
   // How finely the table is drawn (Steve: a low-power laptop on a 4K screen ran poorly, and well in a smaller window). The
   // canvas always fills its box; on a big screen it is drawn with fewer pixels and stretched. See PIXELS in data.js
   let shownW = 0, shownH = 0, pixelBudget = PIXELS.start, frameGaps = [];
   function setResolution() {
     // The pixels the budget allows on this size of window (and no finer than the tier allows)
-    renderer.setPixelRatio(pixelRatioFor(shownW, shownH, window.devicePixelRatio || 1, pixelBudget, graphics.most));
+    // (in the phone frame on a computer the picture is stretched to the window: drawn as finely as on a phone's sharp screen)
+    const screenRatio = inPhoneFrame ? PHONE_RATIO : window.devicePixelRatio || 1;
+    renderer.setPixelRatio(pixelRatioFor(shownW, shownH, screenRatio, pixelBudget, graphics.most));
     renderer.setSize(shownW, shownH);
   }
   // Watch how long frames take while the table is being drawn without a break. Still slow after a good sample (the
@@ -185,10 +191,10 @@ const Board = (() => {
     fit.seen = seenFrom(fit);
     applyLook();
   }
-  const BOARD_DOWN = 0.05;
+  const BOARD_DOWN = 0.05;           // how far down the picture moves, as a share of the screen's height
 
   // ---------- Zoom and pan (phone version, layer 1): pinch or the wheel to zoom, drag to move about ----------
-  // most: the furthest in, as times the whole board; ease: how quickly a glide closes the gap (a share a second, 0 to 1)
+  // most: the furthest in, as times the whole board
   // extraX, extraZ: the table past the board's edge the view can be dragged over, in fields (Steve, 2026-12-12: 5 each
   // side, 4 top and bottom); keep: the share of the screen across (and up) that always has some of the board in it, so
   // a corner of the board never goes out of sight
@@ -197,7 +203,10 @@ const Board = (() => {
   // homeWait: ms after the last shot and dice before the camera goes back to where it was
   // shot: how far in the camera goes to see a shot land (Steve, 2026-12-12); shotLead: ms before it lands that it starts
   // in; follow: how far in it is while it follows the bomber across the board
-  const ZOOM = { most: 4, ease: 0.0015, extraX: 5, extraZ: 4, keep: 0.25, edge: 0.85, fitX: COLS + 4, fitZ: ROWS + 1.5, pad: 1.5, homeWait: 700, shot: 2.4, shotLead: 550, follow: 2.2 };
+  // pick: how far in it goes on a piece picked, a piece moving and a target aimed at, yours and the computer's alike
+  // ease: how long a glide takes to settle, in seconds (it sets off gently and stops gently)
+  // seen: ms the camera stays on a shot once it has landed, before it goes on with a piece still moving
+  const ZOOM = { most: 4, ease: 0.24, pick: 1.8, seen: 700, extraX: 5, extraZ: 4, keep: 0.25, edge: 0.85, fitX: COLS + 4, fitZ: ROWS + 1.5, pad: 1.5, homeWait: 700, shot: 2.4, shotLead: 550, follow: 2.2 };
   let fit = null;                          // the whole-board camera from resize: { centre, d, dir, seen }
   const look = { zoom: 1, x: 0, z: 0 };    // where the camera looks on the table now, and how far in
   let lookGoal = null;                     // where it is gliding to, or null when it is still
@@ -205,7 +214,10 @@ const Board = (() => {
   let homeAt = 0;                          // when to go back (performance.now()), once everything has landed
   let shotFocus = null;                    // a shot about to land: { at, x, z, zoom }, the camera goes in on it then
   let followPlane = false;                 // the camera follows the bomber across the board (a drag or pinch stops it)
-  let following = null;                    // a piece on the move the camera goes with: { id, zoom, from, until }
+  let following = null;                    // a piece on the move the camera goes with: { id, from, until }
+  let shotSeenAt = 0;                      // when the shot shown close up has landed and been seen (performance.now())
+  let handZoom = 0;                        // how far in you pinched this token, or 0: the camera keeps to it if nearer
+  const speed = { x: 0, z: 0, zoom: 0 };   // how fast the camera is gliding each way, so it starts and stops gently
 
   // How far the whole-board camera sees on the table, from the point it looks at: across the middle of the screen
   // (xMin, xMax) and up and down its middle (zMin, zMax). Nearer by a zoom, the same shrunk by it
@@ -271,7 +283,7 @@ const Board = (() => {
   }
   // Zoom by a factor (more than 1: in), keeping the table under the screen point where it is (under the fingers)
   function zoomAt(factor, clientX, clientY) {
-    lookGoal = null;
+    stopGlide();
     lookHome = null;
     shotFocus = null;
     followPlane = false;
@@ -285,10 +297,12 @@ const Board = (() => {
     look.x += before.x - after.x;
     look.z += before.z - after.z;
     applyLook();
+    // Your own choice of how near: kept until the next token
+    handZoom = look.zoom;
   }
   // Drag the table: the spot under the finger at the first screen point follows it to the second
   function panFromTo(fromX, fromY, toX, toY) {
-    lookGoal = null;
+    stopGlide();
     lookHome = null;
     shotFocus = null;
     followPlane = false;
@@ -303,12 +317,30 @@ const Board = (() => {
   function glideTo(x, z, zoom) {
     lookGoal = clampLook({ x, z, zoom });
   }
+  // A drag or a pinch takes the camera: it stops where it is
+  function stopGlide() {
+    lookGoal = null;
+    speed.x = 0;
+    speed.z = 0;
+    speed.zoom = 0;
+  }
+  // How near the camera goes to a piece picked, moving or aimed at: always the same, yours or the computer's (Steve,
+  // 2026-12-15), unless you have pinched in nearer this token
+  function closeZoom() {
+    return Math.max(ZOOM.pick, handZoom);
+  }
+  // Close in on a spot on the table: the one way in, for both sides' picks and targets
+  function closeInOn(x, z) {
+    following = null;
+    glideTo(x, z, closeZoom());
+  }
   // Back out to the whole board, gliding
   function wholeBoard() {
     lookHome = null;
     shotFocus = null;
     followPlane = false;
     following = null;
+    handZoom = 0;
     if (fit) glideTo(fit.centre.x, fit.centre.z, 1);
   }
 
@@ -346,7 +378,7 @@ const Board = (() => {
     const xs = points.map(p => p.x), zs = points.map(p => p.z);
     const spanX = Math.max(...xs) - Math.min(...xs), spanZ = Math.max(...zs) - Math.min(...zs);
     const fits = Math.min(ZOOM.fitX / (spanX + ZOOM.pad), ZOOM.fitZ / (spanZ + ZOOM.pad));
-    const zoom = Math.min(fits, Math.max(ZOOM.shot, look.zoom));
+    const zoom = Math.min(fits, Math.max(ZOOM.shot, handZoom));
     const middle = { x: (Math.min(...xs) + Math.max(...xs)) / 2, z: (Math.min(...zs) + Math.max(...zs)) / 2 };
     return clampLook({ x: middle.x, z: middle.z, zoom });
   }
@@ -357,12 +389,16 @@ const Board = (() => {
     for (const { f, t0, land } of fresh) {
       if (['rally', 'say', 'crate', 'embark', 'paradrop', 'flyover', 'bomb'].includes(f.kind)) continue;
       if (!Number.isFinite(f.x) || !Number.isFinite(f.y)) continue;
-      landings.push({ x: f.x + 0.5, z: f.y + 0.5, at: t0 + land * 1000 });
+      // (hand to hand: the whole fight is watched)
+      const shows = f.kind === 'melee' ? fightLength(f) * 1000 : 0;
+      landings.push({ x: f.x + 0.5, z: f.y + 0.5, at: t0 + land * 1000, over: t0 + land * 1000 + shows });
     }
     if (!landings.length) return;
     const first = Math.min(...landings.map(l => l.at));
     const view = closeUpOn(landings);
     shotFocus = { at: Math.max(performance.now(), first - ZOOM.shotLead), x: view.x, z: view.z, zoom: view.zoom };
+    // The last of them landed and seen: a piece still on its way has the camera back then (followMover)
+    shotSeenAt = Math.max(...landings.map(l => l.over)) + ZOOM.seen;
   }
   // Each frame: the shot's moment come, the camera goes in (remembering where it was, to go back once all has landed);
   // and while the bomber flies, the camera follows it
@@ -381,22 +417,24 @@ const Board = (() => {
   }
   // A piece moving (Steve, 2026-12-13): the camera goes with it, field by field, until it stands still
   const FOLLOW = { least: 300, most: 8000 };   // milliseconds: at least that long (it may not have set off yet), at most
-  function followPiece(id, zoom) {
+  function followPiece(id) {
     // (none: stop following)
     if (id === null) { following = null; return; }
     const now = performance.now();
-    following = { id, zoom, from: now, until: now + FOLLOW.most };
+    following = { id, from: now, until: now + FOLLOW.most };
   }
   function followMover(now) {
     if (!following) return;
     const g = pieces[following.id];
     // Gone, or too long: stop
     if (!g || now > following.until) { following = null; return; }
-    // A shot shown close up is going on: it has the camera, the piece is followed again after
-    if (lookHome || shotFocus) return;
+    // A shot shown close up is going on (an ambush on its way, say): it has the camera until it has landed and been seen
+    if (shotFocus || now < shotSeenAt) return;
+    // (the piece has the camera again from here, so there is no going back to where it was before the shot)
+    lookHome = null;
     // Where it is this moment, the camera after it
     const spot = liveCentre(following.id);
-    glideTo(spot.x, spot.z, Math.max(following.zoom, look.zoom));
+    glideTo(spot.x, spot.z, closeZoom());
     // Stopped (after the least time): the camera finishes its glide there, and lets go
     const early = now - following.from < FOLLOW.least;
     if (!early && !pieceMoving(g)) following = null;
@@ -405,9 +443,32 @@ const Board = (() => {
   function pieceMoving(g) {
     const way = g.userData.way;
     if (way && way.length) return true;
-    const to = g.userData.to;
-    if (!to) return false;
-    return Math.hypot(to.x - g.position.x, to.z - g.position.z) > 0.01;
+    return farToGo(g) > 0.02;
+  }
+  // How far a piece still has to go to its last spot, in fields: the piece itself to its field, or whichever of its bases
+  // has furthest to go inside it (a move to another hedge of the same field)
+  function farToGo(g) {
+    const togo = o => (o.userData.to ? Math.hypot(o.userData.to.x - o.position.x, o.userData.to.z - o.position.z) : 0);
+    const bases = g.userData.bases.filter(b => b.visible).map(togo);
+    return Math.max(togo(g), ...bases);
+  }
+  // The table holds still a moment after a piece has got where it was going, yours or the computer's, before the camera
+  // leaves it (Steve, 2026-12-15: it left your piece half way there, and stayed with the computer's)
+  const ARRIVED = 700;                     // ms
+  let movingSince = 0;                     // when the pieces moving now set off (performance.now()), 0 when all are still
+  let stoppedAt = -Infinity;               // when the last of them stopped
+  function watchMoves(now) {
+    const anyMoving = Object.values(pieces).some(g => g && g.visible && pieceMoving(g));
+    if (anyMoving) { if (!movingSince) movingSince = now; return; }
+    if (movingSince) { movingSince = 0; stoppedAt = now; }
+  }
+  // How long until every piece has arrived and been seen there, in ms: 0 when there is nothing to wait for. While they
+  // move it isn't known, so a short while to ask again after
+  function moveLeft() {
+    const now = performance.now();
+    // (never held up for ever by a piece that can't get there)
+    if (movingSince) return now - movingSince > FOLLOW.most ? 0 : 150;
+    return Math.max(0, stoppedAt + ARRIVED - now);
   }
   // Once nothing is flying and the dice are down: back to where the camera was, after a moment. True while waiting
   function goHomeWhenDone(now, busy) {
@@ -425,17 +486,26 @@ const Board = (() => {
   // One frame of a glide. True while it is still on its way
   function moveLook(dt) {
     if (!lookGoal) return false;
-    // (the same share of the gap closed every second, whatever the frame rate)
-    const k = 1 - Math.pow(ZOOM.ease, dt);
-    look.x += (lookGoal.x - look.x) * k;
-    look.z += (lookGoal.z - look.z) * k;
-    look.zoom += (lookGoal.zoom - look.zoom) * k;
-    // Close enough: land on it
+    // Each way on its own, setting off and stopping gently
+    for (const way of ['x', 'z', 'zoom']) ease(way, dt);
+    // Close enough, and hardly moving: land on it
     const near = Math.abs(lookGoal.x - look.x) < 0.005 && Math.abs(lookGoal.z - look.z) < 0.005 && Math.abs(lookGoal.zoom - look.zoom) < 0.002;
-    if (near) { Object.assign(look, lookGoal); lookGoal = null; }
+    const slow = Math.abs(speed.x) + Math.abs(speed.z) + Math.abs(speed.zoom) < 0.05;
+    const there = near && slow;
+    if (there) { Object.assign(look, lookGoal); stopGlide(); }
     applyLook();
-    return !near;
-  }           // how far down the picture moves, as a share of the screen's height
+    return !there;
+  }
+  // One frame of the camera's glide one way ('x', 'z' or 'zoom'): pulled towards the goal as by a spring that never
+  // overshoots, the same whatever the frame rate. A new goal part way only bends the glide, it never jerks
+  function ease(way, dt) {
+    const pull = 2 / ZOOM.ease;
+    const gap = look[way] - lookGoal[way];
+    const fade = Math.exp(-pull * dt);
+    const push = (speed[way] + pull * gap) * dt;
+    speed[way] = (speed[way] - pull * push) * fade;
+    look[way] = lookGoal[way] + (gap + push) * fade;
+  }
 
   // ---------- The table: built once a game, hedges again when one is cut ----------
 
@@ -2251,6 +2321,19 @@ const Board = (() => {
     return moving;
   }
 
+  // Are any men running across the table now? Not a tank or a lorry, not one stopped by an ambush, nor one only
+  // settling into its place
+  const RUNNING = 0.06;              // fields still to go, for it to count
+  function menRunning() {
+    for (const g of Object.values(pieces)) {
+      if (!g || !g.visible || g.userData.drives || !g.userData.to) continue;
+      const way = g.userData.way || [];
+      const held = way.length > 0 && way[0].holdUntil && performance.now() < way[0].holdUntil;
+      if (held) continue;
+      if (way.length || farToGo(g) > RUNNING) return true;
+    }
+    return false;
+  }
   // Is any tank driving across the table right now? (not just turning on the spot)
   function tankDriving() {
     for (const g of Object.values(pieces)) {
@@ -2390,7 +2473,6 @@ const Board = (() => {
   }
 
   function updatePieces(st) {
-    let ran = false;
     for (const u of st.units) {
       const g = u.x === null ? pieces[u.id] : model(u);
       const h = holding(u.id);
@@ -2409,12 +2491,11 @@ const Board = (() => {
       if (g && u.x === null && h) g.userData.bases.forEach((b, i) => { b.visible = i < shownStrength(u); });
       // Taking cover: every figure crouches (tanks stay as they are)
       if (g && !Sim.isTank(u)) for (const b of g.userData.bases) b.scale.y = b.scale.x * (u.down ? 0.6 : 1);
-      // A piece that has changed field: men run (once a frame, however many moved); tanks are heard while they drive (tanksDriving)
+      // A piece that has changed field: the way it goes (men and tanks are heard for as long as they move: menRunning, tankDriving)
       const where = u.x === null ? null : u.x + ',' + u.y;
-      if (g && g.userData.field !== undefined && g.userData.field !== where && where) { if (!Sim.isTank(u)) ran = true; g.userData.newTrail = u.trail || []; g.userData.fromField = g.userData.field; }
+      if (g && g.userData.field !== undefined && g.userData.field !== where && where) { g.userData.newTrail = u.trail || []; g.userData.fromField = g.userData.field; }
       if (g) g.userData.field = where;
     }
-    if (ran) Sound.play('run');
     for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) arrange(st, x, y);
     drawSnags(st);
     drawTrains(st);
@@ -3040,17 +3121,37 @@ const Board = (() => {
   }
   // Words about a piece: how long they show (seconds) and their colour
   const SAY_FOR = 2.6;
-  const SAY_COLOUR = { ambush: '#ffe45c' };
+  const SAY_READ = 1500;             // ms before anything else happens, so they can be read
+  const SAY_COLOUR = { ambush: '#ffe45c', cover: '#8fd3ff', skip: '#d8d2c4', hold: '#d8d2c4', stuck: '#ffb04a' };
+  // How long until the words on the table have been read, in ms (a rally's too)
+  function wordsLeft() {
+    const started = shots.filter(s => s.f.kind === 'say' || s.f.kind === 'rally').map(s => s.t0);
+    if (!started.length) return 0;
+    return Math.max(0, Math.max(...started) + SAY_READ - performance.now());
+  }
+  // Where words about a piece, or a gun off the board, stand this moment
+  function sayingSpot(f) {
+    if (f.gun) return new T.Vector3(GUNS[f.side][f.gun].x, 0, GUNS[f.side][f.gun].z);
+    return liveCentre(f.to.id);
+  }
+  // Words about a piece out of sight (the captain rallying one a few fields away): the camera goes over to it
+  function bringIntoView(f) {
+    // Going with a piece on the move already, or the piece isn't on the table
+    if (following || (!f.gun && !pieces[f.to.id])) return;
+    const spot = sayingSpot(f);
+    if (!inView(spot)) closeInOn(spot.x, spot.z);
+  }
   // One frame of them: over the piece as it is now (still on its way, they go with it), rising slowly, fading at the end
   function sayOver(add, f, t) {
-    // Where the piece stands this moment
-    const spot = liveCentre(f.to.id);
+    // Where the piece (or the gun) stands this moment
+    const spot = sayingSpot(f);
     // The words, in the colour for what they say
     const w = add(word(f.text, SAY_COLOUR[f.what] || '#f0e8d6', true));
     // Full strength until the last half second
     w.material.opacity = Math.min(1, 2 * (SAY_FOR - t));
-    // A little over the piece, rising
-    w.position.set(spot.x, 0.5 + t * 0.15, spot.z);
+    // A little over the piece, rising. Under fire they go higher, clear of the words for the shot
+    const height = f.underFire ? 1.05 : 0.5;
+    w.position.set(spot.x, height + t * 0.15, spot.z);
   }
   // The middle of a piece where it is drawn this moment (pieceCentre gives where it is going)
   function liveCentre(id) {
@@ -3533,9 +3634,9 @@ const Board = (() => {
       if (seenFx.has(f)) continue;
       seenFx.add(f);
       // A rally: its words float up off the piece
-      if (f.kind === 'rally') { shots.push({ f, t0: performance.now(), objs: [] }); continue; }
+      if (f.kind === 'rally') { shots.push({ f, t0: performance.now(), objs: [] }); bringIntoView(f); continue; }
       // Words about a piece ("In ambush"): they float up off it too, riding with it while it still moves
-      if (f.kind === 'say') { shots.push({ f, t0: performance.now(), objs: [] }); continue; }
+      if (f.kind === 'say') { shots.push({ f, t0: performance.now(), objs: [] }); bringIntoView(f); continue; }
       // The crate taken: its words float up off the field
       if (f.kind === 'crate') { shots.push({ f, t0: performance.now(), objs: [] }); continue; }
       // Dunkirk: the men run out of the back of a lorry into the boat (see playShots)
@@ -3726,7 +3827,7 @@ const Board = (() => {
       }
       // Words about a piece (Steve, 2026-12-13: "In ambush"), rising off it where it is now
       if (f.kind === 'say') {
-        if (t > SAY_FOR || !pieces[f.to.id]) continue;
+        if (t > SAY_FOR || (!f.gun && !pieces[f.to.id])) continue;
         sayOver(add, f, t);
         continue;
       }
@@ -3816,7 +3917,8 @@ const Board = (() => {
         });
         const rt = lt - n * 0.14 - 0.1;
         if (f.result && rt > 0 && rt < 1.6) {
-          const w = add(word((f.tookCover ? 'Took cover · ' : '') + f.result, RESULT_COLOUR[f.result] || '#ffffff', true));
+          // (that it took cover has its own words over it: sayOver)
+          const w = add(word(f.result, RESULT_COLOUR[f.result] || '#ffffff', true));
           w.material.opacity = Math.min(1, 2 * (1.6 - rt));
           w.position.set(to.x, 0.75 + rt * 0.15, to.z);
         }
@@ -4155,6 +4257,8 @@ const Board = (() => {
     }
     if (view.stateChanged) shadowStale = true;
     const moving = glide(dt) | moveTrains(dt);
+    watchMoves(now);
+    Sound.menRunning(menRunning());     // and the men's boots, for as long as any are running (Steve, 2026-12-15)
     Sound.tanksDriving(tankDriving());   // the engine and tracks, for exactly as long as a tank is on the move (Steve)
     // (torn wire opens as its tank gets there)
     openWireReached();
@@ -4415,7 +4519,7 @@ const Board = (() => {
     labelBox, shownLabels, clearDice, respinCompass, clearToken, returnTokens, screenSideOf, gunSpot: (side, which) => ({ x: GUNS[side][which].x, z: GUNS[side][which].z }), fireworks: startFireworks,
     canvas: () => renderer.domElement,
     graphicsTier: () => tier, setGraphics, onGraphicsChange: f => { onTierChange = f; },
-    zoomAt, panFromTo, glideTo, followPiece, wholeBoard, zoomedIn, tableAt, view: () => Object.assign({}, look), showPoints,
+    zoomAt, panFromTo, glideTo, closeInOn, followPiece, moveLeft, wordsLeft, wholeBoard, zoomedIn, tableAt, view: () => Object.assign({}, look), showPoints,
     gliding: () => !!lookGoal,
   };
 })();

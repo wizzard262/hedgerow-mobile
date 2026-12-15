@@ -15,6 +15,12 @@ All free to use. The clips were cut, mixed to mono, resampled to 48 kHz and leve
 | boom2 | Explosion 10.ogg, by tcpp | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Explosion_10.ogg) | Public domain |
 | pieceUp | Picking up a piece | Steve's own Future City Battle | Steve's own |
 | tracks | "Tank track ratteling" (197409), by user u_3rdmeaw7un, used as it came (48 kHz mono, about 5 seconds, looped) | From Steve's Desktop; the file name looks like a Pixabay download (not checked) | Pixabay Content License if so (free to use, no credit needed) |
+| step1, step2 | gravel.ogg, two steps | "Different steps on wood, stone, leaves, gravel and mud", via [OpenGameArt](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) | CC0 |
+| step3 | stone01.ogg | The same set | CC0 |
+
+The rally trumpets to choose from (`tools/bugles/`), all public domain, US armed forces bands, from Wikimedia Commons:
+1 "Attention (typical U.S. military version)", 2 "First Call for Mess", 3 "Assembly bugle call", 4 "Recall bugle call",
+5 "Charge - Concert Band - United States Air Force Heritage of America Band", 6 "Attention (Full bugle section)".
 
 Made in the browser instead (no recording): bazookas, mortars firing, shells whistling in, a shell striking armour,
-bullets landing, men running and tank engines.
+bullets landing and tank engines.

@@ -981,7 +981,9 @@ check('a target ducking after the shot is committed makes it a Hail Mary: the sh
   st.fx = [];
   Sim.fireAt(st, mg, A, true);
   assert(A.down, 'it did not take cover');
-  assert(st.fx[0].need === 7 && st.fx[0].faces.length === 5, `the shot did not roll at 7: ${st.fx[0].need}, ${st.fx[0].faces.length} dice`);
+  // (the words "Takes cover" come first, then the shot)
+  const shot = st.fx.find(f => f.faces);
+  assert(shot.need === 7 && shot.faces.length === 5, `the shot did not roll at 7: ${shot.need}, ${shot.faces.length} dice`);
   assert(A.platoons === before && !A.shocked, 'it was hurt without a 6 then a 6');
   // Standing fast, the same shot rolls
   const st2 = Sim.newGame(4);
@@ -2742,11 +2744,13 @@ check('Fast graphics for slower machines: picked by itself on a Chromebook or a 
   assert(graphicsGuess('ANGLE (Google, SwiftShader Device)', 16, desk) === 'fast', 'software drawing got Detailed');
   assert(graphicsGuess('', 4, desk) === 'fast', 'four cores got Detailed');
   assert(graphicsGuess('', 12, desk) === 'detailed', 'a big machine that will not name its chip got Fast');
-  // Fast: about a third of the pixels, no finer than 1 to 1, a smaller plainer shadow, no smoothing, no shadows from the men
+  // Fast: about a third of the pixels, a smaller plainer shadow, no shadows from the men. (phone version, Steve
+  // 2026-12-15: smoothed edges and up to 2 pixels to a point, within the same budget, or the roofs' edges flash)
   const fast = GRAPHICS.fast, full = GRAPHICS.detailed;
-  assert(fast.pixels <= full.pixels / 3 && fast.least < full.least && fast.most === 1, 'Fast draws as many pixels');
-  assert(pixelRatioFor(800, 600, 3, fast.pixels, fast.most) === 1, 'Fast went above 1 to 1 on a sharp screen');
-  assert(!fast.antialias && !fast.softShadows && !fast.menShadows && fast.shadowMap < full.shadowMap, 'Fast keeps a costly setting');
+  assert(fast.pixels <= full.pixels / 3 && fast.least < full.least && fast.most === 2, 'Fast draws as many pixels');
+  const phoneRatio = pixelRatioFor(844, 390, 3, fast.pixels, fast.most);
+  assert(phoneRatio > 1.8 && 844 * 390 * phoneRatio * phoneRatio <= fast.pixels + 1, `a phone is drawn at ${phoneRatio}, too soft or over the budget`);
+  assert(fast.antialias && !fast.softShadows && !fast.menShadows && fast.shadowMap < full.shadowMap, 'Fast keeps a costly setting');
   assert(full.antialias && full.softShadows && full.menShadows && full.pixels === PIXELS.start, 'Detailed changed');
   // The table: men cast no shadow in Fast (tanks, guns and bunkers still do); plain surfaces swap in and out
   const casts = vm.runInThisContext('((graphics) => ' + pageCode('board3d.js', 'function castsShadow(u) {', '\n  }') + ')');
@@ -5665,7 +5669,7 @@ check('2026-11-22 fix: an MG team lying in ambush faces the nearest enemy', () =
   assert(done.ok, 'the MG could not lie in ambush');
   assert(Math.abs(mg.faceTo - 0) < 1e-9, `it faces ${mg.faceTo}, not east to the nearest`);
   // After a move too (ambushAfterMoving): the code turns it
-  assert(pageCode('sim.js', 'function ambushAfterMoving(st, u) {', '\n  }').includes('faceNearestEnemy(st, u)'), 'moving into ambush does not turn it');
+  assert(pageCode('sim.js', 'function ambushAfterMoving(st, u, text) {', '\n  }').includes('faceNearestEnemy(st, u)'), 'moving into ambush does not turn it');
   Sim.newGame(1);
 });
 
@@ -6156,9 +6160,9 @@ check('phone version: one tap does an order (only the bomber asks twice); no Who
 
 check('phone version: each token drawn shows the whole board; a shot is closed in on just before it lands (a mission: every piece hit); the camera follows the bomber; the computer\'s pick and aim are closed in on', () => {
   // The close-up for points: their middle, in to the shot's zoom, or less when they are spread out
-  const make = vm.runInThisContext('((ZOOM, look, clampLook) => ' + pageCode('board3d.js', 'function closeUpOn(points) {', '\n  }') + ')');
+  const make = vm.runInThisContext('((ZOOM, handZoom, clampLook) => ' + pageCode('board3d.js', 'function closeUpOn(points) {', '\n  }') + ')');
   const ZOOM = { shot: 2.4, fitX: COLS + 4, fitZ: ROWS + 1.5, pad: 1.5 };
-  const closeUp = (zoom, points) => make(ZOOM, { zoom }, v => v)(points);
+  const closeUp = (pinched, points) => make(ZOOM, pinched, v => v)(points);
   const one = closeUp(1, [{ x: 3.5, z: 2.5 }]);
   assert(one.zoom === ZOOM.shot && one.x === 3.5 && one.z === 2.5, 'one target was not closed in on');
   // Artillery over five fields: all of them in view, not as far in
@@ -6250,7 +6254,7 @@ check('2026-12-12: a computer Move & shoot moves first, the camera with it, and 
   const run = pageCode('main.js', 'function runComputer() {', '\n  }');
   assert(run.includes('r.aim.moving') && run.includes('arriveThenAim(r.aim)'), 'a Move & shoot does not wait to show its aim');
   const arrive = pageCode('main.js', 'function arriveThenAim(shot) {', '\n  }');
-  assert(arrive.includes('aimHeld = true') && arrive.includes('Board.followPiece(mover.id, PICK_ZOOM)') && arrive.includes('later(showHeldAim, COMPUTER_ARRIVES'), 'the camera does not go with the moving piece');
+  assert(arrive.includes('aimHeld = true') && arrive.includes('Board.followPiece(mover.id)') && arrive.includes('whenSeen(showHeldAim)'), 'the camera does not go with the moving piece');
   const show = pageCode('main.js', 'function showHeldAim() {', '\n  }');
   assert(show.includes('aimHeld = false') && show.includes('later(runComputer, COMPUTER_AIM_SHOWN'), 'the held aim is never shown');
   // While held, the table shows no aim (and so the camera does not go to the target yet)
@@ -6327,11 +6331,11 @@ check('2026-12-13: a piece going into ambush, either side, by any route, says "I
   assert(said.length === 1 && said[0].text === 'In ambush' && said[0].what === 'ambush' && said[0].to.id === 'mg1' && said[0].x === 0 && said[0].y === 5, 'no "In ambush" on the table');
   // Every way into ambush goes through layAmbush (the MG team after moving, the computer's PaK, 88 and last resort)
   const sim = fs.readFileSync(path.join(__dirname, '..', 'js', 'sim.js'), 'utf8');
-  assert((sim.match(/\.ambush = true/g) || []).length === 1 && pageCode('sim.js', 'function layAmbush(st, u) {', '\n  }').includes('u.ambush = true;'), 'a way into ambush says nothing');
+  assert((sim.match(/\.ambush = true/g) || []).length === 1 && pageCode('sim.js', "function layAmbush(st, u, text = 'In ambush') {", '\n  }').includes('u.ambush = true;'), 'a way into ambush says nothing');
   // The table shows the words over the piece, going with it, then they fade
   const play = pageCode('board3d.js', 'function playShots(now) {', '\n  }');
   assert(play.includes("if (f.kind === 'say') {") && play.includes('sayOver(add, f, t);'), 'the words are never drawn');
-  assert(pageCode('board3d.js', 'function sayOver(add, f, t) {', '\n  }').includes('liveCentre(f.to.id)'), 'the words do not go with the piece');
+  assert(pageCode('board3d.js', 'function sayOver(add, f, t) {', '\n  }').includes('sayingSpot(f)') && pageCode('board3d.js', 'function sayingSpot(f) {', '\n  }').includes('liveCentre(f.to.id)'), 'the words do not go with the piece');
 });
 
 check('2026-12-13: a piece picked with the mouse is closed in on too, and a piece that moves (yours or the computer\'s) is followed by the camera', () => {
@@ -6340,7 +6344,7 @@ check('2026-12-13: a piece picked with the mouse is closed in on too, and a piec
   assert(click.includes('followIfMoved(chosen, stoodAt);'), 'your piece is not followed');
   assert(pageCode('main.js', 'function runComputer() {', '\n  }').includes('followIfMoved(picked, stoodAt);'), "the computer's piece is not followed");
   const follow = pageCode('main.js', 'function followIfMoved(u, stoodAt) {', '\n  }');
-  assert(follow.includes('if (!moved) return;') && follow.includes('Board.followPiece(u.id, PICK_ZOOM);'), 'it follows a piece that did not move');
+  assert(follow.includes('if (!moved) return;') && follow.includes('Board.followPiece(u.id);'), 'it follows a piece that did not move');
   // The camera goes after the piece where it is each frame, until it stops; a drag, a pinch or Whole board stop it
   const mover = pageCode('board3d.js', 'function followMover(now) {', '\n  }');
   assert(mover.includes('liveCentre(following.id)') && mover.includes('!pieceMoving(g)'), 'the camera does not go with the piece');
@@ -6350,7 +6354,7 @@ check('2026-12-13: a piece picked with the mouse is closed in on too, and a piec
   assert(marks.includes('ringOnPiece(ring, view.selected.id);') && marks.includes('ringOnPiece(ring, u.id);') && pageCode('board3d.js', 'function markAmbush(u) {', '\n  }').includes('ringOnPiece(ring, u.id);'), 'a ring waits where the piece is going');
   assert(pageCode('board3d.js', 'function keepRingsOnPieces() {', '\n  }').includes('liveCentre(r.id)') && fs.readFileSync(path.join(__dirname, '..', 'js', 'board3d.js'), 'utf8').includes('    keepRingsOnPieces();\n'), 'the rings are not moved with the pieces each frame');
   // The computer's aim takes the camera off it
-  assert(pageCode('main.js', 'function frameAim(shot, shooter, target) {', '\n  }').includes('Board.followPiece(null);'), 'the following fights the aim');
+  assert(pageCode('main.js', 'function frameAim(shot, shooter, target) {', '\n  }').includes('Board.closeInOn(') && pageCode('board3d.js', 'function closeInOn(x, z) {', '\n  }').includes('following = null;'), 'the following fights the aim');
 });
 
 check('2026-12-13: on a computer the game opens in a phone-sized frame, laid out and played as on a phone held sideways', () => {
@@ -6369,6 +6373,96 @@ check('2026-12-13: on a computer the game opens in a phone-sized frame, laid out
   assert(pageCode('board3d.js', 'function startingTier() {', '\n  }').includes("if (inPhoneFrame) return 'fast';"), 'the frame does not start on Fast');
   // The tools still test the whole-window page
   for (const tool of ['check-page.js', 'shot.js', 'map-pictures.js']) assert(!fs.readFileSync(path.join(__dirname, tool), 'utf8').includes("8768/')"), `${tool} would land in the phone frame`);
+});
+
+check('2026-12-15: words rise off a piece, either side, that takes cover, skips its go or holds fire, and off a gun that holds fire', () => {
+  const words = st => st.fx.filter(f => f.kind === 'say').map(f => f.text + (f.gun ? ' ' + f.side + ' ' + f.gun : ' ' + f.to.id)).join();
+  // Taking cover on its own go
+  const own = tableWith({ A: [0, 5], d1: [3, 5] });
+  Sim.actTakeCover(own, Sim.unitById(own, 'A'));
+  assert(words(own) === 'Takes cover A', `taking cover says ${words(own) || 'nothing'}`);
+  // The computer's piece (or yours) under fire: higher up, clear of the shot's own words
+  const fired = tableWith({ A: [0, 5], d1: [3, 5] });
+  fired.fx = [];
+  Sim.takeCover(fired, Sim.unitById(fired, 'd1'));
+  assert(words(fired) === 'Takes cover d1' && fired.fx[0].underFire, `taking cover under fire says ${words(fired) || 'nothing'}`);
+  // Skipping
+  const skips = tableWith({ A: [0, 5], d1: [3, 5] });
+  Sim.actSkip(skips, Sim.unitById(skips, 'A'));
+  assert(words(skips) === 'Skips its go A', `skipping says ${words(skips) || 'nothing'}`);
+  // A captain who has rallied someone and stops there hasn't skipped
+  const cap = skips.units.find(u => u.kind === 'captain' && u.side === 'us');
+  Object.assign(cap, { x: 1, y: 2, acted: false, skipped: false, rallied: 1 });
+  skips.fx = []; skips.activeId = cap.id;
+  Sim.actSkip(skips, cap);
+  assert(words(skips) === '', 'a captain who rallied is said to skip his go');
+  // The computer with nothing it can do: every way out of its last resort says what it did
+  const last = pageCode('sim.js', 'function computerLastResort(st, u) {', '\n  }');
+  assert(last.includes("says(st, u, 'cover', 'Takes cover');") && last.includes("says(st, u, 'skip', 'Skips its go');") && last.includes('layAmbush(st, u);'), 'the computer does nothing without saying so');
+  // Guns off the board, yours and the computer's
+  const guns = Sim.newGame(3, 'us', 'hedges', { timer: false });
+  Sim.startRound(guns);
+  guns.drawn = 'us'; guns.human = 'us'; guns.fx = [];
+  Sim.skipSupport(guns, 'mortars');
+  assert(words(guns) === 'Hold fire us mortars', `the mortars holding fire says ${words(guns) || 'nothing'}`);
+  const step = pageCode('sim.js', 'function computerStep(st, showAim = false) {', '\n  }');
+  assert((step.match(/gunSays\(/g) || []).length === 3, "one of the computer's guns holds fire in silence");
+});
+
+check('2026-12-15: the camera does the same on your turn and the computer\'s: one closeness, the piece followed until it has arrived and been seen, the target looked at before the shot', () => {
+  const main = fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8');
+  // One closeness for a pick, a move and an aim, whoever's: never worked out from where the camera happens to be
+  for (const [fn, what] of [['function zoomToPick(u) {', 'your pick'], ['function closeInOnComputer(move) {', "the computer's pick"], ['function frameAim(shot, shooter, target) {', "the computer's aim"], ['function lookThenFire(target, fire) {', 'your shot']]) {
+    const code = pageCode('main.js', fn, '\n  }');
+    assert(code.includes('Board.closeInOn(') && !code.includes('glideTo'), `${what} goes its own way`);
+  }
+  const near = pinched => vm.runInThisContext('((ZOOM, handZoom) => ' + pageCode('board3d.js', 'function closeZoom() {', '\n  }') + ')')({ pick: 1.8 }, pinched)();
+  assert(near(0) === 1.8 && near(3) === 3, 'a pinch is not kept to, or the closeness drifts');
+  // Both sides' tokens end the same way, once everything has been seen
+  assert(pageCode('main.js', 'function changed() {', '\n  }').includes('whenSeen(') && pageCode('main.js', 'function runComputer() {', '\n  }').includes('whenSeen('), 'one side is cut short');
+  for (const fn of ['function whenSeen(next) {', 'function drawNext() {']) {
+    const code = pageCode('main.js', fn, '\n  }');
+    for (const wait of ['busyFor', 'diceLeft', 'moveLeft', 'wordsLeft']) assert(code.includes(`Board.${wait}()`), `${fn} does not wait for ${wait}`);
+  }
+  // Your shot, by its target or by its field, has the camera over there first
+  assert((main.match(/lookThenFire\((aimed|f), /g) || []).length === 2, 'a shot of yours is fired before the camera gets there');
+  // moveLeft: still moving, ask again; just stopped, a moment to see it; then nothing; never for ever
+  const left = (movingSince, stoppedAt, now) => vm.runInThisContext('((movingSince, stoppedAt, ARRIVED, FOLLOW, performance) => ' + pageCode('board3d.js', 'function moveLeft() {', '\n  }') + ')')(movingSince, stoppedAt, 700, { most: 8000 }, { now: () => now })();
+  assert(left(1000, -Infinity, 2000) > 0, 'it does not wait for a piece on its way');
+  assert(left(0, 2000, 2100) === 600 && left(0, 2000, 3000) === 0, 'the arrival is not seen');
+  assert(left(1000, -Infinity, 9999) === 0, 'a stuck piece stops the game');
+  // The glide: sets off gently, gets there, never overshoots, the same at any frame rate
+  const glide = (step, seconds) => {
+    const look = { x: 0 }, speed = { x: 0 };
+    const ease = vm.runInThisContext('((ZOOM, look, lookGoal, speed) => ' + pageCode('board3d.js', 'function ease(way, dt) {', '\n  }') + ')')({ ease: 0.24 }, look, { x: 10 }, speed);
+    let most = 0;
+    for (let t = 0; t < seconds - 1e-9; t += step) { ease('x', step); most = Math.max(most, look.x); }
+    return { x: look.x, most };
+  };
+  assert(glide(1 / 60, 1 / 60).x < 0.2, 'the glide sets off with a jerk');
+  assert(Math.abs(glide(1 / 60, 1.5).x - 10) < 0.01 && glide(1 / 60, 1.5).most <= 10, 'the glide does not get there, or overshoots');
+  assert(Math.abs(glide(1 / 60, 0.3).x - glide(1 / 20, 0.3).x) < 0.01, 'the glide depends on the frame rate');
+});
+
+check('2026-12-15: men are heard running for exactly as long as any are moving, inside a field too', () => {
+  const make = now => vm.runInThisContext(`((pieces, performance) => { const RUNNING = 0.06; ${pageCode('board3d.js', 'function farToGo(g) {', '\n  }')}; return ${pageCode('board3d.js', 'function menRunning() {', '\n  }')}; })`);
+  const base = (from, to) => ({ visible: true, position: { x: from, z: 0 }, userData: { to: { x: to, z: 0 } } });
+  const men = (from, to, b = base(0, 0), more = {}) => ({ visible: true, position: { x: from, z: 0 }, userData: Object.assign({ to: { x: to, z: 0 }, bases: [b] }, more) });
+  const heard = p => make()({ p }, { now: () => 1000 })();
+  assert(heard(men(0, 1)) === true && heard(men(1, 1)) === false, 'men on their way are not heard, or men standing are');
+  assert(heard(men(1, 1, base(0, 0.4))) === true, 'men moving inside their field are silent');
+  assert(heard(men(0, 1, base(0, 0), { drives: {} })) === false, 'a tank or a lorry sounds like men');
+  assert(heard(men(0, 1, base(0, 0), { way: [{ x: 0.5, z: 0, holdUntil: 5000 }] })) === false, 'men stopped by an ambush are heard running');
+  const board = fs.readFileSync(path.join(__dirname, '..', 'js', 'board3d.js'), 'utf8');
+  assert(board.includes('Sound.menRunning(menRunning());'), 'the table never says when men run');
+  for (const take of ['step1', 'step2', 'step3']) assert(fs.existsSync(path.join(__dirname, '..', 'assets', 'audio', take + '.mp3')), `${take}.mp3 is missing`);
+});
+
+check('2026-12-15: no two faces of the city walls in the very same place, and the camera tells close ones apart', () => {
+  const models = fs.readFileSync(path.join(__dirname, '..', 'js', 'models.js'), 'utf8');
+  const wall = models.slice(models.indexOf('function ruinWall('), models.indexOf('function rubbleLine('));
+  assert((wall.match(/PROUD/g) || []).length >= 7, 'the soot, the last pier or a corner is level with what it covers again');
+  assert(fs.readFileSync(path.join(__dirname, '..', 'js', 'board3d.js'), 'utf8').includes('new T.PerspectiveCamera(34, 16 / 9, NEAREST, 80)'), 'the camera is back to seeing from a hair away');
 });
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');

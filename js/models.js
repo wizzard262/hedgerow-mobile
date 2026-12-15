@@ -938,6 +938,8 @@ const Models = (() => {
   // bays, each a pier and a window, every bay broken off at its own height (storeys: the most it keeps), the windows
   // gaping, plaster on brick with soot, rubble heaped at its foot
   const STOREY = 0.075;
+  // How far a part that covers another stands out from it, so the two are never in the very same place
+  const PROUD = 0.003;
   function ruinMats() {
     if (!M.plaster) {
       M.plaster = mat('#a59b88', 0.95);
@@ -968,12 +970,13 @@ const Models = (() => {
         g.add(at(box(bay - pier, sill, thick, face), x0 + pier + (bay - pier) / 2, y + sill / 2, 0));
         g.add(at(box(bay - pier, 0.012, thick, face), x0 + pier + (bay - pier) / 2, y + STOREY - 0.006, 0));
       }
-      // Soot over the top of the broken bay
-      g.add(at(box(pier * 1.02, 0.02, thick * 1.05, M.soot), x0 + pier / 2, tall - 0.01, 0));
+      // Soot over the top of the broken bay, capping it (PROUD: never level with the pier's own top, Steve 2026-12-15:
+      // two faces in the very same place flash through each other as the camera moves)
+      g.add(at(box(pier * 1.04, 0.02 + PROUD, thick + PROUD * 2, M.soot), x0 + pier / 2, tall - 0.01 + PROUD / 2, 0));
     }
-    // The last pier, closing the row
-    const end = Math.max(1, storeys - Math.floor(R() * 2)) * STOREY;
-    g.add(at(box(pier, end, thick, M.plaster), length / 2 - pier / 2, end / 2, 0));
+    // The last pier, closing the row: a hair thicker and taller than the last bay it stands over
+    const end = Math.max(1, storeys - Math.floor(R() * 2)) * STOREY + PROUD;
+    g.add(at(box(pier, end, thick + PROUD * 2, M.plaster), length / 2 - pier / 2, end / 2, 0));
     // Rubble heaped along its foot, both sides
     for (let k = 0; k < 7; k++) {
       const lump = box(0.03 + R() * 0.04, 0.012 + R() * 0.02, 0.025 + R() * 0.03, R() < 0.5 ? M.rubble : M.brick);
@@ -986,19 +989,20 @@ const Models = (() => {
   function ruinCorner(storeys, arms, seed) {
     ruinMats();
     const R = seeded(seed * 13 + 5);
-    const g = new T.Group(), thick = 0.034, arm = 0.17;
+    const g = new T.Group(), thick = 0.044, arm = 0.17;
     const tall = storeys * STOREY;
     const face = R() < 0.4 ? M.brick : M.plaster;
     g.add(at(box(0.06, tall, 0.06, face), 0, tall / 2, 0));
     for (const way of arms) {
       // Each arm a little lower than the corner, broken off at the end
-      const h = Math.max(STOREY, tall - STOREY * Math.floor(R() * 2));
+      // (a hair over the storey: the walls it runs along stop level with one)
+      const h = Math.max(STOREY, tall - STOREY * Math.floor(R() * 2)) + PROUD * 2;
       const dir = { e: [1, 0], w: [-1, 0], s: [0, 1], n: [0, -1] }[way];
       const piece = box(dir[0] ? arm : thick, h, dir[1] ? arm : thick, face);
       g.add(at(piece, dir[0] * arm / 2, h / 2, dir[1] * arm / 2));
       // Its windows, dark holes up the arm, a storey apart
       for (let s = 0; s < Math.floor(h / STOREY); s++) {
-        const hole = box(dir[0] ? 0.05 : thick * 1.1, 0.035, dir[1] ? 0.05 : thick * 1.1, M.soot);
+        const hole = box(dir[0] ? 0.05 : thick + PROUD * 2, 0.035, dir[1] ? 0.05 : thick + PROUD * 2, M.soot);
         g.add(at(hole, dir[0] * arm * 0.6, s * STOREY + 0.04, dir[1] * arm * 0.6));
       }
     }
@@ -1170,7 +1174,7 @@ const Models = (() => {
   // and a lantern; any other is a square corner building of the row's look, a storey taller under a hipped roof
   function parisCorner(look, floors, seed, dome) {
     parisMats();
-    const R = seeded(seed * 13 + 1), g = new T.Group(), S = PARIS.depth + 0.012, G = PARIS.ground, F = PARIS.floor;
+    const R = seeded(seed * 13 + 1), g = new T.Group(), S = PARIS.depth + 0.018, G = PARIS.ground, F = PARIS.floor;
     if (look === 'block' && dome) {
       const r = S * 0.72, H = G + (floors + 1) * F;
       g.add(at(cyl(r, r, H, M.parisStone, 20), 0, H / 2, 0));

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hedgerow: rally trumpets</title>
+<style>
+  /* Six trumpets to choose from for a rally (Steve, 2026-12-15): tap one to hear it */
+  body { margin: 0; min-height: 100vh; background: #1f1b15; color: #f0e8d6; font: 18px Georgia, serif; display: flex; align-items: center; justify-content: center; }
+  main { width: min(560px, 92vw); padding: 24px 0; }
+  h1 { font-size: 26px; margin: 0 0 16px; color: #d9b45a; }
+  button { display: flex; width: 100%; gap: 16px; align-items: center; margin: 0 0 10px; padding: 14px 18px; border: 2px solid #5a4d38; border-radius: 10px; background: #2d2720; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  button:hover, button:focus-visible { border-color: #d9b45a; }
+  button.on { background: #e07b22; color: #1f1208; border-color: #ffb25c; }
+  b { font-size: 26px; width: 1.2em; }
+  small { display: block; opacity: .8; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🎺 Tap to hear each trumpet</h1>
+  <button data-n="1"><b>1</b><span>Attention<small>One trumpet, 2.3 seconds</small></span></button>
+  <button data-n="2"><b>2</b><span>First Call<small>One trumpet, short notes then one held, 1.9 seconds</small></span></button>
+  <button data-n="3"><b>3</b><span>Assembly<small>One trumpet, "everyone gather", 1.9 seconds</small></span></button>
+  <button data-n="4"><b>4</b><span>Recall<small>One trumpet, quick and busy, 2 seconds</small></span></button>
+  <button data-n="5"><b>5</b><span>Charge!<small>The end of the cavalry charge, 2 seconds</small></span></button>
+  <button data-n="6"><b>6</b><span>Attention, full section<small>Several trumpets together, 2.3 seconds</small></span></button>
+</main>
+<script>
+  // One at a time: a new tap stops the last
+  let playing = null;
+  for (const button of document.querySelectorAll('button')) {
+    button.onclick = () => {
+      if (playing) playing.pause();
+      for (const other of document.querySelectorAll('button')) other.classList.remove('on');
+      button.classList.add('on');
+      playing = new Audio(`bugles/bugle${button.dataset.n}.mp3`);
+      playing.onended = () => button.classList.remove('on');
+      playing.play();
+    };
+  }
+</script>
+</body>
+</html>

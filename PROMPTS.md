@@ -2303,6 +2303,33 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Done: the white ring of a picked piece, the green ring of a ready one and the ambush ring are put under the piece where it is drawn, every frame (`ringOnPiece`, `keepRingsOnPieces` in board3d.js)
 - Tests: a new check; all pass
 
+## 379. Words on the table for what can't be seen (v263)
+
+- Steve: show text when a piece takes cover, skips its go (especially the computer's) or does anything else that isn't obvious
+- Done: "Takes cover", "Skips its go", "Holds fire", "Stuck in the wire" and "Turns, in ambush" rise off the piece, either side's, as "In ambush" does; a gun off the board says "Hold fire", the bomber "Stays away" (`says`, `gunSays` in sim.js; `sayingSpot`, `bringIntoView` in board3d.js). Under fire, "Takes cover" goes higher, clear of the shot's own words. The next token waits until they have been read (`wordsLeft`)
+- Assumptions (Claude): a move and a shot are plain to see, so they get no words; a captain who moved or rallied and then stops hasn't skipped
+- Still to come: a trumpet for a rally; six to choose from in `tools/bugle-options.html`
+
+## 380. Men heard running (v263)
+
+- Steve: some sounds are missing, the infantry walking he thinks
+- Found: the old sound was made up, mostly a deep thud a phone's speaker can't play (heard for 3% of the time above 500 Hz, against a rifle's 20%), over in about a second, and not played at all for a move inside a field
+- Done: recorded boots on gravel and stone (CC0), a few men out of step, for exactly as long as any men are moving (`menRunning` in board3d.js and sound.js), about as loud as a rifle
+
+## 381. The camera the same for both sides (v263)
+
+- Steve: the camera movement is still not right and seems inconsistent between player and enemy
+- Found: your piece was left 0.7 s after its order, often before it got there, the computer's after 2.6 s; a computer's shot had its target looked at first, yours didn't; how near it went depended on where it had been before; after an ambush on the way it went back to where the piece had been
+- Done: one set of steps for both. Pick: close in. Move: go with the piece until it has arrived, and 0.7 s more. Shot: over to the target first, then fire, then in on the hit. Then the whole board. One closeness (`ZOOM.pick`, or nearer if you pinched in), one way in (`closeInOn`), one wait at the end (`whenSeen`); it sets off and stops gently (`ease`)
+- Assumptions (Claude): a gun off the board isn't closed in on when the computer picks it, as yours isn't (you need to see the targets); if your piece has more to do after a shot, the camera comes back to it
+
+## 382. City walls that flashed as the table was dragged (v263)
+
+- Steve: in Paris and Stalingrad the cover's top edges glitch and flash while panning
+- Found: in Stalingrad parts sat in the very same place (soot on a pier, a wall's end on its last bay, a corner on a wall); in both the camera told close surfaces apart too coarsely; and Fast drew thin edges without smoothing at 1 pixel to a point
+- Done: those parts stand out by a hair (`PROUD`), the camera's nearest distance is 1 field (`NEAREST`), and Fast in the phone version smooths edges and draws up to 2 pixels to a point within the same budget of pixels. Pixels that flash in a tiny pan: Paris 11,212 to 37, Stalingrad 1,986 to 11
+- Tests for 379–382: five new checks; all pass. Played in a visible browser with both sides' camera logged. No balance run. Speed on a real phone not checked. Screenshots 170
+
 ## Sessions
 
 | # | Date | Length | What we did |
@@ -2322,3 +2349,4 @@ How the game was made: each prompt, what was built, and the assumptions made.
 | 13 | 2026-12-12 | about 20 minutes | Prompt 370: New game shows each player's token and country, a full-width Start, a click on picking a battle; a new token lets go; token top, card far bottom |
 | 14 | 2026-12-12 | about an hour | Prompt 371: Basic training, a tutorial battle first in the campaign |
 | 15 | 2026-12-12 | about 40 minutes | Prompts 372–374: a battle tapped glides to the middle of the list; a computer's Move & shoot moves before it aims; a tall, thin piece card |
+| 16 | 2026-12-15 | about an hour | Prompts 379–382: words for taking cover and skipping, boots heard, one camera for both sides, no flashing city walls |

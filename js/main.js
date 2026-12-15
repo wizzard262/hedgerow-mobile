@@ -7,9 +7,11 @@ window.Game = (() => {
   // viewChanged: what is marked on the table has changed, not just the cross-hairs' pulse. gameChanged: the game itself has
   let viewChanged = true, gameChanged = true;
   function redraw() { dirty = true; viewChanged = true; }
-  // The German move just made ({ id or gun, what }), kept on the table for COMPUTER_MOVE_SHOWN ms after its token ends
+  // The computer's move just made ({ id or gun, what }), kept on the table until it has been seen (whenSeen)
   let shownMove = null;
-  const COMPUTER_MOVE_SHOWN = 2200;
+  // ms after a token's piece has done its thing, yours or the computer's alike (Steve, 2026-12-15), before whenSeen asks
+  // whether it is all over: time for the table to have started showing it
+  const TOKEN_SEEN = 700;
   // A computer's Move & shoot: true while the piece is on its way, its aim not shown yet (arriveThenAim)
   let aimHeld = false;
   const $ = s => document.querySelector(s);
@@ -98,7 +100,7 @@ window.Game = (() => {
       UI.update();
       Board.clearToken();
       // (a hand-to-hand fight still being shown on the table is seen to the end first)
-      later(() => { drawing = false; drawNext(); }, 700 + Board.busyFor());
+      later(() => whenSeen(() => { drawing = false; drawNext(); }), TOKEN_SEEN);
     }
   }
 
@@ -259,6 +261,42 @@ window.Game = (() => {
     redraw();
   }
 
+  // ---------- Both sides' turns alike (Steve, 2026-12-15) ----------
+
+  // Once everything going on has been seen to its end: shots landed and fights over, the dice read, the piece that moved
+  // arrived and seen there, the words on the table read. Then do `next`. The same for your tokens and the computer's
+  function whenSeen(next) {
+    const left = Math.max(Board.busyFor(), Board.diceLeft(), Board.moveLeft(), Board.wordsLeft());
+    if (left > 0) { later(() => whenSeen(next), left + 50); return; }
+    next();
+  }
+
+  // Your shot (Steve, 2026-12-15: as the computer's): the camera goes over to the target first, and then it is fired.
+  // If your piece has more to do after it, the camera comes back to it
+  const LOOK_FIRST = 600;              // ms for the camera to get there
+  function lookThenFire(target, fire) {
+    const shooter = UI.selected();
+    asking = true;                                                      // the table waits meanwhile
+    Board.closeInOn(target.x + 0.5, target.y + 0.5);
+    redraw();
+    later(() => {
+      asking = false;
+      fire();
+      if (shooter) later(() => whenSeen(() => backToPiece(shooter, target)), TOKEN_SEEN);
+    }, LOOK_FIRST);
+  }
+  // The camera back on your piece after its shot, if its token isn't over (a captain with a rally left, say) and you
+  // haven't moved the table yourself
+  function backToPiece(shooter, target) {
+    const stillGoing = st.activeId === shooter.id && st.drawn === st.human && shooter.x !== null;
+    if (!stillGoing) return;
+    const view = Board.view();
+    const untouched = Math.hypot(view.x - target.x - 0.5, view.z - target.y - 0.5) < 1;
+    if (!untouched) return;
+    Board.closeInOn(shooter.x + 0.5, shooter.y + 0.5);
+    redraw();
+  }
+
   // ---------- The bag ----------
 
   // Draw the next token: it grows and floats to the middle of the table, then that side moves. An empty bag ends the round
@@ -267,7 +305,8 @@ window.Game = (() => {
     if (st.won || st.lost) return showResult();
     // Shots still flying (a tank turns before it fires), or their dice only just down: the next token waits, so every
     // roll can be read
-    const flying = Math.max(Board.busyFor(), Board.diceLeft());
+    // (and a piece on its way gets there first, and any words are read)
+    const flying = Math.max(Board.busyFor(), Board.diceLeft(), Board.moveLeft(), Board.wordsLeft());
     if (flying > 0) { later(drawNext, flying + 150); return; }
     // Basic training: a lesson being read holds the next token until "Got it"
     if (Tutorial.holds()) { later(drawNext, 300); return; }
@@ -294,6 +333,8 @@ window.Game = (() => {
     if (st.won || st.lost) return showResult();
     Sim.startRound(st);
     changed();
+    // The whole board, to see them all go
+    Board.wholeBoard();
     // Every piece's token flies back into the bag (Steve), then the first is drawn
     UI.returnTokens(() => later(drawNext, 400));
   }
@@ -319,7 +360,7 @@ window.Game = (() => {
     // A piece, or their mortars or artillery off the board
     if (move && move.id) { Sound.play('select'); Board.bounce(Sim.unitById(st, move.id)); computerPicked = move.id; }
     if (move && move.gun) { Sound.play('select'); Board.bounceGun(Sim.computerSide(st), move.gun); }
-    // (phone version, Steve 2026-12-12) The camera closes in on the piece or gun it picked, as on one of yours
+    // (phone version, Steve 2026-12-12) The camera closes in on the piece it picked, as on one of yours
     closeInOnComputer(move);
     // The dice of the last attack go once the next piece is chosen (Steve), theirs as yours
     Board.clearDice();
@@ -330,8 +371,6 @@ window.Game = (() => {
   // The German piece moves; before it fires, its targets show as yours do (Steve), then if it fires on a piece that
   // could take cover, ask first
   const COMPUTER_AIM_SHOWN = 1400;
-  // A Move & shoot: the piece gets there before its shot is aimed at for that long
-  const COMPUTER_ARRIVES = 1100;
   function runComputer() {
     // The piece it picked, and where it stood, to follow it if it moves
     const picked = computerPicked ? Sim.unitById(st, computerPicked) : null;
@@ -354,7 +393,7 @@ window.Game = (() => {
     followIfMoved(picked, stoodAt);
     // The Germans' move wiped one side out: the game is over
     if (st.won || st.lost) return showResult();
-    later(() => { shownMove = null; redraw(); Board.clearToken(); later(drawNext, 400); }, COMPUTER_MOVE_SHOWN + Board.busyFor());
+    later(() => whenSeen(() => { shownMove = null; redraw(); Board.clearToken(); later(drawNext, 400); }), TOKEN_SEEN);
   }
 
   // A piece of yours under fire: Stand fast or Take cover, in a word bubble by it (Steve: no dialog)
@@ -534,11 +573,11 @@ window.Game = (() => {
     const aimed = Board.targetAt(UI.targets(), e.clientX, e.clientY, fightThere ? AIM_EXACT : undefined);
     const shotAsks = aimed ? UI.asksForShot(aimed) : null;
     if (shotAsks) {
-      askThenFire(shotAsks, () => {
+      askThenFire(shotAsks, () => lookThenFire(aimed, () => {
         if (UI.shootTarget(aimed)) hotTarget = null;
         changed();
         if (st.won || st.lost) showResult();
-      });
+      }));
       return;
     }
     // Your mortars or artillery off the board: choose them like a piece
@@ -568,7 +607,7 @@ window.Game = (() => {
     // A click on a lit field that fires: the other player is asked first, then the click goes through
     const clicked = { x: e.clientX, y: e.clientY };
     const fieldAsks = UI.asksForField(f.x, f.y);
-    if (fieldAsks && fieldAsks.length) { askThenFire(fieldAsks, () => clickOnField(f, clicked)); return; }
+    if (fieldAsks) { askThenFire(fieldAsks, () => lookThenFire(f, () => clickOnField(f, clicked))); return; }
     clickOnField(f, clicked);
   });
 
@@ -625,8 +664,8 @@ window.Game = (() => {
     aimHeld = true;                                                     // the aim waits
     const mover = Sim.unitById(st, shot.shooter);                       // the piece moving (already there in the rules)
     changed();                                                          // the move plays on the table
-    if (mover.x !== null) Board.followPiece(mover.id, PICK_ZOOM);      // the camera goes with it, field by field
-    later(showHeldAim, COMPUTER_ARRIVES + Board.busyFor());             // until it is there (and any ambush shown)
+    if (mover.x !== null) Board.followPiece(mover.id);                 // the camera goes with it, field by field
+    later(() => whenSeen(showHeldAim), TOKEN_SEEN);                     // until it is there (and any ambush shown)
   }
   // The piece is there: its aim shows, the camera goes to the target (frameAim), then it fires
   function showHeldAim() {
@@ -643,7 +682,7 @@ window.Game = (() => {
     // Still in the same field: nothing to follow
     const moved = u.x !== stoodAt.x || u.y !== stoodAt.y;
     if (!moved) return;
-    Board.followPiece(u.id, PICK_ZOOM);
+    Board.followPiece(u.id);
   }
 
   // The computer's aim (Steve, 2026-12-12): once it has picked its target, the camera goes over to it, as close as on a
@@ -652,24 +691,21 @@ window.Game = (() => {
   function frameAim(shot, shooter, target) {
     if (framedAim === shot) return;
     framedAim = shot;
-    Board.followPiece(null);                                            // (the target has the camera now)
-    Board.glideTo(target.x + 0.5, target.y + 0.5, Math.max(PICK_ZOOM, Board.view().zoom));
+    Board.closeInOn(target.x + 0.5, target.y + 0.5);                    // (off the piece it was going with, if any)
   }
-  // The computer's pick: the camera closes in on its piece, or on its gun off the board
+  // The computer's pick: the camera closes in on its piece. A gun off the board hops where it is, the whole board still
+  // in sight, as when you pick one of yours
   function closeInOnComputer(move) {
     if (!move) return;
     const u = move.id ? Sim.unitById(st, move.id) : null;
-    if (u && u.x !== null) { Board.glideTo(u.x + 0.5, u.y + 0.5, PICK_ZOOM); return; }
-    if (move.gun) { const g = Board.gunSpot(Sim.computerSide(st), move.gun); Board.glideTo(g.x, g.z, PICK_ZOOM); }
+    if (u && u.x !== null) Board.closeInOn(u.x + 0.5, u.y + 0.5);
   }
 
-  // A piece of yours picked with a finger (phone version): the camera glides in on it (PICK_ZOOM times the whole board,
-  // or nearer if already nearer), so its fields are big enough to tap. Its menu waits until the camera is there
-  const PICK_ZOOM = 1.8;
+  // A piece of yours picked (phone version): the camera glides in on it (ZOOM.pick times the whole board, or nearer if
+  // you have pinched in), so its fields are big enough to tap. Its menu waits until the camera is there
   let menuAfterGlide = false;
   function zoomToPick(u) {
-    const zoom = Math.max(PICK_ZOOM, Board.view().zoom);
-    Board.glideTo(u.x + 0.5, u.y + 0.5, zoom);
+    Board.closeInOn(u.x + 0.5, u.y + 0.5);
     if (!Board.gliding()) return;
     UI.parkMenu();
     menuAfterGlide = true;

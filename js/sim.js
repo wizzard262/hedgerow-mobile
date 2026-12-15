@@ -1944,6 +1944,7 @@ const Sim = (() => {
     if (st.tokens && !u.acted) u.acted = true;
     else u.spentNext = true;
     u.down = true;
+    says(st, u, 'cover', 'Takes cover', true);
     return { line: `${u.name} takes cover` };
   }
 
@@ -1967,8 +1968,9 @@ const Sim = (() => {
     if (!canTakeCover(st, u)) return { ok: false };
     // Its move and its token are used
     spend(st, u);
-    // Its men get down
+    // Its men get down, and it says so on the table
     u.down = true;
+    says(st, u, 'cover', 'Takes cover');
     // The captain gives up any rallies he has left too, as when he skips
     if (u.kind === 'captain') u.skipped = true;
     return { ok: true, lines: [`☂️ ${u.name} takes cover.`] };
@@ -2717,12 +2719,23 @@ const Sim = (() => {
 
   // Into ambush, either side's piece, whichever way it got there (Steve, 2026-12-13: on a phone you must see it say so):
   // "In ambush" rises off the piece on the table
-  function layAmbush(st, u) {
+  function layAmbush(st, u, text = 'In ambush') {
     // It waits
     u.ambush = true;
-    // The words on the table (see playShots in board3d.js)
-    const words = { kind: 'say', what: 'ambush', text: 'In ambush', x: u.x, y: u.y, to: { id: u.id } };
+    says(st, u, 'ambush', text);
+  }
+
+  // Words that rise off a piece on the table, either side's, for what it does that can't be seen otherwise (Steve,
+  // 2026-12-15): taking cover, skipping its go, holding fire, stuck in the wire (see playShots in board3d.js)
+  //   what: picks their colour; underFire: they go higher, clear of the words for the shot coming in
+  function says(st, u, what, text, underFire = false) {
+    const words = { kind: 'say', what, text, x: u.x, y: u.y, to: { id: u.id } };
+    if (underFire) words.underFire = true;
     st.fx.push(words);
+  }
+  // The same over a side's mortars, artillery or bomber, off the board
+  function gunSays(st, side, gun, what, text) {
+    st.fx.push({ kind: 'say', what, text, side, gun });
   }
 
   // A piece has just moved or shot in the open: every enemy lying in ambush that can see it and hit it on 6 or less fires
@@ -2782,6 +2795,7 @@ const Sim = (() => {
         // Caught half way through (Steve): the table shows it across the edge, facing on, the wire dragged round it
         u.snag = from;
         u.aim = { e: 0, n: Math.PI / 2, w: Math.PI, s: -Math.PI / 2 }[dirTo(from, p)];
+        says(st, u, 'stuck', 'Stuck in the wire');
       }
       if (how) lines.push(moveLine(u, how).replace(/\.$/, ''));
       lines.push(...takeMineLines(st));
@@ -2925,9 +2939,9 @@ const Sim = (() => {
   }
   // After a machine-gun team's move, either side's: it lies in ambush there and then, with nothing to choose (Steve,
   // 2026-11-22: they never would not). Returns true if it did
-  function ambushAfterMoving(st, u) {
+  function ambushAfterMoving(st, u, text) {
     if (!movesThenAmbushes(u) || u.x === null) return false;
-    layAmbush(st, u);
+    layAmbush(st, u, text);
     u.mayAmbush = false;
     u.halfShot = false;
     faceNearestEnemy(st, u);
@@ -2960,7 +2974,7 @@ const Sim = (() => {
       // The words for its turn
       const turned = `↪️ ${u.name} turns to face ${SIDE_NAMES[way[0]] || way}${way.length > 1 ? (way[1] === 'e' ? '-east' : '-west') : ''}`;
       // It lies in ambush facing that way, by itself (Steve, 2026-11-27)
-      const ambushed = ambushAfterMoving(st, u);
+      const ambushed = ambushAfterMoving(st, u, 'Turns, in ambush');
       return { ok: true, lines: [ambushed ? `${turned}, and lies in ambush.` : `${turned}.`] };
     }
     const to = isPak ? pakPlaceFor(st, u, side) : freePlace(st, u, u.x, u.y, side);
@@ -3470,7 +3484,7 @@ const Sim = (() => {
           u.aim = way;
           computerSays(st, `Turns to face ${e.name}`);
           rep.push(`↪️ ${u.name} turns to face ${e.name} and lies in ambush.`);
-          layAmbush(st, u);
+          layAmbush(st, u, 'Turns, in ambush');
           return null;
         }
       }
@@ -3534,6 +3548,7 @@ const Sim = (() => {
     // Holding the goal under an enemy's guns: its men get down (Steve, 2026-11-24)
     if (computerCoversGoal(st, u)) {
       u.down = true;
+      says(st, u, 'cover', 'Takes cover');
       computerSays(st, 'Takes cover');
       st.computer.rep.push(`☂️ ${u.name} takes cover.`);
       return null;
@@ -3546,7 +3561,11 @@ const Sim = (() => {
       faceNearestEnemy(st, u);
       computerSays(st, 'Lies in ambush');
       st.computer.rep.push(`🪤 ${u.name} lies in ambush.`);
+      return null;
     }
+    // Nothing at all it can do: it says so (Steve, 2026-12-15)
+    says(st, u, 'skip', 'Skips its go');
+    computerSays(st, 'Skips its go');
     return null;
   }
 
@@ -3779,7 +3798,7 @@ const Sim = (() => {
       if (side === 'us') st.computer.mortar = false;
       const t = fieldGun === 'artillery' ? artilleryTarget(st, side) : mortarTarget(st, side);
       computerSays(st, t ? `Shells ${t.name}` : 'Holds fire: no target');
-      if (!t) st.fired[side][fieldGun] = 'held';
+      if (!t) { st.fired[side][fieldGun] = 'held'; gunSays(st, side, fieldGun, 'hold', 'Hold fire'); }
       if (t) {
         // (nobody of yours is asked: no taking cover from shells, Steve)
         st.computer.shelling = { which: fieldGun, x: t.x, y: t.y, target: t.id };
@@ -3800,7 +3819,7 @@ const Sim = (() => {
       st.computer.mortar = false;
       const t = mortarTarget(st, 'de');
       computerSays(st, t ? `Mortars ${t.name}` : 'Holds fire: no target');
-      if (!t) st.fired[side].mortars = 'held';
+      if (!t) { st.fired[side].mortars = 'held'; gunSays(st, side, 'mortars', 'hold', 'Hold fire'); }
       if (t) {
         const r = plan({ mortar: true, target: t.id });
         if (r) return r;
@@ -3811,7 +3830,7 @@ const Sim = (() => {
       st.computer.bomber = false;
       const run = bestBomberRun(st, side);
       computerSays(st, run ? 'Flies in' : 'Stays away: nothing worth bombing');
-      if (!run) st.fired[side].bomber = 'held';
+      if (!run) { st.fired[side].bomber = 'held'; gunSays(st, side, 'bomber', 'hold', 'Stays away'); }
       if (run) {
         // (nobody of yours is asked: no taking cover from bombs, Steve)
         st.computer.run = { x: run.x, y: run.y };
@@ -3864,9 +3883,12 @@ const Sim = (() => {
   function actSkip(st, u) {
     const able = canAct(st, u) || (u.kind === 'captain' && canRally(st, u));
     if (!able) return { ok: false };
+    // (a captain who has moved or rallied someone hasn't skipped his go: he is only stopping there)
+    const didSomething = u.acted || u.rallied > 0;
     spend(st, u);
     // The captain skipping gives up any rallies he has left too (Steve: that is how he stops)
     if (u.kind === 'captain') u.skipped = true;
+    if (!didSomething) says(st, u, 'skip', 'Skips its go');
     return { ok: true, lines: [`⏭️ ${u.name} holds its ground this round.`] };
   }
   // Is Skip turn on offer to a person for this piece (Steve, 2026-11-27)? Only when it could skip and can neither lie in
@@ -3888,12 +3910,14 @@ const Sim = (() => {
     if (!u || (!u.halfShot && !u.mayAmbush)) return { ok: false };
     u.halfShot = false;
     u.mayAmbush = false;
+    says(st, u, 'hold', 'Holds fire');
     return { ok: true, lines: [`⏭️ ${u.name} holds its fire.`] };
   }
 
   function skipSupport(st, which) {
     if (!canFire(st, which)) return { ok: false };
     st.fired[st.human][which] = 'held';
+    gunSays(st, st.human, which, 'hold', which === 'bomber' ? 'Stays away' : 'Hold fire');
     if (st.tokens) { st.activeId = 'gun:' + which; activated(st, { side: st.human, gun: which }); }
     if (which === 'bomber') return { ok: true, lines: [`⏭️ The ${bomberName(st.human)} stays away this round.`] };
     return { ok: true, lines: [`⏭️ The ${which === 'mortars' ? 'mortars' : 'artillery'} hold fire this round.`] };

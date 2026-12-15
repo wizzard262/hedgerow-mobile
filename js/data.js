@@ -704,7 +704,9 @@ function pixelRatioFor(width, height, screenRatio, budget, most = 1.5) {
 //   shadowMap: the shadow's size in pixels; softShadows: blurred shadow edges; menShadows: men and their bases cast shadows
 const GRAPHICS = {
   detailed: { name: 'Detailed', pixels: PIXELS.start, least: PIXELS.least, most: 1.5, antialias: true, shadowMap: 4096, softShadows: true, menShadows: true },
-  fast: { name: 'Fast', pixels: 1200000, least: 700000, most: 1, antialias: false, shadowMap: 1024, softShadows: false, menShadows: false },
+  // (phone version, Steve 2026-12-15: smoothed edges and up to 2 pixels to a point, still within the same budget of pixels.
+  // A phone's screen is small but sharp: at 1 to 1 the roofs' and walls' thin top edges flashed as the table was dragged)
+  fast: { name: 'Fast', pixels: 1200000, least: 700000, most: 2, antialias: true, shadowMap: 1024, softShadows: false, menShadows: false },
 };
 // Which to start with on a machine never asked before: Fast on a Chromebook, a machine of four cores or fewer, or one
 // drawing in software or on a small graphics chip; Detailed otherwise
