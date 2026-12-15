@@ -6469,6 +6469,18 @@ check('2026-12-15: a rally blows the whistle, either side, and men driven back b
   assert(fs.existsSync(path.join(__dirname, '..', 'assets', 'audio', 'whistle.mp3')), 'whistle.mp3 is missing');
 });
 
+check('2026-12-15: men charging shout as they set off, either side, and a tank does not', () => {
+  // The table's own line for the shout, run with a stand-in for the sound
+  const code = pageCode('board3d.js', 'const charger = pieces[f.attacker];', "Sound.play('charge', queued / 1000);");
+  const heard = piece => vm.runInThisContext(`((f, pieces, queued) => { const played = []; const Sound = { play: (n, wait) => played.push(n + wait) }; ${code} return played; })`)({ attacker: 'a' }, piece ? { a: piece } : {}, 180);
+  assert(heard({ userData: {} }).join() === 'charge0.18', 'men charge in silence, or not in their turn');
+  assert(heard({ userData: { drives: {} } }).length === 0, 'a tank shouts');
+  assert(heard(null).length === 0, 'a piece not on the table shouts');
+  const sound = fs.readFileSync(path.join(__dirname, '..', 'js', 'sound.js'), 'utf8');
+  assert(sound.includes("charge: ['charge.mp3']") && sound.includes("charge(t) { playFile('charge'"), 'the war cry is not the sound of a charge');
+  assert(fs.existsSync(path.join(__dirname, '..', 'assets', 'audio', 'charge.mp3')), 'charge.mp3 is missing');
+});
+
 check('2026-12-15: no two faces of the city walls in the very same place, and the camera tells close ones apart', () => {
   const models = fs.readFileSync(path.join(__dirname, '..', 'js', 'models.js'), 'utf8');
   const wall = models.slice(models.indexOf('function ruinWall('), models.indexOf('function rubbleLine('));

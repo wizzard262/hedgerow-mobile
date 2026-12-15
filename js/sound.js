@@ -57,6 +57,7 @@ const Sound = (() => {
     bigBoom: ['boom2.mp3'],
     step: ['step1.mp3', 'step2.mp3', 'step3.mp3'],   // a boot on gravel and stone (Steve, 2026-12-15)
     whistle: ['whistle.mp3'],         // an officer's whistle, short then long, for a rally (Steve, 2026-12-15)
+    charge: ['charge.mp3'],           // a crowd of men shouting "Charge!" (Steve, 2026-12-15)
     tracks: ['tracks.mp3'],           // a tank's tracks rattling as it drives (Steve)
   };
   const recorded = {};
@@ -218,6 +219,8 @@ const Sound = (() => {
     bombers,
     // A rally: the officer's whistle, the same either side (Steve). Softer than a shot: so high a note carries anyway
     rally(t) { playFile('whistle', t, 0.7); },
+    // Men charging: their war cry as they run in, the same either side (Steve)
+    charge(t) { playFile('charge', t, 0.9); },
     // A firework (Steve: Paris liberated): a whistle going up, a bang, and a crackle of stars, a little way off
     firework(t) {
       tone(t, 1.0, 700 + Math.random() * 300, 1900 + Math.random() * 600, 0.05, 'sine');

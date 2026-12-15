@@ -18,13 +18,7 @@ All free to use. The clips were cut, mixed to mono, resampled to 48 kHz and leve
 | step1, step2 | gravel.ogg, two steps | "Different steps on wood, stone, leaves, gravel and mud", via [OpenGameArt](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) | CC0 |
 | step3 | stone01.ogg | The same set | CC0 |
 | whistle | "referee-whistle-blow-gymnasium" (218318) by splicesound, its blast cut short then long, with a little echo | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:218318_splicesound_referee-whistle-blow-gymnasium.wav) | CC0 |
-
-The war cries to choose from for a charge (`tools/charge/`), cut and layered for Hedgerow; all from Freesound and CC0, but for one shout:
-- 1 and 6, the crowd: "Crowd Yells Charge, Continues" by Shane Vincent ([763823](https://freesound.org/s/763823/))
-- 2, 3 and 5: "Middle Ages War Cry" and "Middle Ages War Cry 3" by joelcarrsound ([521830](https://freesound.org/s/521830/), [521831](https://freesound.org/s/521831/))
-- 4 and 5: "Studio roar" by AugustSandberg ([265554](https://freesound.org/s/265554/))
-- 5: "Male Yelling out a War Cry 3" by WelvynZPorterSamples ([621352](https://freesound.org/s/621352/))
-- 6, the first man: "Soldier Voice Acting" by kurt, via [OpenGameArt](https://opengameart.org/content/soldier-voice-acting), **CC-BY 3.0: kurt must be credited if 6 is used**
+| charge | "Crowd Yells Charge, Continues" (763823) by Shane Vincent (ShangusBurger), its first 2.5 seconds | [Freesound](https://freesound.org/s/763823/) | CC0 |
 
 Made in the browser instead (no recording): bazookas, mortars firing, shells whistling in, a shell striking armour,
 bullets landing and tank engines.

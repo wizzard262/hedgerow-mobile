@@ -3664,7 +3664,11 @@ const Board = (() => {
       // Hand to hand: its own show, blow by blow
       if (f.kind === 'melee') {
         // (the blows wait until the attacker has run into the field, Steve 2026-11-22: fights went on from a field away)
-        const t0 = performance.now() + shots.filter(s => performance.now() - s.t0 < 300).length * 180 + chargeRun(f) * 1000;
+        const queued = shots.filter(s => performance.now() - s.t0 < 300).length * 180;
+        const t0 = performance.now() + queued + chargeRun(f) * 1000;
+        // The men shout as they set off, before the first blow (Steve); a tank charges without a word
+        const charger = pieces[f.attacker];
+        if (charger && !charger.userData.drives) Sound.play('charge', queued / 1000);
         shots.push({ f, t0, objs: [] });
         fresh.push({ f, t0, land: 0 });
         startMelee(st, f, t0);
