@@ -3633,8 +3633,14 @@ const Board = (() => {
     for (const f of st.fx) {
       if (seenFx.has(f)) continue;
       seenFx.add(f);
-      // A rally: its words float up off the piece
-      if (f.kind === 'rally') { shots.push({ f, t0: performance.now(), objs: [] }); bringIntoView(f); continue; }
+      // A rally: its words float up off the piece, and the officer's whistle blows (Steve)
+      if (f.kind === 'rally') {
+        shots.push({ f, t0: performance.now(), objs: [] });
+        // No whistle for men driven back by a tank: they use the same words, but nobody rallied them
+        if (f.ok) Sound.play('rally');
+        bringIntoView(f);
+        continue;
+      }
       // Words about a piece ("In ambush"): they float up off it too, riding with it while it still moves
       if (f.kind === 'say') { shots.push({ f, t0: performance.now(), objs: [] }); bringIntoView(f); continue; }
       // The crate taken: its words float up off the field

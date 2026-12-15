@@ -17,11 +17,14 @@ All free to use. The clips were cut, mixed to mono, resampled to 48 kHz and leve
 | tracks | "Tank track ratteling" (197409), by user u_3rdmeaw7un, used as it came (48 kHz mono, about 5 seconds, looped) | From Steve's Desktop; the file name looks like a Pixabay download (not checked) | Pixabay Content License if so (free to use, no credit needed) |
 | step1, step2 | gravel.ogg, two steps | "Different steps on wood, stone, leaves, gravel and mud", via [OpenGameArt](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) | CC0 |
 | step3 | stone01.ogg | The same set | CC0 |
+| whistle | "referee-whistle-blow-gymnasium" (218318) by splicesound, its blast cut short then long, with a little echo | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:218318_splicesound_referee-whistle-blow-gymnasium.wav) | CC0 |
 
-The rally sounds to choose from (`tools/rally/`), cut, layered and given a little echo for Hedgerow:
-- 1 and 4, whistle: "referee-whistle-blow-gymnasium" (218318) by splicesound, via [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:218318_splicesound_referee-whistle-blow-gymnasium.wav), CC0
-- 2 to 5, shouts: "Soldier Voice Acting" by kurt, via [OpenGameArt](https://opengameart.org/content/soldier-voice-acting), **CC-BY 3.0: kurt must be credited if one of these is used**
-- 6, drums: "Drums - Four Flams", via [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Drums_-_Four_Flams.ogg), public domain
+The war cries to choose from for a charge (`tools/charge/`), cut and layered for Hedgerow; all from Freesound and CC0, but for one shout:
+- 1 and 6, the crowd: "Crowd Yells Charge, Continues" by Shane Vincent ([763823](https://freesound.org/s/763823/))
+- 2, 3 and 5: "Middle Ages War Cry" and "Middle Ages War Cry 3" by joelcarrsound ([521830](https://freesound.org/s/521830/), [521831](https://freesound.org/s/521831/))
+- 4 and 5: "Studio roar" by AugustSandberg ([265554](https://freesound.org/s/265554/))
+- 5: "Male Yelling out a War Cry 3" by WelvynZPorterSamples ([621352](https://freesound.org/s/621352/))
+- 6, the first man: "Soldier Voice Acting" by kurt, via [OpenGameArt](https://opengameart.org/content/soldier-voice-acting), **CC-BY 3.0: kurt must be credited if 6 is used**
 
 Made in the browser instead (no recording): bazookas, mortars firing, shells whistling in, a shell striking armour,
 bullets landing and tank engines.

@@ -6458,6 +6458,17 @@ check('2026-12-15: men are heard running for exactly as long as any are moving, 
   for (const take of ['step1', 'step2', 'step3']) assert(fs.existsSync(path.join(__dirname, '..', 'assets', 'audio', take + '.mp3')), `${take}.mp3 is missing`);
 });
 
+check('2026-12-15: a rally blows the whistle, either side, and men driven back by a tank do not', () => {
+  // The table's own rally lines, run with a stand-in for the sound
+  const code = pageCode('board3d.js', "if (f.kind === 'rally') {", '\n      }');
+  const heard = ok => vm.runInThisContext(`((f, shots, bringIntoView) => { const played = []; const Sound = { play: n => played.push(n) }; for (const once of [1]) { ${code} } return played; })`)({ kind: 'rally', ok }, [], () => {});
+  assert(heard(true).join() === 'rally', 'a rally is silent');
+  assert(heard(false).length === 0, 'men falling back blow the whistle');
+  const sound = fs.readFileSync(path.join(__dirname, '..', 'js', 'sound.js'), 'utf8');
+  assert(sound.includes("whistle: ['whistle.mp3']") && sound.includes("rally(t) { playFile('whistle'"), 'the whistle is not the sound of a rally');
+  assert(fs.existsSync(path.join(__dirname, '..', 'assets', 'audio', 'whistle.mp3')), 'whistle.mp3 is missing');
+});
+
 check('2026-12-15: no two faces of the city walls in the very same place, and the camera tells close ones apart', () => {
   const models = fs.readFileSync(path.join(__dirname, '..', 'js', 'models.js'), 'utf8');
   const wall = models.slice(models.indexOf('function ruinWall('), models.indexOf('function rubbleLine('));

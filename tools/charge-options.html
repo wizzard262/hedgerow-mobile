@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hedgerow: rally sounds</title>
+<title>Hedgerow: war cries</title>
 <style>
-  /* Six sounds to choose from for a rally, after the trumpets were turned down (Steve, 2026-12-15): tap one to hear it */
+  /* Six war cries to choose from for a charge (Steve, 2026-12-15): tap one to hear it */
   body { margin: 0; min-height: 100vh; background: #1f1b15; color: #f0e8d6; font: 18px Georgia, serif; display: flex; align-items: center; justify-content: center; }
   main { width: min(560px, 92vw); padding: 24px 0; }
   h1 { font-size: 26px; margin: 0 0 16px; color: #d9b45a; }
@@ -18,13 +18,13 @@
 </head>
 <body>
 <main>
-  <h1>Tap to hear each rally sound</h1>
-  <button data-n="1"><b>1</b><span>Whistle<small>An officer's whistle: one short blow, one long, 1 second</small></span></button>
-  <button data-n="2"><b>2</b><span>"Move out!"<small>One man shouts, 1 second</small></span></button>
-  <button data-n="3"><b>3</b><span>"Forward we go!"<small>The whole squad shouts together, 1.7 seconds</small></span></button>
-  <button data-n="4"><b>4</b><span>Whistle, then "Move out!"<small>The officer blows, the squad shouts, 2.1 seconds</small></span></button>
-  <button data-n="5"><b>5</b><span>Cheer<small>The squad gives three short yells, 1.4 seconds</small></span></button>
-  <button data-n="6"><b>6</b><span>Drums<small>Four beats of army drums, 2.1 seconds</small></span></button>
+  <h1>Tap to hear each war cry</h1>
+  <button data-n="1"><b>1</b><span>"Charge!"<small>A crowd of men shouts it, 2.5 seconds</small></span></button>
+  <button data-n="2"><b>2</b><span>Short yell<small>A crowd, one quick burst, 1.3 seconds</small></span></button>
+  <button data-n="3"><b>3</b><span>Long yell<small>A crowd, building up, 2.3 seconds</small></span></button>
+  <button data-n="4"><b>4</b><span>One man roaring<small>2.5 seconds</small></span></button>
+  <button data-n="5"><b>5</b><span>The whole squad roaring<small>Many men at once, the biggest, 2.8 seconds</small></span></button>
+  <button data-n="6"><b>6</b><span>"Forward we go!", then "Charge!"<small>One man calls, the crowd answers, 3.1 seconds</small></span></button>
 </main>
 <script>
   // One at a time: a new tap stops the last
@@ -34,7 +34,7 @@
       if (playing) playing.pause();
       for (const other of document.querySelectorAll('button')) other.classList.remove('on');
       button.classList.add('on');
-      playing = new Audio(`rally/rally${button.dataset.n}.mp3`);
+      playing = new Audio(`charge/cry${button.dataset.n}.mp3`);
       playing.onended = () => button.classList.remove('on');
       playing.play();
     };

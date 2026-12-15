@@ -2308,7 +2308,7 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Steve: show text when a piece takes cover, skips its go (especially the computer's) or does anything else that isn't obvious
 - Done: "Takes cover", "Skips its go", "Holds fire", "Stuck in the wire" and "Turns, in ambush" rise off the piece, either side's, as "In ambush" does; a gun off the board says "Hold fire", the bomber "Stays away" (`says`, `gunSays` in sim.js; `sayingSpot`, `bringIntoView` in board3d.js). Under fire, "Takes cover" goes higher, clear of the shot's own words. The next token waits until they have been read (`wordsLeft`)
 - Assumptions (Claude): a move and a shot are plain to see, so they get no words; a captain who moved or rallied and then stops hasn't skipped
-- Still to come: a sound for a rally. Six trumpets were turned down ("they're not right"); six others (whistle, shouts, cheer, drums) to choose from in `tools/rally-options.html`
+- The sound for a rally: see 384
 
 ## 380. Men heard running (v263)
 
@@ -2336,6 +2336,13 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Done: every lesson and tip rewritten shorter. Put right: the mortars have a token too; a hit on a shaken piece always knocks something out; an ambush also fires at a German that shoots; tanks can't take cover; mortars need a German your men can see; red stripes (not red fields) are a Move & shoot; taking cover under fire only ever costs this round's go; a tank has no weaker side; the captain reaches three fields, and a shaken piece can rally itself
 - Tests: one new check (lengths, numbers); all the tutorial's pass
 
+## 384. A whistle for a rally (v265 and v266)
+
+- Steve: a trumpet for a rally; six to choose from were "not right", think of something else; then, from a whistle, shouts, a cheer and drums: "whistle for rally"
+- Done: an officer's whistle (CC0), one short blow and one long, on every rally that works, either side's (`Sound.play('rally')` in `startShots`, board3d.js). Men driven back by a tank get no whistle
+- Tests: one new check
+- Still to come: Steve asked to hear war cries for the charge; six to choose from in `tools/charge-options.html`
+
 ## Sessions
 
 | # | Date | Length | What we did |
@@ -2355,4 +2362,4 @@ How the game was made: each prompt, what was built, and the assumptions made.
 | 13 | 2026-12-12 | about 20 minutes | Prompt 370: New game shows each player's token and country, a full-width Start, a click on picking a battle; a new token lets go; token top, card far bottom |
 | 14 | 2026-12-12 | about an hour | Prompt 371: Basic training, a tutorial battle first in the campaign |
 | 15 | 2026-12-12 | about 40 minutes | Prompts 372–374: a battle tapped glides to the middle of the list; a computer's Move & shoot moves before it aims; a tall, thin piece card |
-| 16 | 2026-12-15 | about an hour | Prompts 379–383: shorter tutorial words; words for taking cover and skipping, boots heard, one camera for both sides, no flashing city walls |
+| 16 | 2026-12-15 | about an hour | Prompts 379–384: a whistle for a rally; shorter tutorial words; words for taking cover and skipping, boots heard, one camera for both sides, no flashing city walls |
