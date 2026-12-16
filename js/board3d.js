@@ -189,6 +189,7 @@ const Board = (() => {
     // The whole-board camera, kept: zoom and pan start from it (phone version)
     fit = { centre: centre.clone(), d, dir: dir.clone() };
     fit.seen = seenFrom(fit);
+    fit.camera = camera.clone();       // how the whole board is seen, to work out what any nearer view would show (showsAll)
     applyLook();
   }
   const BOARD_DOWN = 0.05;           // how far down the picture moves, as a share of the screen's height
@@ -206,7 +207,12 @@ const Board = (() => {
   // pick: how far in it goes on a piece picked, a piece moving and a target aimed at, yours and the computer's alike
   // ease: how long a glide takes to settle, in seconds (it sets off gently and stops gently)
   // seen: ms the camera stays on a shot once it has landed, before it goes on with a piece still moving
-  const ZOOM = { most: 4, ease: 0.24, pick: 1.8, seen: 700, extraX: 5, extraZ: 4, keep: 0.25, edge: 0.85, fitX: COLS + 4, fitZ: ROWS + 1.5, pad: 1.5, homeWait: 700, shot: 2.4, shotLead: 550, follow: 2.2 };
+  // (pick, shot and follow a quarter less than they were, Steve 2026-12-16: 1.8, 2.4 and 2.2 before)
+  // behind: a piece looked at stands this share of the picture in from its own side's edge, the rest is the way it is
+  // going (Steve, 2026-12-16: pieces always go forward)
+  // bare: the most of the picture, at its top or bottom, that empty table past the board takes up when the camera goes in
+  // somewhere (Steve, 2026-12-16: the top and bottom rows aren't centred, three quarters of the screen stays board)
+  const ZOOM = { most: 4, ease: 0.24, pick: 1.35, behind: 0.25, bare: 0.25, seen: 700, extraX: 5, extraZ: 4, keep: 0.25, edge: 0.85, fitX: COLS + 4, fitZ: ROWS + 1.5, pad: 1.5, homeWait: 700, shot: 1.8, shotLead: 550, follow: 1.65 };
   let fit = null;                          // the whole-board camera from resize: { centre, d, dir, seen }
   const look = { zoom: 1, x: 0, z: 0 };    // where the camera looks on the table now, and how far in
   let lookGoal = null;                     // where it is gliding to, or null when it is still
@@ -216,6 +222,7 @@ const Board = (() => {
   let followPlane = false;                 // the camera follows the bomber across the board (a drag or pinch stops it)
   let following = null;                    // a piece on the move the camera goes with: { id, from, until }
   let shotSeenAt = 0;                      // when the shot shown close up has landed and been seen (performance.now())
+  let byHand = false;                      // you have dragged or pinched the table since the camera last went in somewhere
   let handZoom = 0;                        // how far in you pinched this token, or 0: the camera keeps to it if nearer
   const speed = { x: 0, z: 0, zoom: 0 };   // how fast the camera is gliding each way, so it starts and stops gently
 
@@ -235,7 +242,13 @@ const Board = (() => {
     // (a picture edge past the horizon: as far as the table reaches)
     const far = 40;
     const zs = [top ? top.z : view.centre.z - screenUp() * -far, bottom ? bottom.z : view.centre.z + far * screenUp()];
+    // The lines across the picture that empty table may reach in to, from its top and its bottom (ZOOM.bare)
+    const line = 1 - 2 * ZOOM.bare;
+    const upper = under(0, line), lower = under(0, -line);
+    const bares = [upper ? upper.z : zs[0], lower ? lower.z : zs[1]];
     return {
+      bareMin: Math.min(...bares) - view.centre.z,
+      bareMax: Math.max(...bares) - view.centre.z,
       xMin: Math.min(left ? left.x : -far, right ? right.x : far) - view.centre.x,
       xMax: Math.max(left ? left.x : -far, right ? right.x : far) - view.centre.x,
       zMin: Math.min(...zs) - view.centre.z,
@@ -284,6 +297,7 @@ const Board = (() => {
   // Zoom by a factor (more than 1: in), keeping the table under the screen point where it is (under the fingers)
   function zoomAt(factor, clientX, clientY) {
     stopGlide();
+    byHand = true;
     lookHome = null;
     shotFocus = null;
     followPlane = false;
@@ -303,6 +317,7 @@ const Board = (() => {
   // Drag the table: the spot under the finger at the first screen point follows it to the second
   function panFromTo(fromX, fromY, toX, toY) {
     stopGlide();
+    byHand = true;
     lookHome = null;
     shotFocus = null;
     followPlane = false;
@@ -329,10 +344,87 @@ const Board = (() => {
   function closeZoom() {
     return Math.max(ZOOM.pick, handZoom);
   }
-  // Close in on a spot on the table: the one way in, for both sides' picks and targets
-  function closeInOn(x, z) {
+  // How far ahead of a piece the middle of the view goes, along the table, so the piece stands ZOOM.behind of the picture
+  // in from its own side's edge. The 'us' side goes up the table (x growing), the 'de' side down it, on every map
+  function leadFor(side, zoom) {
+    if (!fit) return 0;
+    const across = (fit.seen.xMax - fit.seen.xMin) / zoom;           // the table seen across the picture, in fields
+    const lead = across * (0.5 - ZOOM.behind);
+    return side === 'us' ? lead : -lead;
+  }
+  // Glide in on a piece at a spot on the table: most of the picture is what lies ahead of it.
+  // fields: every field it could go to or shoot at now; the camera goes no nearer than shows them all (Steve, 2026-12-16)
+  function glideToPiece(x, z, side, fields = []) {
+    const v = viewOfPiece(x, z, side, fields);
+    glideTo(v.x, v.z, v.zoom);
+  }
+  const ZOOM_OUT_STEP = 0.05;              // how much further out each try is
+  function viewOfPiece(x, z, side, fields) {
+    // (the piece's own field too, so sliding over to a far shot never loses the piece)
+    const all = fields.concat({ x: Math.floor(x), y: Math.floor(z) });
+    // As near as it goes to any piece, then further and further out until every one of the fields is in the picture
+    for (let zoom = closeZoom(); zoom >= 1; zoom -= ZOOM_OUT_STEP) {
+      const v = slideToShow(clampLook({ x: x + leadFor(side, zoom), z: mostlyBoard(z, zoom), zoom }), all);
+      if (v) return v;
+    }
+    // Not even then: the whole board
+    return { x: fit.centre.x, z: fit.centre.z, zoom: 1 };
+  }
+  // A view slid along the table just as far as it takes to have all of these fields in the picture, or null when they
+  // are too spread out for it at that zoom
+  function slideToShow(v, fields) {
+    for (let k = 0; k < 8; k++) {
+      const over = pastTheEdge(v, fields);
+      const across = over.right + over.left, upDown = over.top + over.bottom;
+      if (across + upDown === 0) return v;
+      // Off both sides, or off the top and the bottom: no sliding helps
+      if ((over.right && over.left) || (over.top && over.bottom)) return null;
+      // (a little more than it is out by, as further off looks smaller)
+      const halfWide = (fit.seen.xMax - fit.seen.xMin) / 2 / v.zoom, halfDeep = (fit.seen.zMax - fit.seen.zMin) / 2 / v.zoom;
+      v.x += screenRight() * (over.right - over.left) * halfWide * 1.1;
+      v.z += screenUp() * (over.top - over.bottom) * halfDeep * 1.1;
+      clampLook(v);
+    }
+    return null;
+  }
+  // How far these fields, corner to corner, are past each edge of the picture in a view, as shares of half the picture:
+  // 0 for inside. (the camera isn't moved to find out)
+  const IN_PICTURE = 0.97;                 // how near the picture's edge still counts as in it, as a share of half of it
+  function pastTheEdge(v, fields) {
+    const over = { left: 0, right: 0, top: 0, bottom: 0 };
+    if (!fit) return over;
+    for (const f of fields) {
+      for (const [right, down] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+        // A nearer view is the whole board's view with the table grown by the zoom, round the point looked at
+        const corner = new T.Vector3(fit.centre.x + (f.x + right - v.x) * v.zoom, 0, fit.centre.z + (f.y + down - v.z) * v.zoom);
+        const seen = corner.project(fit.camera);
+        over.left = Math.max(over.left, -IN_PICTURE - seen.x);
+        over.right = Math.max(over.right, seen.x - IN_PICTURE);
+        over.top = Math.max(over.top, seen.y - IN_PICTURE);
+        over.bottom = Math.max(over.bottom, -IN_PICTURE - seen.y);
+      }
+    }
+    return over;
+  }
+  // The middle of the view up and down the table, moved in from the board's top or bottom edge just enough that empty
+  // table takes up no more than ZOOM.bare of the picture there. Further in on the board it stays as it was
+  function mostlyBoard(z, zoom) {
+    if (!fit) return z;
+    // The board's edges may come in as far as these lines across the picture, no further
+    const least = -fit.seen.bareMin / zoom;
+    const most = ROWS - fit.seen.bareMax / zoom;
+    // (so far out that both edges show: the board in the middle)
+    if (least > most) return (least + most) / 2;
+    return Math.min(most, Math.max(least, z));
+  }
+  // Close in on a spot on the table: the one way in, for both sides' picks and targets.
+  // side: whose piece it is, when it is a piece about to go ('us' or 'de'); none for a target, which goes in the middle
+  // fields: what that piece could do now, all kept in the picture
+  function closeInOn(x, z, side, fields) {
     following = null;
-    glideTo(x, z, closeZoom());
+    byHand = false;
+    if (side) glideToPiece(x, z, side, fields);
+    else glideTo(x, mostlyBoard(z, closeZoom()), closeZoom());
   }
   // Back out to the whole board, gliding
   function wholeBoard() {
@@ -396,6 +488,7 @@ const Board = (() => {
     if (!landings.length) return;
     const first = Math.min(...landings.map(l => l.at));
     const view = closeUpOn(landings);
+    view.z = mostlyBoard(view.z, view.zoom);
     shotFocus = { at: Math.max(performance.now(), first - ZOOM.shotLead), x: view.x, z: view.z, zoom: view.zoom };
     // The last of them landed and seen: a piece still on its way has the camera back then (followMover)
     shotSeenAt = Math.max(...landings.map(l => l.over)) + ZOOM.seen;
@@ -417,11 +510,12 @@ const Board = (() => {
   }
   // A piece moving (Steve, 2026-12-13): the camera goes with it, field by field, until it stands still
   const FOLLOW = { least: 300, most: 8000 };   // milliseconds: at least that long (it may not have set off yet), at most
-  function followPiece(id) {
+  // fields: what it could still shoot at once it is there, all kept in the picture (Steve, 2026-12-16)
+  function followPiece(id, fields = []) {
     // (none: stop following)
     if (id === null) { following = null; return; }
     const now = performance.now();
-    following = { id, from: now, until: now + FOLLOW.most };
+    following = { id, fields, from: now, until: now + FOLLOW.most };
   }
   function followMover(now) {
     if (!following) return;
@@ -434,7 +528,7 @@ const Board = (() => {
     lookHome = null;
     // Where it is this moment, the camera after it
     const spot = liveCentre(following.id);
-    glideTo(spot.x, spot.z, closeZoom());
+    glideToPiece(spot.x, spot.z, g.userData.unit.side, following.fields);
     // Stopped (after the least time): the camera finishes its glide there, and lets go
     const early = now - following.from < FOLLOW.least;
     if (!early && !pieceMoving(g)) following = null;
@@ -4529,7 +4623,7 @@ const Board = (() => {
     labelBox, shownLabels, clearDice, respinCompass, clearToken, returnTokens, screenSideOf, gunSpot: (side, which) => ({ x: GUNS[side][which].x, z: GUNS[side][which].z }), fireworks: startFireworks,
     canvas: () => renderer.domElement,
     graphicsTier: () => tier, setGraphics, onGraphicsChange: f => { onTierChange = f; },
-    zoomAt, panFromTo, glideTo, closeInOn, followPiece, moveLeft, wordsLeft, wholeBoard, zoomedIn, tableAt, view: () => Object.assign({}, look), showPoints,
+    zoomAt, panFromTo, glideTo, closeInOn, followPiece, moveLeft, wordsLeft, wholeBoard, zoomedIn, tableAt, view: () => Object.assign({}, look), movedByHand: () => byHand, showPoints,
     gliding: () => !!lookGoal,
   };
 })();

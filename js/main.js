@@ -82,6 +82,20 @@ window.Game = (() => {
     later(() => UI.returnTokens(() => later(drawNext, 400)), 700);
   }
 
+  // The lit fields and red targets of what is picked, worked out afresh when the game has changed
+  function freshView() {
+    if (!viewStale) return;
+    shownSpots = UI.spots();
+    shownTargets = UI.targets();
+    viewStale = false;
+  }
+  // Every field the piece picked could go to, shoot at or (the captain) rally in now: the camera keeps them all in the
+  // picture (Steve, 2026-12-16). After its move, only its shots are left
+  function inReach() {
+    freshView();
+    return shownSpots.concat(shownTargets, UI.rallies()).map(f => ({ x: f.x, y: f.y }));
+  }
+
   // Something changed: the panel now, the table on the next frame. If that was the American token's piece finishing its
   // move, the next token is drawn
   let drawing = false;
@@ -148,7 +162,7 @@ window.Game = (() => {
   function frame() {
     if (dirty) {
       // (they take some working out, and only change when the game does: not every frame)
-      if (viewStale) { shownSpots = UI.spots(); shownTargets = UI.targets(); viewStale = false; }
+      freshView();
       const spots = shownSpots.slice();
       let targets = shownTargets;
       // The shooter, for the lines of sight to its targets
@@ -238,10 +252,12 @@ window.Game = (() => {
       if (menuAfterGlide && !Board.gliding()) { menuAfterGlide = false; menuToPiece(); }
       // (phone version) The card while something is picked
       document.body.classList.toggle('picked', !!(UI.selected() || UI.chosenGun()));
-      // The card at the bottom of the screen on the picked piece's (or gun's) side, in the far corner (Steve, 2026-12-12)
+      // The card at the bottom of the screen (Steve, 2026-12-12)
       const pickedNow = UI.selected();
       const pickedSide = pickedNow ? pickedNow.side : UI.chosenGun() ? UI.view.supportSide || st.human : null;
-      if (pickedSide) document.body.classList.toggle('card-right', Board.screenSideOf(pickedSide) === 'right');
+      // The card in the bottom corner ahead of the piece: the piece stands near its own side's edge (Steve, 2026-12-16),
+      // where the card would cover it
+      if (pickedSide) document.body.classList.toggle('card-right', Board.screenSideOf(pickedSide) === 'left');
       // Red score bubbles just put on the table: the menu and the hover box move off any they cover (Steve, 2026-11-24)
       if (!same) clearRedBubbles();
       const p = Board.screenPoint(st.objective.x + 0.5, st.objective.y, 0.35), r = board.getBoundingClientRect();
@@ -282,18 +298,16 @@ window.Game = (() => {
     later(() => {
       asking = false;
       fire();
-      if (shooter) later(() => whenSeen(() => backToPiece(shooter, target)), TOKEN_SEEN);
+      if (shooter) later(() => whenSeen(() => backToPiece(shooter)), TOKEN_SEEN);
     }, LOOK_FIRST);
   }
   // The camera back on your piece after its shot, if its token isn't over (a captain with a rally left, say) and you
   // haven't moved the table yourself
-  function backToPiece(shooter, target) {
+  function backToPiece(shooter) {
     const stillGoing = st.activeId === shooter.id && st.drawn === st.human && shooter.x !== null;
     if (!stillGoing) return;
-    const view = Board.view();
-    const untouched = Math.hypot(view.x - target.x - 0.5, view.z - target.y - 0.5) < 1;
-    if (!untouched) return;
-    Board.closeInOn(shooter.x + 0.5, shooter.y + 0.5);
+    if (Board.movedByHand()) return;
+    Board.closeInOn(shooter.x + 0.5, shooter.y + 0.5, shooter.side, inReach());
     redraw();
   }
 
@@ -681,8 +695,11 @@ window.Game = (() => {
     if (!u || !stoodAt || u.x === null) return;
     // Still in the same field: nothing to follow
     const moved = u.x !== stoodAt.x || u.y !== stoodAt.y;
-    if (!moved) return;
-    Board.followPiece(u.id);
+    // (or gone to another hedge of it, with a shot still to choose: the camera shows every shot, Steve 2026-12-16)
+    const shotToChoose = UI.selected() === u && UI.view.mode === 'halfShot';
+    if (!moved && !shotToChoose) return;
+    // Yours, with a shot still to choose: every one of them in the picture
+    Board.followPiece(u.id, shotToChoose ? inReach() : []);
   }
 
   // The computer's aim (Steve, 2026-12-12): once it has picked its target, the camera goes over to it, as close as on a
@@ -698,14 +715,17 @@ window.Game = (() => {
   function closeInOnComputer(move) {
     if (!move) return;
     const u = move.id ? Sim.unitById(st, move.id) : null;
-    if (u && u.x !== null) Board.closeInOn(u.x + 0.5, u.y + 0.5);
+    if (!u || u.x === null) return;
+    // (everywhere it could go and everything it could shoot at in the picture, as with yours)
+    const reach = UI.moveSpotsFor(u).concat(Sim.targets(st, u));
+    Board.closeInOn(u.x + 0.5, u.y + 0.5, u.side, reach);
   }
 
   // A piece of yours picked (phone version): the camera glides in on it (ZOOM.pick times the whole board, or nearer if
   // you have pinched in), so its fields are big enough to tap. Its menu waits until the camera is there
   let menuAfterGlide = false;
   function zoomToPick(u) {
-    Board.closeInOn(u.x + 0.5, u.y + 0.5);
+    Board.closeInOn(u.x + 0.5, u.y + 0.5, u.side, inReach());
     if (!Board.gliding()) return;
     UI.parkMenu();
     menuAfterGlide = true;

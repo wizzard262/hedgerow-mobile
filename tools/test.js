@@ -6344,7 +6344,7 @@ check('2026-12-13: a piece picked with the mouse is closed in on too, and a piec
   assert(click.includes('followIfMoved(chosen, stoodAt);'), 'your piece is not followed');
   assert(pageCode('main.js', 'function runComputer() {', '\n  }').includes('followIfMoved(picked, stoodAt);'), "the computer's piece is not followed");
   const follow = pageCode('main.js', 'function followIfMoved(u, stoodAt) {', '\n  }');
-  assert(follow.includes('if (!moved) return;') && follow.includes('Board.followPiece(u.id);'), 'it follows a piece that did not move');
+  assert(follow.includes('if (!moved && !shotToChoose) return;') && follow.includes('Board.followPiece(u.id, '), 'it follows a piece that did not move');
   // The camera goes after the piece where it is each frame, until it stops; a drag, a pinch or Whole board stop it
   const mover = pageCode('board3d.js', 'function followMover(now) {', '\n  }');
   assert(mover.includes('liveCentre(following.id)') && mover.includes('!pieceMoving(g)'), 'the camera does not go with the piece');
@@ -6354,7 +6354,7 @@ check('2026-12-13: a piece picked with the mouse is closed in on too, and a piec
   assert(marks.includes('ringOnPiece(ring, view.selected.id);') && marks.includes('ringOnPiece(ring, u.id);') && pageCode('board3d.js', 'function markAmbush(u) {', '\n  }').includes('ringOnPiece(ring, u.id);'), 'a ring waits where the piece is going');
   assert(pageCode('board3d.js', 'function keepRingsOnPieces() {', '\n  }').includes('liveCentre(r.id)') && fs.readFileSync(path.join(__dirname, '..', 'js', 'board3d.js'), 'utf8').includes('    keepRingsOnPieces();\n'), 'the rings are not moved with the pieces each frame');
   // The computer's aim takes the camera off it
-  assert(pageCode('main.js', 'function frameAim(shot, shooter, target) {', '\n  }').includes('Board.closeInOn(') && pageCode('board3d.js', 'function closeInOn(x, z) {', '\n  }').includes('following = null;'), 'the following fights the aim');
+  assert(pageCode('main.js', 'function frameAim(shot, shooter, target) {', '\n  }').includes('Board.closeInOn(') && pageCode('board3d.js', 'function closeInOn(x, z, side, fields) {', '\n  }').includes('following = null;'), 'the following fights the aim');
 });
 
 check('2026-12-13: on a computer the game opens in a phone-sized frame, laid out and played as on a phone held sideways', () => {
@@ -6479,6 +6479,51 @@ check('2026-12-15: men charging shout as they set off, either side, and a tank d
   const sound = fs.readFileSync(path.join(__dirname, '..', 'js', 'sound.js'), 'utf8');
   assert(sound.includes("charge: ['charge.mp3']") && sound.includes("charge(t) { playFile('charge'"), 'the war cry is not the sound of a charge');
   assert(fs.existsSync(path.join(__dirname, '..', 'assets', 'audio', 'charge.mp3')), 'charge.mp3 is missing');
+});
+
+check('2026-12-16: a piece looked at stands a quarter in from its own edge, three quarters of the picture ahead of it; a target is in the middle; a quarter less zoom', () => {
+  const code = ['function leadFor(side, zoom) {', 'function glideToPiece(x, z, side, fields = []) {', 'function mostlyBoard(z, zoom) {', 'function closeInOn(x, z, side, fields) {'].map(fn => pageCode('board3d.js', fn, '\n  }')).join('\n');
+  const ZOOM = { behind: 0.25 };
+  const fit = { seen: { xMin: -10, xMax: 10, bareMin: -3, bareMax: 2 } };                      // 20 fields across on the whole board
+  const goesTo = (x, side, z = 3) => vm.runInThisContext(`((ZOOM, fit, x, side, z) => { let following, byHand, goal; const closeZoom = () => 2, viewOfPiece = (px, pz, whose) => ({ x: px + leadFor(whose, 2), z: mostlyBoard(pz, 2), zoom: 2 }), glideTo = (gx, z, zoom) => { goal = { x: gx, z, zoom }; }; ${code} closeInOn(x, z, side); return goal; })`)(ZOOM, fit, x, side, z);
+  // 10 fields across at that zoom: how far in from the left of the picture the piece stands
+  const across = (x, side) => (x - (goesTo(x, side).x - 5)) / 10;
+  assert(across(4, 'us') === 0.25, `yours stands ${across(4, 'us')} of the way across`);
+  assert(across(9, 'de') === 0.75, `theirs stands ${across(9, 'de')} of the way across`);
+  assert(across(6) === 0.5, 'a target is not in the middle');
+  // Up and down: in the middle, but by the board's top or bottom edge no more than a quarter of the picture is bare table
+  // (at that zoom the quarter lines are 1.5 fields up from the middle and 1 down)
+  assert(goesTo(4, 'us', 3).z === 3, 'a piece well inside the board is not in the middle');
+  assert(goesTo(4, 'us', 0.5).z === 1.5 && goesTo(4, 'us', ROWS - 0.5).z === ROWS - 1, 'a piece by the edge shows too much bare table');
+  assert(goesTo(6, undefined, 0.5).z === 1.5, 'a target by the edge shows too much bare table');
+  // The card in the other bottom corner, off the piece
+  assert(fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8').includes("toggle('card-right', Board.screenSideOf(pickedSide) === 'left')"), 'the card covers the piece');
+  // A pick, a move and coming back after a shot all say whose piece it is
+  const main = fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8');
+  for (const call of ['u.x + 0.5, u.y + 0.5, u.side, inReach());\n    if (!Board.gliding())', 'Board.closeInOn(u.x + 0.5, u.y + 0.5, u.side, reach);', 'Board.closeInOn(shooter.x + 0.5, shooter.y + 0.5, shooter.side, inReach());']) assert(main.includes(call), `a piece is put in the middle: ${call}`);
+  assert(pageCode('board3d.js', 'function followMover(now) {', '\n  }').includes('glideToPiece(spot.x, spot.z, g.userData.unit.side, following.fields);'), 'a piece moving is put in the middle');
+  // Your own drag or pinch is left alone after a shot
+  assert(main.includes('if (Board.movedByHand()) return;'), 'the camera goes back over your own drag');
+  const board = fs.readFileSync(path.join(__dirname, '..', 'js', 'board3d.js'), 'utf8');
+  for (const part of ['pick: 1.35,', 'behind: 0.25, bare: 0.25,', 'shot: 1.8,', 'follow: 1.65 ']) assert(board.includes(part), `the camera's ${part} has changed`);
+});
+
+check('2026-12-16: the camera goes no nearer than shows every move and shot of the piece, and after its move every shot', () => {
+  // The real choice of view, with a plain stand-in for what is in the picture: so many fields each side of its middle
+  const code = ['function viewOfPiece(x, z, side, fields) {', 'function slideToShow(v, fields) {', 'function leadFor(side, zoom) {', 'function mostlyBoard(z, zoom) {'].map(fn => pageCode('board3d.js', fn, '\n  }')).join('\n');
+  const view = fields => vm.runInThisContext(`((ZOOM, fit, fields) => { const ZOOM_OUT_STEP = 0.05, closeZoom = () => 1.35, clampLook = v => v;
+    const screenRight = () => 1, screenUp = () => -1, half = v => 8 / v.zoom;
+    const pastTheEdge = (v, list) => ({ top: 0, bottom: 0, left: Math.max(0, ...list.map(f => (v.x - f.x) / half(v) - 1)), right: Math.max(0, ...list.map(f => (f.x + 1 - v.x) / half(v) - 1)) }); ${code} return viewOfPiece(2.5, 3, 'us', fields); })`)({ behind: 0.25, bare: 0.25 }, { centre: { x: 6, z: 4 }, seen: { xMin: -8, xMax: 8, zMin: -5, zMax: 5, bareMin: -3, bareMax: 2 } }, fields);
+  assert(view([]).zoom === 1.35 && view([{ x: 3, y: 3 }]).zoom === 1.35, 'a piece with only near moves is not seen close up');
+  const far = view([{ x: 3, y: 3 }, { x: 15, y: 3 }]);
+  assert(far.zoom < 1.35 && far.zoom >= 1 && 16 - far.x <= 8 / far.zoom + 0.001 && far.x - 2 <= 8 / far.zoom + 0.001, 'a far shot, or the piece itself, is off the screen');
+  const behind = view([{ x: -2, y: 3 }]);
+  assert(behind.zoom === 1.35 && behind.x - 8 / 1.35 <= -2, 'a field behind the piece is off the screen, or the camera backs off when sliding would do');
+  assert(view([{ x: -9, y: 3 }, { x: 12, y: 3 }]).zoom === 1 && view([{ x: -9, y: 3 }, { x: 12, y: 3 }]).x === 6, 'with no view that shows it all, the whole board is not shown');
+  const main = fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8');
+  assert(pageCode('main.js', 'function inReach() {', '\n  }').includes('shownSpots.concat(shownTargets, UI.rallies())'), 'moves, shots or rallies are left out');
+  assert(main.includes("Board.followPiece(u.id, shotToChoose ? inReach() : []);"), 'the shots after a move are not all shown');
+  assert(main.includes('UI.moveSpotsFor(u).concat(Sim.targets(st, u))'), "the computer's piece is seen nearer than yours would be");
 });
 
 check('2026-12-15: no two faces of the city walls in the very same place, and the camera tells close ones apart', () => {

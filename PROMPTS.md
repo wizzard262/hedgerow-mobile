@@ -2349,6 +2349,13 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Assumption (Claude): a tank charges without a shout
 - Tests: one new check
 
+## 386. The camera looks ahead of a piece, and shows all it can do (v268)
+
+- Steve: pieces always go forward, so don't centre on them: 25% of the screen from their back line, 75% the way they are going; 25% less default zoom; in the top or bottom two rows don't centre either, keep 75% of the screen's height board, not empty table; never closer than shows all of the piece's moves and shots, and after its move just its shots
+- Done, for both sides' pieces picked and moving: the piece a quarter in from its own side's edge (`leadFor`); zooms 1.8, 2.4 and 2.2 down to 1.35, 1.8 and 1.65 (`ZOOM`); at most a quarter of the height is bare table, for targets and shots too (`mostlyBoard`, `ZOOM.bare`); the view slides, then backs off, until every move, shot and rally is in the picture (`viewOfPiece`, `slideToShow`, `pastTheEdge` in board3d.js, `inReach` in main.js)
+- Assumptions (Claude): a target looked at stays in the middle across the screen; the 25 and 75 give way when a move or shot would be off the screen; the card moved to the other bottom corner, as on the piece's own side it now covered the piece; after a shot the camera comes back to a piece with more to do unless you dragged or pinched (it compared places before, which the new edges would have broken)
+- Tests: two new checks; all pass. Played in a visible browser on a phone-sized screen (Hedge country, Stalingrad, Paris): every move and shot of each piece picked was on the screen
+
 ## Sessions
 
 | # | Date | Length | What we did |
@@ -2369,3 +2376,4 @@ How the game was made: each prompt, what was built, and the assumptions made.
 | 14 | 2026-12-12 | about an hour | Prompt 371: Basic training, a tutorial battle first in the campaign |
 | 15 | 2026-12-12 | about 40 minutes | Prompts 372–374: a battle tapped glides to the middle of the list; a computer's Move & shoot moves before it aims; a tall, thin piece card |
 | 16 | 2026-12-15 | about an hour | Prompts 379–385: a whistle for a rally, a war cry for a charge; shorter tutorial words; words for taking cover and skipping, boots heard, one camera for both sides, no flashing city walls |
+| 17 | 2026-12-16 | about an hour | Prompt 386: the camera looks ahead of a piece and shows all its moves and shots |
