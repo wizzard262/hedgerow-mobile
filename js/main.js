@@ -100,8 +100,6 @@ window.Game = (() => {
   // move, the next token is drawn
   let drawing = false;
   function changed() {
-    // (a first tap shown, then the game moved on: the next tap starts afresh)
-    armed = null;
     UI.update();
     redraw();
     gameChanged = true;
@@ -121,10 +119,9 @@ window.Game = (() => {
   // The fields your shot at the target under the pointer would land on, when it can hit more than one piece:
   // mortars the whole field, artillery the field and the four next to it, a tank's high explosive at men the whole field
   function blastFor(shooter, target) {
-    // The bomber: its line through the field under the pointer, anywhere on the board
-    if (UI.view.mode === 'fire:bomber') {
-      if (!hover) return [];
-      const line = Sim.bomberLine(hover.x, hover.y, Sim.bomberHeading(st, st.human));
+    // The bomber: its line where you have dragged it
+    if (aimingBomber()) {
+      const line = Sim.bomberLine(UI.view.bombAt.x, UI.view.bombAt.y, Sim.bomberHeading(st, st.human));
       return line.map(f => ({ x: f.x, y: f.y, main: true }));
     }
     // Nothing under the pointer, or it has left the table
@@ -142,17 +139,15 @@ window.Game = (() => {
 
   // The compass to show now, and which way it points: your bomber being aimed, or theirs on its token; null if neither
   function compassNow() {
-    if (UI.view.mode === 'fire:bomber') return Sim.bomberHeading(st, st.human);
+    if (aimingBomber()) return Sim.bomberHeading(st, st.human);
     const move = st.computer && st.computer.move;
     if (move && move.gun === 'bomber') return Sim.bomberHeading(st, Sim.computerSide(st));
     return null;
   }
 
-  // The bomber's line to draw on the table: under your pointer while you aim, or the one theirs has chosen
+  // The bomber's line to draw on the table: yours where you have dragged it, or the one theirs has chosen
   function flightLineNow() {
-    if (UI.view.mode === 'fire:bomber') {
-      return hover ? { x: hover.x, y: hover.y, heading: Sim.bomberHeading(st, st.human) } : null;
-    }
+    if (aimingBomber()) return { x: UI.view.bombAt.x, y: UI.view.bombAt.y, heading: Sim.bomberHeading(st, st.human) };
     const run = st.computer && st.computer.run;
     return run ? { x: run.x, y: run.y, heading: Sim.bomberHeading(st, Sim.computerSide(st)) } : null;
   }
@@ -165,6 +160,8 @@ window.Game = (() => {
       freshView();
       const spots = shownSpots.slice();
       let targets = shownTargets;
+      // Your bomber's line: every piece under it, with its score
+      if (aimingBomber()) targets = underBombLine();
       // The shooter, for the lines of sight to its targets
       // (just picked, a piece that can shoot from where it stands shows its targets too)
       const aiming = ['shoot', 'halfShot'].includes(UI.view.mode) || (UI.view.mode === 'go' && targets.length > 0);
@@ -255,9 +252,11 @@ window.Game = (() => {
       // The card at the bottom of the screen (Steve, 2026-12-12)
       const pickedNow = UI.selected();
       const pickedSide = pickedNow ? pickedNow.side : UI.chosenGun() ? UI.view.supportSide || st.human : null;
-      // The card in the bottom corner ahead of the piece: the piece stands near its own side's edge (Steve, 2026-12-16),
-      // where the card would cover it
-      if (pickedSide) document.body.classList.toggle('card-right', Board.screenSideOf(pickedSide) === 'left');
+      // The card in the bottom corner ahead of a piece, as the piece stands near its own side's edge (Steve, 2026-12-16)
+      // where the card would cover it. A gun's or the bomber's on its own side, off the enemy it fires at
+      const ownSide = pickedSide && Board.screenSideOf(pickedSide);
+      const cardSide = !pickedNow ? ownSide : ownSide === 'left' ? 'right' : 'left';
+      if (pickedSide) document.body.classList.toggle('card-right', cardSide === 'right');
       // Red score bubbles just put on the table: the menu and the hover box move off any they cover (Steve, 2026-11-24)
       if (!same) clearRedBubbles();
       const p = Board.screenPoint(st.objective.x + 0.5, st.objective.y, 0.35), r = board.getBoundingClientRect();
@@ -570,11 +569,9 @@ window.Game = (() => {
       if (!lookAtGun('us', e) && !lookAtGun('de', e)) letGo();
       return;
     }
-    // One tap does an order (Steve, 2026-12-12: no tapping twice to move). Only the bomber, whose line a finger can't
-    // see by hovering, shows it on the first tap and goes on the second
-    // (the mouse in the phone frame counts as a finger)
-    const finger = fingers.lastKind() === 'touch' || UI.phoneFrame;
-    if (finger && UI.view.mode === 'fire:bomber' && !tapConfirmed(e)) return;
+    // (one tap does an order, Steve 2026-12-12: no tapping twice to move)
+    // The bomber being aimed: a tap on the board lays its line there, as a drag does; off the board puts it down
+    if (aimingBomber() && Board.fieldAt(e.clientX, e.clientY)) { layBombLine(e.clientX, e.clientY); return; }
     const enemy = Sim.computerSide(st);
     UI.closeMenu();
     // The captain rallying: the blue target nearest the click (Steve)
@@ -599,7 +596,8 @@ window.Game = (() => {
     if (gun) {
       Sound.play('select'); Board.bounceGun(st.human, gun); Board.clearDice(); UI.selectSupport(gun);
       // Picked again: the compass spins again, to the same direction (Steve)
-      if (gun === 'bomber') Board.respinCompass();
+      // (the whole board, to lay its line anywhere on it)
+      if (gun === 'bomber') { Board.respinCompass(); Board.wholeBoard(); }
       changed();
       // (phone version, Steve 2026-12-12: no menu by it; its card at the side of the screen has Skip turn)
       return;
@@ -738,38 +736,37 @@ window.Game = (() => {
     UI.unparkMenu(spot.x - box.left, spot.y - box.top, box);
   }
 
-  // The order a tap would give, as a key: a rally, a shot, or a field (and the place in it) the chosen piece acts on.
-  // Null when the tap only picks or looks at something, which happens at once
-  let armed = null;                 // the order the last tap showed, waiting for a second tap
-  function orderAt(e) {
-    // Rallying: the blue target nearest the tap
-    const rallied = Board.targetAt(UI.rallies(), e.clientX, e.clientY);
-    if (rallied) return { key: 'rally:' + rallied.id };
-    // Shooting: the red cross-hair nearest the tap (only right on it in a field it could charge into)
-    const ground = Board.fieldAt(e.clientX, e.clientY);
-    const fightThere = ground && UI.chargesInto(ground.x, ground.y);
-    const aimed = Board.targetAt(UI.targets(), e.clientX, e.clientY, fightThere ? AIM_EXACT : undefined);
-    if (aimed) return { key: 'shoot:' + aimed.id, target: aimed };
-    // A lit field: moving, charging, lining a hedge, guns firing on it
-    if (ground && UI.actsOn(ground.x, ground.y)) return { key: `field:${ground.x},${ground.y},${ground.side}` };
-    return null;
-  }
-  // Is this tap the one that does it? The first on an order shows it (the field as under a pointer, the target grown,
-  // the hover box saying tap again) and says no; the second on the same order says yes
-  function tapConfirmed(e) {
-    const order = orderAt(e);
-    // Not an order: straight through
-    if (!order) { armed = null; return true; }
-    // The same order again: do it
-    if (armed === order.key) { armed = null; return true; }
-    // A new order: show it and wait
-    armed = order.key;
-    const f = Board.fieldAt(e.clientX, e.clientY);
-    hover = f;
-    hotTarget = order.target || null;
-    UI.closeMenu();
+  // ---------- The bomber's line (Steve, 2026-12-16: drag it, then Send) ----------
+
+  const aimingBomber = () => UI.view.mode === 'fire:bomber';
+  // The line laid through the field under a finger, keeping the way the compass points. Off the board: it stays put
+  function layBombLine(clientX, clientY) {
+    const f = Board.fieldAt(clientX, clientY);
+    const now = UI.view.bombAt;
+    if (!f || (f.x === now.x && f.y === now.y)) return;
+    UI.view.bombAt = { x: f.x, y: f.y };
     redraw();
-    return false;
+  }
+  // Every piece under the line, yours too, each with the score its bomb needs
+  function underBombLine() {
+    const at = UI.view.bombAt;
+    const line = Sim.bomberLine(at.x, at.y, Sim.bomberHeading(st, st.human));
+    const pieces = line.flatMap(f => Sim.at(st, f.x, f.y));
+    for (const t of pieces) {
+      t.needNow = Sim.bombNeed(st, t);
+      t.needWhy = Sim.bombWhy(st, t).concat(t.side === st.human ? ['⚠ yours'] : []);
+    }
+    return pieces;
+  }
+  // Send pressed on its card: it flies along the line
+  function sendBomber() {
+    if (!aimingBomber() || asking) return;
+    const at = UI.view.bombAt;
+    const r = Sim.actFire(st, 'bomber', at.x, at.y);
+    if (!r.ok) return;
+    UI.view.mode = null;
+    changed();
+    if (st.won || st.lost) showResult();
   }
 
   // Drag to move about the table, pinch (or the mouse wheel) to zoom. The menu by a piece steps out of the way meanwhile
@@ -779,7 +776,12 @@ window.Game = (() => {
       if (!(st.computer && st.computer.ask) && !asking) UI.parkMenu();
       $('#tip').style.display = 'none';
     },
-    pan(fromX, fromY, toX, toY) { Board.panFromTo(fromX, fromY, toX, toY); dirty = true; },
+    pan(fromX, fromY, toX, toY, count) {
+      // The bomber being aimed: one finger drags its line, not the table (two still move and zoom the table)
+      if (aimingBomber() && count === 1) { layBombLine(toX, toY); return; }
+      Board.panFromTo(fromX, fromY, toX, toY);
+      dirty = true;
+    },
     zoom(factor, x, y) { Board.zoomAt(factor, x, y); dirty = true; },
     end() {
       // Labels placed again for the new view; the menu back by its piece
@@ -1100,7 +1102,7 @@ window.Game = (() => {
   Tutorial.init();                                                      // Basic training's lessons, over the table
   Board.init(board);
   gfxLabel();                                                           // the tier Board picked (or the one remembered)
-  UI.init(changed);
+  UI.init(changed, sendBomber);
   // The table waits behind the question (Steve: the game starts by asking which side)
   setTable(undefined, rememberedMode(), chosenMap);
   changed();

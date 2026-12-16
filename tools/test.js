@@ -6131,22 +6131,22 @@ check('phone version: the camera zooms in at most 4 times, never out past the wh
   assert(/PlaneGeometry\(cols \+ (\d+), rows \+ (\d+)\)/.test(fs.readFileSync(path.join(__dirname, '..', 'js', 'models.js'), 'utf8')) && +RegExp.$1 >= 2 * ZOOM.extraX + 10 && +RegExp.$2 >= 2 * ZOOM.extraZ + 10, 'the table is too small for the spare edge');
 });
 
-check('phone version: one tap does an order (only the bomber asks twice); no Whole board or Cancel button; words for fingers; phones start on Fast', () => {
+check('phone version: one tap does an order (the bomber is dragged and sent); no Whole board or Cancel button; words for fingers; phones start on Fast', () => {
   const main = fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8');
-  // The table's click asks tapConfirmed only for the bomber's line
-  assert(main.includes("if (finger && UI.view.mode === 'fire:bomber' && !tapConfirmed(e)) return;"), 'a tap on an order still needs a second tap');
+  // No order needs a second tap
+  assert(!main.includes('tapConfirmed'), 'a tap on an order still needs a second tap');
   // No box describing each field (Steve, 2026-12-12)
   assert(!/^\s*(if \(.*\) )?tooltip\(e, f/m.test(main), 'a box still describes the field');
   // A drag's click is swallowed before the table sees it
   assert(main.includes('if (!fingers.swallowClick()) return;'), 'the end of a drag clicks the table');
-  // The hint short, in words for a finger, for every order, and no tapping twice but for the bomber
+  // The hint short, in words for a finger, for every order, and no tapping twice
   const fingerHint = vm.runInThisContext('(' + pageCode('ui.js', 'function fingerHint(mode, waiting, foeName) {', '\n  }') + ')');
   assert(fingerHint(null, 'Your token: tap a piece to give it its move.', 'Germans') === 'Your token: tap a piece to give it its move.', 'with no order the hint lost whose token it is');
   for (const mode of ['go', 'charge', 'moveShoot', 'shoot', 'halfShot', 'hullMg', 'rally', 'fire:bomber', 'fire:mortars', 'fire:artillery', 'something new']) {
     const h = fingerHint(mode, '', 'Germans');
     assert(h.length <= 80, `the ${mode} hint is too long for a phone (${h.length})`);
     assert(!/click|Esc\b|✕/i.test(h) && /tap/i.test(h), `the ${mode} hint is not in words for a finger`);
-    assert(mode === 'fire:bomber' || !/twice|again/i.test(h), `the ${mode} hint still says tap twice`);
+    assert(!/twice|again/i.test(h), `the ${mode} hint still says tap twice`);
   }
   // Phones and tablets start on Fast; a desktop still on Detailed
   assert(graphicsGuess('Apple GPU', 6, 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148') === 'fast', 'an iPhone started on Detailed');
@@ -6173,7 +6173,7 @@ check('phone version: each token drawn shows the whole board; a shot is closed i
   assert(board.includes('focusOnShots(fresh);') && board.includes('shotFocus = { at: Math.max(performance.now(), first - ZOOM.shotLead)'), 'shots are not closed in on before they land');
   assert(board.includes('moveFocus(now);') && board.includes('goHomeWhenDone(now,'), 'the close-up never happens or never goes back');
   // The bomber: followed, until it has gone or a finger takes over
-  assert(pageCode('board3d.js', 'function startFlight(f) {', '\n  }').includes('followPlane = true;') && pageCode('board3d.js', 'function endFlight() {', '\n  }').includes('followPlane = false;'), 'the bomber is not followed');
+  assert(pageCode('board3d.js', 'function startFlight(f, bombs = []) {', '\n  }').includes('followPlane = true;') && pageCode('board3d.js', 'function endFlight() {', '\n  }').includes('followPlane = false;'), 'the bomber is not followed');
   assert(pageCode('board3d.js', 'function panFromTo(fromX, fromY, toX, toY) {', '\n  }').includes('followPlane = false;'), 'a drag does not stop the following');
   const main = fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8');
   // Each token drawn: the whole board
@@ -6366,9 +6366,8 @@ check('2026-12-13: on a computer the game opens in a phone-sized frame, laid out
   const phone = fs.readFileSync(path.join(__dirname, '..', 'phone.html'), 'utf8');
   assert(phone.includes('width: 844px; height: 390px;') && phone.includes("asked.set('phone', '')") && phone.includes("'index.html?'"), 'the frame is not a phone held sideways, or does not tell the game');
   assert(phone.includes('href="index.html?desktop"'), 'no way back to the whole window');
-  // Inside it the mouse is a finger: finger hints, the bomber asks twice
+  // Inside it the mouse is a finger: finger hints
   assert(pageCode('ui.js', 'const touchScreen', ';').includes('phoneFrame ||'), 'the frame gets the mouse hints');
-  assert(fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8').includes("const finger = fingers.lastKind() === 'touch' || UI.phoneFrame;"), 'the bomber does not ask twice in the frame');
   // Graphics as on a phone: Fast to start, its own remembered choice
   assert(pageCode('board3d.js', 'function startingTier() {', '\n  }').includes("if (inPhoneFrame) return 'fast';"), 'the frame does not start on Fast');
   // The tools still test the whole-window page
@@ -6497,7 +6496,7 @@ check('2026-12-16: a piece looked at stands a quarter in from its own edge, thre
   assert(goesTo(4, 'us', 0.5).z === 1.5 && goesTo(4, 'us', ROWS - 0.5).z === ROWS - 1, 'a piece by the edge shows too much bare table');
   assert(goesTo(6, undefined, 0.5).z === 1.5, 'a target by the edge shows too much bare table');
   // The card in the other bottom corner, off the piece
-  assert(fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8').includes("toggle('card-right', Board.screenSideOf(pickedSide) === 'left')"), 'the card covers the piece');
+  assert(fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8').includes("const cardSide = !pickedNow ? ownSide : ownSide === 'left' ? 'right' : 'left';"), 'the card covers the piece, or the enemy a gun fires at');
   // A pick, a move and coming back after a shot all say whose piece it is
   const main = fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8');
   for (const call of ['u.x + 0.5, u.y + 0.5, u.side, inReach());\n    if (!Board.gliding())', 'Board.closeInOn(u.x + 0.5, u.y + 0.5, u.side, reach);', 'Board.closeInOn(shooter.x + 0.5, shooter.y + 0.5, shooter.side, inReach());']) assert(main.includes(call), `a piece is put in the middle: ${call}`);
@@ -6524,6 +6523,68 @@ check('2026-12-16: the camera goes no nearer than shows every move and shot of t
   assert(pageCode('main.js', 'function inReach() {', '\n  }').includes('shownSpots.concat(shownTargets, UI.rallies())'), 'moves, shots or rallies are left out');
   assert(main.includes("Board.followPiece(u.id, shotToChoose ? inReach() : []);"), 'the shots after a move are not all shown');
   assert(main.includes('UI.moveSpotsFor(u).concat(Sim.targets(st, u))'), "the computer's piece is seen nearer than yours would be");
+});
+
+check('2026-12-16: the tokens flying home end at the bar, however the camera moves while they fly', () => {
+  // The real flight, with a camera that has moved on by the time the coin lands: the bar is under a different spot then
+  const code = pageCode('board3d.js', 'function moveHoming(now) {', '\n  }');
+  const spots = vm.runInThisContext(`(() => {
+    let homing = [], homingDone = null, bar = { x: 5, y: 0, z: 5 };
+    const COIN_SIZE = 0.48, HOME_TIME = 900, scene = { remove() {} }, T = { MathUtils: { lerp: (a, b, e) => a + (b - a) * e } }, underBar = () => bar;
+    const seen = [], mesh = { position: { set: (x, y, z) => { mesh.at = [x, y, z]; } }, scale: { setScalar() {} }, rotation: { set() {} } };
+    ${code}
+    homing.push({ mesh, from: { x: 0, y: 0, z: 0 }, end: {}, t0: 0, side: 'us', landed() {} });
+    moveHoming(450); bar = { x: 2, y: 0, z: 9 }; moveHoming(900);
+    return mesh.at;
+  })()`);
+  assert(Math.abs(spots[0] - 2) < 1e-9 && Math.abs(spots[2] - 9) < 1e-9, `a token landed at ${spots}, not at the bar`);
+});
+
+check("2026-12-16: the computer's MG team lies in ambush however it moved, and never fires after moving", () => {
+  // In the middle of its field, with your men across the hedge: it goes to that hedge, the one move that forgot to
+  const st = tableWith({ A: [3, 3], dmg1: [4, 3] });
+  const mg = Sim.unitById(st, 'dmg1');
+  startGermanRound(st);
+  Object.assign(st.computer, { queue: ['dmg1'], mortar: false, artillery: false, move: { id: 'dmg1', what: '' } });
+  st.hedges['3,3|4,3'] = true;
+  const r = Sim.computerStep(st, true);
+  assert(/^Lines the hedge/.test(st.computer.move.what) && mg.at, `this needs it to go to the hedge (it ${st.computer.move.what})`);
+  assert(!r.aim, 'it fires after moving');
+  assert(mg.ambush, 'it moved and is not in ambush');
+  // Whatever the board above made it do, the two places that see to it
+  assert(pageCode('sim.js', 'function shotAfterMove(st, u, moved) {', '\n  }').includes('if (!firesOnTheMove(u))'), 'an MG team may fire after moving');
+  assert(pageCode('sim.js', 'function computerStep(st, showAim = false) {', '\n  }').includes('if (!shot && moved && !u.ambush && ambushAfterMoving(st, u))'), 'a move can end with no ambush');
+});
+
+check('2026-12-16: the bomber: its line is dragged with one finger and flown by Send, showing the score of every piece under it', () => {
+  // The line laid through the field under the finger, its direction kept; off the board it stays
+  const lay = (field, at) => vm.runInThisContext(`((field, UI) => { const Board = { fieldAt: () => field }, redraw = () => {}; ${pageCode('main.js', 'function layBombLine(clientX, clientY) {', '\n  }')} layBombLine(1, 1); return UI.view.bombAt; })`)(field, { view: { bombAt: at } });
+  assert(lay({ x: 5, y: 2 }, { x: 1, y: 1 }).x === 5 && lay(null, { x: 1, y: 1 }).x === 1, 'the line does not go with the finger, or is lost off the board');
+  // Everything under it, yours marked
+  const st = tableWith({ A: [3, 3], d2: [6, 3], d1: [6, 5] });
+  st.human = 'us'; st.spin = { us: 4 };                              // east, along row 3
+  const under = vm.runInThisContext(`((st, UI, Sim) => { ${pageCode('main.js', 'function underBombLine() {', '\n  }')} return underBombLine(); })`)(st, { view: { bombAt: { x: 0, y: 3 } } }, Sim);
+  assert(under.map(u => u.id).sort().join() === 'A,d2' && under.every(u => u.needNow >= BOMBER.need), `under the line: ${under.map(u => u.id)}`);
+  assert(Sim.unitById(st, 'A').needWhy.includes('⚠ yours') && !Sim.unitById(st, 'd2').needWhy.includes('⚠ yours'), 'your own men under it are not marked');
+  const main = fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8');
+  assert(main.includes('if (aimingBomber() && count === 1) { layBombLine(toX, toY); return; }') && main.includes('UI.init(changed, sendBomber);'), 'a finger drags the table, or Send does nothing');
+  assert(pageCode('ui.js', "if (which === 'bomber') {\n        const send", '\n      }').includes('flyBomber();'), 'no Send on its card');
+});
+
+check('2026-12-16: the bomber slows down over each piece it bombs, and each bomb falls as it passes', () => {
+  const FLIGHT = vm.runInThisContext('(' + pageCode('board3d.js', 'const FLIGHT = {', '};').replace('const FLIGHT = ', '').replace(/;$/, '') + ')');
+  const plan = vm.runInThisContext('((FLIGHT) => ' + pageCode('board3d.js', 'function flightPlan(start, end, drops) {', '\n  }') + ')')(FLIGHT);
+  // Nothing to bomb: full speed all the way
+  const empty = plan(-8, 20, []);
+  assert(Math.abs(empty.length - 28 / FLIGHT.speed) < 0.01, 'a plane with nothing to bomb slows down');
+  const run = plan(-8, 20, [2, 9]);
+  for (const along of [-8, 0, 2, 5.5, 9, 20]) assert(Math.abs(run.alongAt(run.timeAt(along)) - along) < 0.01, `it is not where it should be at ${along}`);
+  const speed = along => 0.02 / (run.timeAt(along + 0.01) - run.timeAt(along - 0.01));
+  assert(speed(2) < 1.3 && speed(9) < 1.3 && speed(5.5) > 3 && speed(-6) > 6, 'it does not slow over the pieces, or never speeds up again');
+  // The bomb has landed, and been seen, before it speeds away
+  assert(run.alongAt(run.timeAt(2) + FLIGHT.fall) < 2 + FLIGHT.after, 'it has sped off before the bomb lands');
+  assert(run.length < 12, `the flight takes ${run.length} seconds`);
+  assert(pageCode('board3d.js', 'function moveFocus(now) {', '\n  }').includes('glideTo(overBoard, mostlyBoard(p.z, zoom), zoom);'), 'the camera goes out over the empty table with the plane');
 });
 
 check('2026-12-15: no two faces of the city walls in the very same place, and the camera tells close ones apart', () => {

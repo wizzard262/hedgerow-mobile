@@ -33,7 +33,7 @@ const Touch = (() => {
 
   // ---------- Watching the table ----------
 
-  // Watch an element. on: { start(), pan(fromX, fromY, toX, toY), zoom(factor, x, y), end() }
+  // Watch an element. on: { start(), pan(fromX, fromY, toX, toY, fingers), zoom(factor, x, y), end() }
   // Returns { swallowClick(): true when a click now is the end of a drag or pinch, lastKind(): 'touch', 'mouse' or 'pen' }
   function attach(el, on) {
     const down = new Map();      // each finger (or the mouse) on the table: pointer id → { x, y, downX, downY }
@@ -72,14 +72,14 @@ const Touch = (() => {
       if (down.size === 1) {
         if (!gesturing && !isDrag({ x: f.downX, y: f.downY }, now)) return;
         begin();
-        on.pan(f.x, f.y, now.x, now.y);
+        on.pan(f.x, f.y, now.x, now.y, 1);
       }
       // Two fingers: zoom by how much they spread, and move with their middle
       if (down.size === 2) {
         const other = [...down.entries()].find(([id]) => id !== e.pointerId)[1];
         const p = pinch(f, other, now, other);
         on.zoom(p.factor, p.to.x, p.to.y);
-        on.pan(p.from.x, p.from.y, p.to.x, p.to.y);
+        on.pan(p.from.x, p.from.y, p.to.x, p.to.y, 2);
       }
       // (three or more fingers: nothing)
       f.x = now.x;

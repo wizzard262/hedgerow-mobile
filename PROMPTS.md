@@ -2356,6 +2356,26 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Assumptions (Claude): a target looked at stays in the middle across the screen; the 25 and 75 give way when a move or shot would be off the screen; the card moved to the other bottom corner, as on the piece's own side it now covered the piece; after a shot the camera comes back to a piece with more to do unless you dragged or pinched (it compared places before, which the new edges would have broken)
 - Tests: two new checks; all pass. Played in a visible browser on a phone-sized screen (Hedge country, Stalingrad, Paris): every move and shot of each piece picked was on the screen
 
+## 387. The bomber: drag its line, press Send; the plane slows over each piece (v269)
+
+- Steve: change how the player deploys the bomber and how we focus on its attack, give me options; of four each he picked "Drag the line, then Send" and "Follow, slowing at each bomb"
+- Done: the bomber picked, the whole board shows with its line through the middle; one finger (or a tap) lays the line through another field, its direction still the compass's; every piece under it shows the score it needs, yours marked "⚠ yours"; **Send** on its card flies it (`layBombLine`, `underBombLine`, `sendBomber` in main.js, `view.bombAt` in ui.js). The tap twice is gone. The plane slows to about a field a second over each piece it bombs and speeds up between (`flightPlan`, `FLIGHT.slow` in board3d.js), the computer's too
+- Assumptions (Claude): the camera goes with the plane only as far as the board's edge; a gun's or the bomber's card stays on its own side, off the enemy
+- Tests: two new checks. Flown in a visible browser: five pieces, about 8 seconds
+
+## 388. The tokens fly home to the bar (v269)
+
+- Steve: at a new round the tokens go to the middle of the screen, not the pile
+- Found: where the pile is was worked out once, with the camera still close in; by the time they landed it had backed out
+- Done: worked out every frame (`underBar`, `moveHoming`)
+- Tests: one new check; filmed in a visible browser
+
+## 389. A computer MG 42 moved and did not go into ambush (v269)
+
+- Found: moving to another hedge of its own field was the one move that missed the ambush, and it could even fire after it, which a machine-gun team may not. In 168 robot battles: once in 709 moves
+- Done: however a computer's machine-gun team (or crewed gun) moves, it lies in ambush (`computerStep`), and never fires after moving (`shotAfterMove`); now 708 of 708
+- Tests: one new check, which fails on the old rules
+
 ## Sessions
 
 | # | Date | Length | What we did |
@@ -2376,4 +2396,4 @@ How the game was made: each prompt, what was built, and the assumptions made.
 | 14 | 2026-12-12 | about an hour | Prompt 371: Basic training, a tutorial battle first in the campaign |
 | 15 | 2026-12-12 | about 40 minutes | Prompts 372–374: a battle tapped glides to the middle of the list; a computer's Move & shoot moves before it aims; a tall, thin piece card |
 | 16 | 2026-12-15 | about an hour | Prompts 379–385: a whistle for a rally, a war cry for a charge; shorter tutorial words; words for taking cover and skipping, boots heard, one camera for both sides, no flashing city walls |
-| 17 | 2026-12-16 | about an hour | Prompt 386: the camera looks ahead of a piece and shows all its moves and shots |
+| 17 | 2026-12-16 | about an hour | Prompts 386–389: the camera looks ahead of a piece and shows all its moves and shots; the bomber's line dragged and sent, the plane slowing over each piece; tokens home to the bar; the computer's MGs always in ambush after a move |

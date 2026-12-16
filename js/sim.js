@@ -3338,6 +3338,8 @@ const Sim = (() => {
   function shotAfterMove(st, u, moved) {
     // Killed on the way by an ambush: nothing more
     if (u.x === null) return null;
+    // A machine-gun team can't fire after moving, as yours can't: it lies in ambush (Steve, 2026-12-16; see computerStep)
+    if (!firesOnTheMove(u)) { computerSays(st, moved); return null; }
     const t = bestTarget(st, u, true);
     // Stopped short with nothing it can hit
     if (!t) { computerSays(st, moved); return null; }
@@ -3771,7 +3773,12 @@ const Sim = (() => {
       const u = unitById(st, st.computer.queue.shift());
       if (u.x === null) continue;
       if (st.won || st.lost) break;
+      const stood = { x: u.x, y: u.y, at: u.at };
       const shot = u.side === 'us' ? americanAct(st, u) : germanAct(st, u);
+      // A machine-gun team (or a crewed gun) that has moved lies in ambush, however it moved: to another hedge of its own
+      // field, or stopped short by a mine, it didn't (Steve, 2026-12-16)
+      const moved = u.x !== stood.x || u.y !== stood.y || u.at !== stood.at;
+      if (!shot && moved && !u.ambush && ambushAfterMoving(st, u)) st.computer.rep.push(`🪤 ${u.name} lies in ambush.`);
       if (!shot) continue;
       const r = plan(shot);
       if (r) return r;

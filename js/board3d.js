@@ -504,7 +504,10 @@ const Board = (() => {
     }
     if (followPlane && flight) {
       const p = flight.model.position;
-      glideTo(p.x, p.z, Math.max(ZOOM.follow, look.zoom));
+      // (as far as the board goes: not out over the empty table with it, Steve 2026-12-16)
+      const zoom = Math.max(ZOOM.follow, look.zoom);
+      const overBoard = Math.min(COLS, Math.max(0, p.x));
+      glideTo(overBoard, mostlyBoard(p.z, zoom), zoom);
     }
     followMover(now);
   }
@@ -794,26 +797,17 @@ const Board = (() => {
   // and back into the bag in the bar (the tokens never drawn are still in it; the first round, every piece's flies in), the same way the drawn token comes out but in reverse; one after another on each side with
   // a short overlap, both sides at once, then the timer. landed(side) is called as each one arrives, done after the last
   const HOME_GAP = 110, HOME_TIME = 900;
-  let homing = [];                   // { mesh, from, to, t0, side, landed }
+  let homing = [];                   // { mesh, from, end, t0, side, landed }: end is its side's tokens in the bar, on the screen
   let homingDone = null;
   function returnTokens(st, ends, landed, done) {
-    // Where each side's coins go: the bar's spot for its tokens, carried down onto the table's plane
-    const r = renderer.domElement.getBoundingClientRect();
-    const onTable = pt => {
-      ray.setFromCamera(new T.Vector2((pt.x - r.left) / r.width * 2 - 1, -(pt.y - r.top) / r.height * 2 + 1), camera);
-      const p = new T.Vector3();
-      if (!ray.ray.intersectPlane(table, p)) p.set(COLS / 2, 0, ROWS + 2);
-      return p;
-    };
     const now = performance.now();
     let last = now;
     for (const side of ['us', 'de']) {
       const from = homeFrom(st, side);
-      const to = onTable(ends[side]);
       from.forEach((p, i) => {
         const t0 = now + i * HOME_GAP;
         last = Math.max(last, t0);
-        homing.push(homeCoin(side, new T.Vector3(p.x, 0.1, p.z), to, t0, landed));
+        homing.push(homeCoin(side, new T.Vector3(p.x, 0.1, p.z), ends[side], t0, landed));
       });
     }
     // The timer last, from between the two sides' artillery, if it came out last round (or it's the first)
@@ -821,7 +815,7 @@ const Board = (() => {
     if (st.bag && st.bag.timer && (back.first || back.timerOut)) {
       const mid = new T.Vector3((GUNS.us.artillery.x + GUNS.de.artillery.x) / 2, 0.1, GUNS.us.artillery.z - 1.15);
       last += HOME_GAP;
-      homing.push(homeCoin('timer', mid, onTable(ends.timer), last, landed));
+      homing.push(homeCoin('timer', mid, ends.timer, last, landed));
     }
     homingDone = done;
     // Nothing to fly home: done at once
@@ -833,13 +827,18 @@ const Board = (() => {
     return Sim.tokensHome(st)[side].from.map(w => (w.gun ? gunAt(w.gun) : pieceCentre(Sim.unitById(st, w.id))));
   }
 
+  // A spot on the screen (in the bar, below the table) carried down onto the table's plane, as the camera is this moment
+  function underBar(pt) {
+    return tableAt(pt.x, pt.y) || new T.Vector3(COLS / 2, 0, ROWS + 2);
+  }
+
   // One small coin on its way home, not on the table until it sets off
-  function homeCoin(side, from, to, t0, landed) {
+  function homeCoin(side, from, end, t0, landed) {
     const mesh = Models.coin(coinFace(side));
     mesh.visible = false;
     mesh.position.copy(from);
     scene.add(mesh);
-    return { mesh, from, to, t0, side, landed };
+    return { mesh, from, end, t0, side, landed };
   }
   // Move the coins going home; returns true while any is still flying
   function moveHoming(now) {
@@ -852,8 +851,11 @@ const Board = (() => {
       const e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
       const m = c.mesh;
       m.visible = true;
+      // Where the bar's tokens are from here, each frame: the camera is still backing out to the whole board as they set
+      // off, and aimed only once they ended up in the middle of the screen (Steve, 2026-12-16)
+      const to = underBar(c.end);
       // Up in an arc, growing then shrinking, turning over, as the drawn token does
-      m.position.set(T.MathUtils.lerp(c.from.x, c.to.x, e), T.MathUtils.lerp(c.from.y, c.to.y, e) + 1.2 * Math.sin(Math.PI * e), T.MathUtils.lerp(c.from.z, c.to.z, e));
+      m.position.set(T.MathUtils.lerp(c.from.x, to.x, e), T.MathUtils.lerp(c.from.y, to.y, e) + 1.2 * Math.sin(Math.PI * e), T.MathUtils.lerp(c.from.z, to.z, e));
       m.scale.setScalar(size * (1 + 0.9 * Math.sin(Math.PI * e)));
       m.rotation.set(Math.PI * 2 * e, 0, 0.3 * Math.sin(Math.PI * e));
       // Home: into the bag
@@ -2319,15 +2321,47 @@ const Board = (() => {
   }
 
   // The bomber in the air (Steve): in from off the screen, straight along its line and off the screen the other side
-  const FLIGHT = { speed: 6.5, lead: 8, height: 0.8, fall: 0.5, size: 1.25 };
-  let flight = null;                 // { model, from, dir, length, t0, start }
+  // slow: its speed as it passes over a piece it bombs, in fields a second, so each bomb is seen to land (Steve,
+  // 2026-12-16); before, after: how far either side of the piece it stays slow, in fields; ramp: how far it takes to slow
+  const FLIGHT = { speed: 6.5, lead: 8, height: 0.8, fall: 0.5, size: 1.25, slow: 1.1, before: 0.3, after: 1.1, ramp: 1.2 };
+  let flight = null;                 // { model, centre, dir, length, plan, t0 }
   let flightUntil = 0;               // when it has gone: the page waits for that before the next token
   function endFlight() {
     if (flight) { scene.remove(flight.model); freeObject(flight.model); }
     flight = null;
     followPlane = false;
   }
-  function startFlight(f) {
+  // When the plane is where along its line: from `start` to `end` in fields, slowing over each of the `drops` (how far
+  // along the line each piece it bombs is). { length: seconds in all, timeAt(along), alongAt(seconds) }
+  function flightPlan(start, end, drops) {
+    const STEP = 0.02;                                               // fields: worked out in small steps
+    // How fast it goes at a place: slow by a piece, faster and faster away from it, up to its full speed
+    const speedAt = along => {
+      let away = Infinity;
+      for (const d of drops) away = Math.min(away, along < d - FLIGHT.before ? d - FLIGHT.before - along : Math.max(0, along - d - FLIGHT.after));
+      const share = Math.min(1, away / FLIGHT.ramp);
+      return FLIGHT.slow + (FLIGHT.speed - FLIGHT.slow) * share;
+    };
+    const steps = Math.max(1, Math.ceil((end - start) / STEP)), size = (end - start) / steps;
+    // The time it gets to each step
+    const times = [0];
+    for (let k = 0; k < steps; k++) times.push(times[k] + size / speedAt(start + (k + 0.5) * size));
+    const length = times[steps];
+    const timeAt = along => {
+      const at = Math.max(0, Math.min(steps, (along - start) / size)), k = Math.min(steps - 1, Math.floor(at));
+      return times[k] + (times[k + 1] - times[k]) * (at - k);
+    };
+    const alongAt = t => {
+      let low = 0, high = steps;
+      // (halving the steps between until the one it is in is found)
+      while (high - low > 1) { const mid = (low + high) >> 1; if (times[mid] <= t) low = mid; else high = mid; }
+      const share = Math.min(1, Math.max(0, (t - times[low]) / (times[high] - times[low])));
+      return start + (low + share) * size;
+    };
+    return { length, timeAt, alongAt };
+  }
+  // bombs: what it drops on this flight (the bomb fx), none for a plane with parachutes
+  function startFlight(f, bombs = []) {
     endFlight();
     const angle = f.heading * 2 * Math.PI / BOMBER.directions;
     const dir = { x: Math.sin(angle), z: -Math.cos(angle) };
@@ -2338,8 +2372,9 @@ const Board = (() => {
     model.rotation.y = -Math.atan2(dir.z, dir.x);
     model.scale.setScalar(FLIGHT.size);
     scene.add(model);
-    const length = (end - start) / FLIGHT.speed;
-    flight = { model, centre: { x: f.x + 0.5, z: f.y + 0.5 }, dir, length, start, t0: performance.now() };
+    const plan = flightPlan(start, end, bombs.map(b => b.along));
+    const length = plan.length;
+    flight = { model, centre: { x: f.x + 0.5, z: f.y + 0.5 }, dir, length, plan, t0: performance.now() };
     flightUntil = flight.t0 + length * 1000;
     f.length = length;
     // (phone version, Steve 2026-12-12) The camera follows it across the board, close in, and goes back after
@@ -2352,7 +2387,7 @@ const Board = (() => {
   function moveFlight(t) {
     if (!flight) return;
     if (t > flight.length) { endFlight(); return; }
-    const along = flight.start + t * FLIGHT.speed;
+    const along = flight.plan.alongAt(t);
     flight.model.position.set(flight.centre.x + flight.dir.x * along, FLIGHT.height, flight.centre.z + flight.dir.z * along);
   }
 
@@ -3743,18 +3778,18 @@ const Board = (() => {
       if (f.kind === 'embark') { shots.push({ f, t0: performance.now() + EMBARK.wait * 1000, objs: [] }); continue; }
       // Parachutes: they come down as the plane passes over (see playShots)
       if (f.kind === 'paradrop') {
-        const over = flight ? Math.max(0, -flight.start / FLIGHT.speed) : 0;
+        const over = flight ? flight.plan.timeAt(0) : 0;
         const t0 = performance.now() + over * 1000;
         shots.push({ f, t0, objs: [] });
         holdDrop(st, f, t0);
         continue;
       }
       // The bomber itself
-      if (f.kind === 'flyover') { startFlight(f); shots.push({ f, t0: performance.now(), objs: [] }); continue; }
+      if (f.kind === 'flyover') { startFlight(f, st.fx.filter(b => b.kind === 'bomb' && !seenFx.has(b))); shots.push({ f, t0: performance.now(), objs: [] }); continue; }
       // A mine (Steve: Stalingrad): it goes off under the piece, or it doesn't (see playShots)
       if (f.kind === 'mine') { startMine(st, f); fresh.push({ f, t0: performance.now(), land: 0 }); continue; }
       // A bomb falls as the plane passes over its field
-      if (f.kind === 'bomb' && flight) f.fall = (f.along - flight.start) / FLIGHT.speed + FLIGHT.fall;
+      if (f.kind === 'bomb' && flight) f.fall = flight.plan.timeAt(f.along) + FLIGHT.fall;
       // Hand to hand: its own show, blow by blow
       if (f.kind === 'melee') {
         // (the blows wait until the attacker has run into the field, Steve 2026-11-22: fights went on from a field away)

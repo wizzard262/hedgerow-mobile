@@ -33,6 +33,8 @@ const UI = (() => {
     view.support = which;
     view.supportSide = st.human;
     view.mode = canFire(which) ? 'fire:' + which : null;
+    // The bomber's line starts through the middle of the board, to be dragged to where you want it (Steve, 2026-12-16)
+    view.bombAt = which === 'bomber' ? { x: Math.floor(COLS / 2), y: Math.floor(ROWS / 2) } : null;
   }
   // The other side's gun clicked (Steve, 2026-11-23): ringed on the table and its card shows what it is, as their pieces do
   function inspectGun(side, which) {
@@ -94,8 +96,8 @@ const UI = (() => {
 
   function spots() {
     const u = selected();
-    // The bomber: a click anywhere on the board sends it; nothing is lit (Steve), the line under the pointer says it all
-    if (view.mode === 'fire:bomber') return Sim.bomberAims().map(f => ({ x: f.x, y: f.y, kind: 'unlit' }));
+    // The bomber: no field to choose, its line is dragged and the card's Send flies it (Steve, 2026-12-16)
+    if (view.mode === 'fire:bomber') return [];
     if (view.mode && view.mode.startsWith('fire:')) {
       const out = [];
       for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (Sim.canCallFire(st, x, y) && Sim.at(st, x, y, enemy()).length) out.push({ x, y, kind: 'fire' });
@@ -419,11 +421,11 @@ const UI = (() => {
   }
 
   // (phone version) The hint short enough for a phone's slim bar, in words for a finger: one tap does an order (Steve,
-  // 2026-12-12; the bomber shows its line first), no ✕ or Esc. mode: the order half given (UI's view.mode); waiting: what to say with no order (whose token it is)
+  // 2026-12-12; the bomber's line is dragged, then sent), no ✕ or Esc. mode: the order half given (UI's view.mode); waiting: what to say with no order (whose token it is)
   function fingerHint(mode, waiting, foeName) {
     if (!mode) return waiting;
     const words = {
-      'fire:bomber': 'Tap a field to see the bomber\'s line, again to send it.',
+      'fire:bomber': 'Drag the bomb line where you want it, then tap Send on the card.',
       halfShot: 'Moved. Tap a red target to fire, or Skip the shot in its menu.',
       shoot: 'Tap a red target to fire.',
       hullMg: 'Hull MGs: tap a red target (men only).',
@@ -663,6 +665,13 @@ const UI = (() => {
       if (!mine) return;
       const acts = el('div'); acts.id = 'actions';
       // (no Fire button, phone version: picked, it fires with a tap on a red target)
+      // The bomber flies along its line as it lies on the table (Steve, 2026-12-16)
+      if (which === 'bomber') {
+        const send = el('button', '', '✈️ Send');
+        send.disabled = view.mode !== 'fire:bomber';
+        send.onclick = ev => { ev.stopPropagation(); flyBomber(); };
+        acts.append(send);
+      }
       // Skip turn (Steve): hold fire this round, using the token
       const skip = el('button', '', '⏭️ Skip turn');
       skip.disabled = !canFire(which);
@@ -749,7 +758,7 @@ const UI = (() => {
     const myToken = st.activeId ? 'Finish its move (or Skip in its menu).' : `${yours}: pick one piece and give it its move (or Ambush or Take cover in its menu).`;
     const noAction = computerToken ? theirToken : st.drawn === st.human ? myToken : 'Drawing a token…';
     const text = !view.mode ? noAction
-      : view.mode === 'fire:bomber' ? 'Point anywhere on the board to see the line; click to send the bomber through.'
+      : view.mode === 'fire:bomber' ? 'Drag the bomb line where you want it, then press Send.'
       : view.mode.startsWith('fire:') ? `Click a red target, or a field with ${foes()} your troops can see.`
       : view.mode === 'halfShot' ? `Moved. Click a red target to fire on it (${selected() && !Sim.shotOnTheMove(selected()) ? 'moved within its field: nothing more needed' : 'one more needed on the move'}), or Esc to hold fire.`
       : view.mode === 'shoot' ? 'Click a red target to fire on it. Esc cancels.'
@@ -880,8 +889,11 @@ const UI = (() => {
   }
 
   let refresh = () => {};
-  function init(onChange) {
+  // onChange: something changed; onSend: the bomber's Send pressed
+  let flyBomber = () => {};
+  function init(onChange, onSend) {
     refresh = onChange;
+    flyBomber = onSend;
   }
 
   return {
