@@ -4519,6 +4519,8 @@ const Board = (() => {
     if (view.shooter && view.shooter.x !== null && pieces[view.shooter.id]) sightLines(view.shooter, view.targets || [], view.hotTarget);
     // German mortars ranging on a piece: a line from their mortar off the board
     if (view.mortarAim && pieces[view.mortarAim.id]) marks.add(fireArc({ side: Sim.computerSide(st), support: view.aimWhich || 'mortars' }, view.mortarAim, true));
+    // ... and to every other piece it could have fired on, dimmer (Steve, 2026-12-18: as yours show)
+    if (view.mortarAim) for (const o of view.otherAims || []) if (pieces[o.id]) marks.add(fireArc({ side: Sim.computerSide(st), support: view.aimWhich || 'mortars' }, o, false));
     // Your mortars or artillery choosing a target: an arc from the gun to each one, the one under the pointer brighter
     if (view.fireFrom) for (const t of view.targets || []) if (pieces[t.id]) marks.add(fireArc({ side: st.human, support: view.fireFrom }, t, view.hotTarget && view.hotTarget.id === t.id));
     for (const u of st.units) if (u.ambush && u.x !== null && pieces[u.id]) markAmbush(u);

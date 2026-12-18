@@ -214,6 +214,9 @@ window.Game = (() => {
           t.needWhy = Sim.shellWhy(st, t);
           mortarAim = t;
           aimWhich = shot.artillery ? 'artillery' : 'mortars';
+          // Still aiming: every other piece it could have shelled, each with its arc and score, as yours show when you
+          // pick your guns (Steve, 2026-12-18: only the one it chose showed)
+          if (st.computer.aim) others = gunChoices(t);
           // Shells on a whole field: where they will fall. German mortars drop on the one piece only
           // (a piece asked may not be the target: they fall round the target)
           const shelling = st.computer.shelling;
@@ -221,7 +224,8 @@ window.Game = (() => {
         }
         targets = [t, ...others];
         // (phone version) Its aim in sight: the camera pulls back if the shooter or target is out of view
-        frameAim(shot, s, t);
+        // (a gun with more than one target: the whole board, so every arc is seen)
+        frameAim(shot, s, t, !s && others.length > 0);
         // The one it picked stands out, as the target under your pointer does
         if (st.computer.aim && others.length) aimedAt = t;
       }
@@ -235,6 +239,8 @@ window.Game = (() => {
       const mode = UI.view.mode || '';
       const more = Board.render(st, {
         same, stateChanged, spots, hover, targets, ready, shooter, mortarAim, aimWhich, guns, blast,
+        // (the other targets the computer's gun could have shelled, each with an arc)
+        otherAims: mortarAim ? targets.filter(o => o !== mortarAim) : [],
         selected: UI.selected(),
         chosenGun: UI.chosenGun(),
         hotTarget: aimedAt || hotTarget,
@@ -727,10 +733,23 @@ window.Game = (() => {
   // The computer's aim (Steve, 2026-12-12): once it has picked its target, the camera goes over to it, as close as on a
   // piece picked, the way you would look at it on your own turn. Once for each aim
   let framedAim = null;
-  function frameAim(shot, shooter, target) {
+  function frameAim(shot, shooter, target, wide = false) {
     if (framedAim === shot) return;
     framedAim = shot;
+    // A gun with a choice of targets: the whole board, every arc in sight (the camera closes in as its shells land)
+    if (wide) { Board.wholeBoard(); return; }
     Board.closeInOn(target.x + 0.5, target.y + 0.5);                    // (off the piece it was going with, if any)
+  }
+  // The other pieces the computer's mortars or artillery could fire on besides `t`, each with its score and why
+  function gunChoices(t) {
+    // Every one its guns could fire on, but the one it chose
+    const choices = Sim.gunTargets(st, Sim.computerSide(st)).filter(o => o.id !== t.id);
+    // Each with its score and why, as yours show
+    for (const o of choices) {
+      o.needNow = Sim.shellNeed(st, o);
+      o.needWhy = Sim.shellWhy(st, o);
+    }
+    return choices;
   }
   // The computer's pick: the camera closes in on its piece. A gun off the board hops where it is, the whole board still
   // in sight, as when you pick one of yours

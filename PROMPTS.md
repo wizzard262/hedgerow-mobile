@@ -2424,6 +2424,13 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Done: the note under the buttons no longer says it has moved: the state beside the name (✓ Moved this round) already does (`pieceNotes` in ui.js). A shaken piece's note keeps only who can help it: The captain can rally it
 - Tests: one new check
 
+## 397. The computer's guns show every arc before they fire (v277)
+
+- Steve: when the computer's artillery can see several targets, we only see the one arc to the target it chooses; before it fires we should see all the arcs
+- Done: while the computer's mortars or artillery aim, every piece they could fire on gets its arc and its score, the one chosen brighter, as yours show when you pick your guns (`gunChoices` in main.js, `otherAims` drawn in board3d.js). Which pieces: the same rule as yours, one its men can see in a field with none of its own (`Sim.gunTargets`). With a choice, the camera stays on the whole board while it aims, so every arc is in sight; it closes in as the shells land, as before
+- Assumed (Claude): the arcs go to every piece the guns could fire on by the rules, not only those the computer's own choosing would consider (its German mortars, say, only go for a piece next to German men)
+- Tests: one new check, three camera checks pointed at the new `frameAim`; seen in a visible browser at phone size (the German mortars with two targets)
+
 ## Sessions
 
 | # | Date | Length | What we did |
@@ -2445,4 +2452,4 @@ How the game was made: each prompt, what was built, and the assumptions made.
 | 15 | 2026-12-12 | about 40 minutes | Prompts 372–374: a battle tapped glides to the middle of the list; a computer's Move & shoot moves before it aims; a tall, thin piece card |
 | 16 | 2026-12-15 | about an hour | Prompts 379–385: a whistle for a rally, a war cry for a charge; shorter tutorial words; words for taking cover and skipping, boots heard, one camera for both sides, no flashing city walls |
 | 17 | 2026-12-16 | about an hour | Prompts 386–389: the camera looks ahead of a piece and shows all its moves and shots; the bomber's line dragged and sent, the plane slowing over each piece; tokens home to the bar; the computer's MGs always in ambush after a move |
-| 18 | 2026-12-17/18 | about an hour | Prompts 390–396: every game starts on the whole board; a moved Finn keeps its colours; the computer's pick shows its card, with its orange ring; every card on its own side; Soviet helmets fixed; coins home over the bar; no arcs for the bomber; no frozen plane; plain gun arcs; the card folded with its buttons side by side; no line under a card's name, Rifles or SMG after a platoon's |
+| 18 | 2026-12-17/18 | about an hour | Prompts 390–397: every game starts on the whole board; a moved Finn keeps its colours; the computer's pick shows its card, with its orange ring; every card on its own side; Soviet helmets fixed; coins home over the bar; no arcs for the bomber; no frozen plane; plain gun arcs; the card folded with its buttons side by side; no line under a card's name, Rifles or SMG after a platoon's |

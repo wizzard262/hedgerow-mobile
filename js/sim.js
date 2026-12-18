@@ -3059,6 +3059,14 @@ const Sim = (() => {
     if (!inside(x, y) || at(st, x, y, st.human).length) return false;
     return at(st, x, y, enemyOf(st.human)).some(t => sees(st, st.human, t));
   }
+  // Every enemy piece a side's mortars or artillery could fire on, by the same rule as yours (canCallFire): one its men
+  // can see, in a field with none of its own. For the arcs the computer's guns show before they fire (Steve, 2026-12-18)
+  function gunTargets(st, side) {
+    // Its enemies on the table
+    const enemies = st.units.filter(t => t.side === enemyOf(side) && t.x !== null);
+    // Seen by its men, with none of its own in that field
+    return enemies.filter(t => sees(st, side, t) && !at(st, t.x, t.y, side).length);
+  }
 
   // A side's mortars or artillery: their numbers (Steve: the differences between the sides stay)
   function gunStats(which, side) {
@@ -4338,7 +4346,7 @@ const Sim = (() => {
     isBunker, isCar, hurtsCars, trainCars, lineSideOf, moveTrains, inFrontOf, bunkerFace, shotOnTheMove, wrecksBeside, isRoad, featuresAt, walkDistance, fireSound, wreckAt, remove, computerSide, isRobot, piecesToAsk, takeCover, enemyOf, gunStats, diceShown, menDiceShown, bomberName, boatKind, armyOf, hedgeWord, inCourtyard, closeRangeOnly, isAtGun, isEmplaced, edgeKey, atCloseRange, closeCells, hailMaryCells,
     newGame, roll, inside, tileType, hedge, at, unitById, isTank, isTeam, adjacent, sees, targets, chargeSpots, soundOf, facesItsShot, molotovNeed, movesThenAmbushes,
     rallyTargets, canAct, canReact, firepower, canCallFire, takesGoal, cannotWin, attackFailed, artilleryTarget, mortarTarget, holdsObjective, roundText, roomFor,
-    goalLines, deArmyOf, hullMgTargets, canHullMg, actHullMg, actHoldMg, hullMgDice, traitLines, offersSkip,
+    goalLines, deArmyOf, gunTargets, hullMgTargets, canHullMg, actHullMg, actHoldMg, hullMgDice, traitLines, offersSkip,
     computerStep, answer, finishRound, startRound, drawToken, endComputerToken, activationOver, passToken, humanCanMove, endRound, canFire, actSkip, actSkipShot, skipSupport,
     smallTarget, menDice, armourOf, shotNeed, mayFire, shootCells, tokensHome, captainCanRally, fireAt, wholeDice: dice,
     actShoot, actMoveShoot, moveShootSpots, chargeRoutes, DIRS, needWhy, shellNeed, shellWhy, shellFields,

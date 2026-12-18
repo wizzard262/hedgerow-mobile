@@ -6180,7 +6180,7 @@ check('phone version: each token drawn shows the whole board; a shot is closed i
   // Each token drawn: the whole board
   assert(pageCode('main.js', 'function drawNext() {', '\n  }').includes('Board.wholeBoard();'), 'a token drawn does not show the whole board');
   // The computer's pick and its aim
-  assert(main.includes('closeInOnComputer(move);') && main.includes('frameAim(shot, s, t);'), "the computer's pick or aim is not closed in on");
+  assert(main.includes('closeInOnComputer(move);') && main.includes('frameAim(shot, s, t, !s && others.length > 0);'), "the computer's pick or aim is not closed in on");
   // Picked, with a finger or the mouse (Steve, 2026-12-13): the camera closes in
   assert(pageCode('main.js', 'function clickOnField(f, clicked) {', '\n  }').includes('\n      zoomToPick(mine[0]);'), 'a picked piece is not closed in on');
 });
@@ -6354,7 +6354,7 @@ check('2026-12-13: a piece picked with the mouse is closed in on too, and a piec
   assert(marks.includes('ringOnPiece(ring, view.selected.id);') && marks.includes('ringOnPiece(ring, u.id);') && pageCode('board3d.js', 'function markAmbush(u) {', '\n  }').includes('ringOnPiece(ring, u.id);'), 'a ring waits where the piece is going');
   assert(pageCode('board3d.js', 'function keepRingsOnPieces() {', '\n  }').includes('liveCentre(r.id)') && fs.readFileSync(path.join(__dirname, '..', 'js', 'board3d.js'), 'utf8').includes('    keepRingsOnPieces();\n'), 'the rings are not moved with the pieces each frame');
   // The computer's aim takes the camera off it
-  assert(pageCode('main.js', 'function frameAim(shot, shooter, target) {', '\n  }').includes('Board.closeInOn(') && pageCode('board3d.js', 'function closeInOn(x, z, side, fields) {', '\n  }').includes('following = null;'), 'the following fights the aim');
+  assert(pageCode('main.js', 'function frameAim(shot, shooter, target, wide = false) {', '\n  }').includes('Board.closeInOn(') && pageCode('board3d.js', 'function closeInOn(x, z, side, fields) {', '\n  }').includes('following = null;'), 'the following fights the aim');
 });
 
 check('2026-12-13: on a computer the game opens in a phone-sized frame, laid out and played as on a phone held sideways', () => {
@@ -6411,7 +6411,7 @@ check('2026-12-15: words rise off a piece, either side, that takes cover, skips 
 check('2026-12-15: the camera does the same on your turn and the computer\'s: one closeness, the piece followed until it has arrived and been seen, the target looked at before the shot', () => {
   const main = fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8');
   // One closeness for a pick, a move and an aim, whoever's: never worked out from where the camera happens to be
-  for (const [fn, what] of [['function zoomToPick(u) {', 'your pick'], ['function closeInOnComputer(move) {', "the computer's pick"], ['function frameAim(shot, shooter, target) {', "the computer's aim"], ['function lookThenFire(target, fire) {', 'your shot']]) {
+  for (const [fn, what] of [['function zoomToPick(u) {', 'your pick'], ['function closeInOnComputer(move) {', "the computer's pick"], ['function frameAim(shot, shooter, target, wide = false) {', "the computer's aim"], ['function lookThenFire(target, fire) {', 'your shot']]) {
     const code = pageCode('main.js', fn, '\n  }');
     assert(code.includes('Board.closeInOn(') && !code.includes('glideTo'), `${what} goes its own way`);
   }
@@ -6753,6 +6753,26 @@ check('2026-12-18: a card says it has moved only once, beside its name, not agai
   assert(pieceNotes({ kind: 'company', acted: true }, [{ ok: false }]).length === 0, 'a moved piece still has a note');
   assert(pieceNotes({ kind: 'company', acted: true, shocked: true }, [{ ok: false }]).join() === 'The captain can rally it', 'a shaken piece lost who can rally it');
   assert(pageCode('ui.js', 'function statePill(u, inCover, shaken) {', '\n  }').includes('Moved this round'), 'the name lost its Moved this round');
+});
+
+check('2026-12-18: before the computer\'s mortars or artillery fire, every piece they could fire on shows its arc, not just the one chosen', () => {
+  // The rule: the same as yours (a piece its men see, in a field with none of its own)
+  const st = tableWith({ A: [2, 3], B: [4, 3], C: [6, 3], d1: [3, 3], d2: [6, 3], d3: [5, 2] });
+  for (const side of ['us', 'de']) {
+    st.human = side;
+    const mine = Sim.gunTargets(st, side).map(t => t.id).sort();
+    const yours = st.units.filter(t => t.side !== side && t.x !== null && Sim.canCallFire(st, t.x, t.y) && Sim.sees(st, side, t)).map(t => t.id).sort();
+    assert(mine.join() === yours.join(), `${side}: the computer could fire on ${mine}, you on ${yours}`);
+  }
+  assert(Sim.gunTargets(st, 'de').length >= 2, `the German guns see only ${Sim.gunTargets(st, 'de').map(t => t.id)}: nothing to choose between`);
+  assert(Sim.gunTargets(st, 'de').every(t => t.id !== 'C'), 'a gun fires into a field with its own men in it');
+  // The page: the other targets with their scores, an arc to each, and the whole board while it aims
+  const frame = pageCode('main.js', 'function frame() {', '\n  requestAnimationFrame');
+  assert(frame.includes('if (st.computer.aim) others = gunChoices(t);'), 'the other targets are not worked out');
+  assert(frame.includes('otherAims: mortarAim ? targets.filter(o => o !== mortarAim) : []'), 'the other targets are not passed to the table');
+  assert(frame.includes('frameAim(shot, s, t, !s && others.length > 0);'), 'the camera closes in on the one target');
+  const marks = pageCode('board3d.js', 'function buildMarks(st, view) {', '\n  }');
+  assert(/for \(const o of view\.otherAims \|\| \[\]\) if \(pieces\[o\.id\]\) marks\.add\(fireArc\(/.test(marks), 'no arcs to the other targets');
 });
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');
