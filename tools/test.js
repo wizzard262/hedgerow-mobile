@@ -6496,8 +6496,7 @@ check('2026-12-16: a piece looked at stands a quarter in from its own edge, thre
   assert(goesTo(4, 'us', 3).z === 3, 'a piece well inside the board is not in the middle');
   assert(goesTo(4, 'us', 0.5).z === 1.5 && goesTo(4, 'us', ROWS - 0.5).z === ROWS - 1, 'a piece by the edge shows too much bare table');
   assert(goesTo(6, undefined, 0.5).z === 1.5, 'a target by the edge shows too much bare table');
-  // The card in the other bottom corner, off the piece (the computer's own pick on its own side: see the 2026-12-18 check)
-  assert(fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8').includes("const cardSide = !pickedNow || computersPick ? ownSide : ownSide === 'left' ? 'right' : 'left';"), 'the card covers the piece, or the enemy a gun fires at');
+  // (where the card goes: see the 2026-12-18 check, the corner of its own side)
   // A pick, a move and coming back after a shot all say whose piece it is
   const main = fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8');
   for (const call of ['u.x + 0.5, u.y + 0.5, u.side, inReach());\n    if (!Board.gliding())', 'Board.closeInOn(u.x + 0.5, u.y + 0.5, u.side, reach);', 'Board.closeInOn(shooter.x + 0.5, shooter.y + 0.5, shooter.side, inReach());']) assert(main.includes(call), `a piece is put in the middle: ${call}`);
@@ -6656,17 +6655,25 @@ check('2026-12-18: the computer\'s pick shows its card, with its orange ring and
   assert(pageCode('main.js', 'function runComputer() {', '\n  }').includes('UI.view.beforeGo = null;'), 'its go never clears Ready');
 });
 
-check('2026-12-18: the computer\'s card comes up on its own side of the screen; yours stays in the other corner', () => {
+check('2026-12-18: a card is in the bottom corner of its own side: the left player\'s pieces bottom left, the computer\'s bottom right, whoever picked it', () => {
   // The rule as main.js has it, run for each case
   const frame = pageCode('main.js', 'function frame() {', '\n  requestAnimationFrame');
-  const start = frame.indexOf('const ownSide'), end = frame.indexOf("if (pickedSide) document.body");
+  const start = frame.indexOf('const cardSide'), end = frame.indexOf("if (pickedSide) document.body");
   const rule = frame.slice(start, end);
-  const sideOf = (pickedNow, pickedSide, computerPick) => new Function('pickedNow', 'pickedSide', 'Board', 'UI', `${rule}; return cardSide;`)(
-    pickedNow, pickedSide, { screenSideOf: s => (s === 'us' ? 'left' : 'right') }, { view: { computerPick } });
-  assert(sideOf({ id: 'd1' }, 'de', 'd1') === 'right', 'the computer\'s pick has its card on the other side');
-  assert(sideOf({ id: 'u1' }, 'us', null) === 'right', 'your pick lost its card in the other corner');
-  assert(sideOf({ id: 'd2' }, 'de', 'd1') === 'left', 'a German piece you tap to look at moved its card');
-  assert(pageCode('main.js', 'function letGo() {', '\n  }').includes('UI.view.computerPick = null;'), 'the next token keeps the computer\'s pick');
+  const sideOf = pickedSide => new Function('pickedSide', 'Board', `${rule}; return cardSide;`)(pickedSide, { screenSideOf: s => (s === 'us' ? 'left' : 'right') });
+  assert(sideOf('us') === 'left', 'the left player\'s piece has its card on the right');
+  assert(sideOf('de') === 'right', 'the computer\'s piece (picked by it or tapped by you) has its card on the left');
+  assert(!/pickedNow \?|computerPick/.test(rule), 'the card still depends on who picked it');
+});
+
+check('2026-12-18: the Soviet helmet shows both faces, as the German ones do, so it is a dome and not a hovering crescent', () => {
+  const army = pageCode('models.js', 'function setArmy(army) {', '\n  }');
+  assert(army.includes('M.suHelmet.side = T.DoubleSide;'), 'the SSh-40 shows one face only');
+  // Every lathed helmet shell shows both faces
+  const soldier = pageCode('models.js', 'function soldier(side', '\n  }');
+  const lathed = [...soldier.matchAll(/new T\.Mesh\(lathe, (M\.\w+)\)/g)].map(m => m[1]);
+  const all = fs.readFileSync(path.join(__dirname, '..', 'js', 'models.js'), 'utf8');
+  for (const m of lathed) assert(all.includes(`${m}.side = T.DoubleSide`), `${m} shows one face only`);
 });
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');

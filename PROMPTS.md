@@ -2398,6 +2398,12 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Done: the computer's own pick has its card in the bottom corner of its own side of the screen (`view.computerPick`, until the next token); yours stays in the other corner, and a piece of theirs you tap to look at too. Its pick keeps the orange ring and no longer gets the white one (`computersOwnPick` in board3d.js)
 - Tests: one new check, two changed; seen in a visible browser at phone size
 
+## 393. Every card on its own side; the Soviet helmets (v273)
+
+- Steve: the card is bottom left for the player and bottom right for the computer, including when the player taps a computer piece to see it. The Soviets' helmets, in the Winter War and at Stalingrad, are weird hovering crescents in both Detailed and Fast graphics: fix them
+- Done: a card is always in the bottom corner of the side of the screen whose piece or gun it is, whoever picked it (`cardSide` in main.js's frame); v268's other-corner rule and v272's `view.computerPick` are gone. The SSh-40 helmet shows both faces (`M.suHelmet.side = T.DoubleSide`), as the German ones always have: with one face, the dome was culled and only the inside of the far rim showed
+- Tests: two new checks; card corners and helmets (both maps, both graphics settings) seen in a visible browser at phone size
+
 ## Sessions
 
 | # | Date | Length | What we did |
@@ -2419,4 +2425,4 @@ How the game was made: each prompt, what was built, and the assumptions made.
 | 15 | 2026-12-12 | about 40 minutes | Prompts 372–374: a battle tapped glides to the middle of the list; a computer's Move & shoot moves before it aims; a tall, thin piece card |
 | 16 | 2026-12-15 | about an hour | Prompts 379–385: a whistle for a rally, a war cry for a charge; shorter tutorial words; words for taking cover and skipping, boots heard, one camera for both sides, no flashing city walls |
 | 17 | 2026-12-16 | about an hour | Prompts 386–389: the camera looks ahead of a piece and shows all its moves and shots; the bomber's line dragged and sent, the plane slowing over each piece; tokens home to the bar; the computer's MGs always in ambush after a move |
-| 18 | 2026-12-17/18 | about an hour | Prompts 390–392: every game starts on the whole board; a moved Finn keeps its colours; the computer's pick shows its card on its own side, with its orange ring |
+| 18 | 2026-12-17/18 | about an hour | Prompts 390–393: every game starts on the whole board; a moved Finn keeps its colours; the computer's pick shows its card, with its orange ring; every card on its own side; Soviet helmets fixed |

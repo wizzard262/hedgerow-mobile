@@ -252,12 +252,9 @@ window.Game = (() => {
       // The card at the bottom of the screen (Steve, 2026-12-12)
       const pickedNow = UI.selected();
       const pickedSide = pickedNow ? pickedNow.side : UI.chosenGun() ? UI.view.supportSide || st.human : null;
-      // The card in the bottom corner ahead of a piece, as the piece stands near its own side's edge (Steve, 2026-12-16)
-      // where the card would cover it. A gun's or the bomber's on its own side, off the enemy it fires at
-      const ownSide = pickedSide && Board.screenSideOf(pickedSide);
-      // The computer's own pick: its card on its own side of the screen (Steve, 2026-12-18)
-      const computersPick = !!pickedNow && pickedNow.id === UI.view.computerPick;
-      const cardSide = !pickedNow || computersPick ? ownSide : ownSide === 'left' ? 'right' : 'left';
+      // The card in the bottom corner of the side of the screen whose piece or gun it is, whoever picked it (Steve,
+      // 2026-12-18): the left player's bottom left, the right player's (the computer's) bottom right
+      const cardSide = pickedSide && Board.screenSideOf(pickedSide);
       if (pickedSide) document.body.classList.toggle('card-right', cardSide === 'right');
       // Red score bubbles just put on the table: the menu and the hover box move off any they cover (Steve, 2026-11-24)
       if (!same) clearRedBubbles();
@@ -396,8 +393,6 @@ window.Game = (() => {
       if (u && u.x !== null) UI.inspect(u);
       // (its card reads Ready until it has had its go, though its token already counts it as moved)
       UI.view.beforeGo = move.id;
-      // (and its card goes on its own side of the screen, until the next token)
-      UI.view.computerPick = move.id;
       return;
     }
     // A gun off the board: its card, on its own side, as yours is
@@ -653,7 +648,6 @@ window.Game = (() => {
     UI.dropSupport();
     UI.view.sel = null;
     UI.view.beforeGo = null;
-    UI.view.computerPick = null;
     UI.view.mode = null;
     UI.closeMenu();
     changed();

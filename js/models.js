@@ -319,6 +319,9 @@ const Models = (() => {
       M.suTrousers = mat('#6d6646', 0.9);
       M.suWebbing = mat('#6a5a3c', 0.9);
       M.suHelmet = mat('#4a5634', 0.6);
+      // The SSh-40 is a lathed shell like the Stahlhelm: both faces show (Steve, 2026-12-18: with only one, the dome
+      // was culled and just the inside of the far rim showed, a crescent hovering over the head)
+      M.suHelmet.side = T.DoubleSide;
     }
   }
   function setBritish(on) {
