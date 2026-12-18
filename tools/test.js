@@ -6746,5 +6746,14 @@ check('2026-12-18: a card has its name and no line under it saying what it is ag
   assert(/const elite = u\.quality === 'elite' \? `★ <b class="elite">Elite<\/b>/.test(card) && card.includes('[elite, strength, dice, armour, mgAmbush]'), 'elite troops lost their −1');
 });
 
+check('2026-12-18: a card says it has moved only once, beside its name, not again under its buttons', () => {
+  const notes = pageCode('ui.js', 'function pieceNotes(u, acts) {', '\n  }');
+  assert(!/has moved this round/i.test(notes), 'the note under the buttons says it has moved again');
+  const pieceNotes = new Function('Sim', 'PIECES', 'st', `${notes}; return pieceNotes;`)({ chargeSpots: () => [1] }, { company: {} }, {});
+  assert(pieceNotes({ kind: 'company', acted: true }, [{ ok: false }]).length === 0, 'a moved piece still has a note');
+  assert(pieceNotes({ kind: 'company', acted: true, shocked: true }, [{ ok: false }]).join() === 'The captain can rally it', 'a shaken piece lost who can rally it');
+  assert(pageCode('ui.js', 'function statePill(u, inCover, shaken) {', '\n  }').includes('Moved this round'), 'the name lost its Moved this round');
+});
+
 console.log(failed ? `\n${failed} failed` : '\nall passed');
 process.exit(failed ? 1 : 0);

@@ -395,7 +395,8 @@ const UI = (() => {
   function pieceNotes(u, acts) {
     const notes = [];
     if (u.kind === 'captain' && u.down) notes.push('In cover: he can\'t rally anyone until next round');
-    else if (!acts.some(a => a.ok)) notes.push(u.shocked ? 'Shaken: it has moved this round; the captain can rally it' : 'It has moved this round');
+    // (nothing about moving: the state beside its name says so, Steve 2026-12-18. Shaken: who can help it)
+    else if (!acts.some(a => a.ok) && u.shocked) notes.push('The captain can rally it');
     // Boxed in: say why it can't charge
     if (acts.some(a => a.ok) && !u.acted && !PIECES[u.kind].fixed && !Sim.chargeSpots(st, u).length) notes.push('Nowhere to charge to: every way is blocked');
     return notes;
