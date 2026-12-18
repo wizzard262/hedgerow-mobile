@@ -2376,6 +2376,14 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Done: however a computer's machine-gun team (or crewed gun) moves, it lies in ambush (`computerStep`), and never fires after moving (`shotAfterMove`); now 708 of 708
 - Tests: one new check, which fails on the old rules
 
+## 390. Tokens home, the first view, the Finns' moved tank (v270)
+
+- Steve: the tokens going back go to the middle of the screen, not the bar; the game should start right zoomed out, not on a piece; the Finnish tank looks white like the Soviet ones once it has had its go
+- Found: the tokens were already fixed in v269 (not yet published); checked again on a phone-sized screen, they land in the bar. The first camera looked at the board's corner, not its middle, and a new game kept the last game's view
+- Done: every game starts on the whole board, at once (`wholeBoardNow` in `reset`, and the first `resize`). A Finn that has had its go keeps its own colours, darker and solid (`movedTint`, tint `dim`): greyed and see-through on the snow, the green Vickers looked white
+- Assumed (Claude): dimmed rather than grey only for the Finns; the Germans and the 'us' side keep grey and light green
+- Tests: two new checks; seen in a visible browser at phone size
+
 ## Sessions
 
 | # | Date | Length | What we did |

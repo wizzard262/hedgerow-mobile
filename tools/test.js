@@ -6604,5 +6604,27 @@ check('2026-12-15: the tutorial is short and says what the rules do', () => {
   assert(!/from the side|or the next if/.test(tut), 'a rule that is not in the game is back in the tutorial');
 });
 
+check('2026-12-17: a moved Finn keeps its own colours, darker and solid; the Germans still go grey, yours light green', () => {
+  // The real tint choice and colour sum, with the Finns on the table and then the Germans
+  const code = pageCode('board3d.js', 'function movedTint(side) {', '\n  }') + pageCode('board3d.js', 'const DIM =', ';') + pageCode('board3d.js', 'function tinted(r, g, b, tint) {', '\n  }');
+  const run = vm.runInThisContext(`(deArmy => { ${code}; return { movedTint, tinted }; })`);
+  const finns = run('fi'), germans = run('de');
+  assert(finns.movedTint('de') === 'dim' && finns.movedTint('us') === 'green', 'the Finns or the Soviets have the wrong tint after a move');
+  assert(germans.movedTint('de') === 'grey' && germans.movedTint('us') === 'green', 'the Germans or the Americans have the wrong tint after a move');
+  // The Vickers' green stays green, only darker
+  const [r, g, b] = finns.tinted(0.35, 0.42, 0.24, 'dim');
+  assert(g > r && g > b && g < 0.42, `a dimmed green came out ${r}, ${g}, ${b}`);
+  // Not see-through: on the snow that turned it white
+  assert(pageCode('board3d.js', 'function greyOut(g, tint) {', '\n  }').includes("if (tint === 'dim') { greyCache[key] = k; return k; }"), 'a dimmed piece is see-through again');
+});
+
+check('2026-12-17: a game starts on the whole board, not closed in on a corner or where the last game left it', () => {
+  const resize = pageCode('board3d.js', 'function resize(w, h) {', '\n  }');
+  assert(/if \(firstFit\) \{\s*look\.x = centre\.x;[^}]*look\.z = centre\.z;[^}]*look\.zoom = 1;/.test(resize), 'the first camera is not on the middle of the board');
+  assert(pageCode('board3d.js', 'function reset() {', '\n  }').includes('wholeBoardNow();'), 'a new table does not go straight to the whole board');
+  const now = pageCode('board3d.js', 'function wholeBoardNow() {', '\n  }');
+  assert(/stopGlide\(\);[\s\S]*look\.zoom = 1;[\s\S]*applyLook\(\);/.test(now), 'the whole board is glided to, not gone to at once');
+});
+
 console.log(failed ? `\n${failed} failed` : '\nall passed');
 process.exit(failed ? 1 : 0);

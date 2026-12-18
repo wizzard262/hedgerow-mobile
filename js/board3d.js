@@ -186,6 +186,13 @@ const Board = (() => {
     // Then the whole picture moved down a little (Steve: the top of the board was just out of sight; losing a little
     // of the table at the bottom doesn't matter). Picking and labels use the same camera, so they move with it
     camera.setViewOffset(w, h, 0, -h * BOARD_DOWN, w, h);
+    // The very first fit: the camera starts on the whole board, not on the board's corner (Steve, 2026-12-17)
+    const firstFit = !fit;
+    if (firstFit) {
+      look.x = centre.x;                 // the middle of the board across
+      look.z = centre.z;                 // and into it
+      look.zoom = 1;                     // right out
+    }
     // The whole-board camera, kept: zoom and pan start from it (phone version)
     fit = { centre: centre.clone(), d, dir: dir.clone() };
     fit.seen = seenFrom(fit);
@@ -434,6 +441,17 @@ const Board = (() => {
     following = null;
     handZoom = 0;
     if (fit) glideTo(fit.centre.x, fit.centre.z, 1);
+  }
+  // Straight to the whole board, no glide: a new game starts zoomed right out (Steve, 2026-12-17)
+  function wholeBoardNow() {
+    wholeBoard();                        // forget every close-up, follow and going back
+    stopGlide();                         // no glide left running
+    byHand = false;                      // nobody has dragged this game's table yet
+    if (!fit) return;                    // (no screen size yet: resize puts it on the whole board)
+    look.x = fit.centre.x;               // the middle of the board across
+    look.z = fit.centre.z;               // and into it
+    look.zoom = 1;                       // right out
+    applyLook();                         // the camera there now
   }
 
   // ---------- Shots from far off (phone version, layer 1): the camera pulls back to show them, then goes back ----------
@@ -940,7 +958,7 @@ const Board = (() => {
       gun.model.visible = n > 0;
       gun.name.visible = n > 0;
       // Fired this round: greyed out like a piece that has moved (Steve)
-      greyOut(gun.model, st.fired[side][which] ? (side === 'us' ? 'green' : 'grey') : false);
+      greyOut(gun.model, st.fired[side][which] ? movedTint(side) : false);
     }
   }
 
@@ -2550,8 +2568,20 @@ const Board = (() => {
   const greyCache = {};
   // tint: false (its own colours), 'grey' (a German that has moved, or a gun that has fired) or 'green' (one of yours that
   // has moved: light green, Steve, so yours and the Germans' are told apart)
-  // A colour in the tint: how light it is, kept, in grey or a pale green. Returns [red, green, blue]
+  // or 'dim' (a Finn that has moved: its own colours, darker and solid, Steve 2026-12-17: greyed and see-through on the
+  // snow, the green Vickers looked white, like the Soviets' whitewashed tanks)
+  // The tint for a side's piece that has had its go: Americans (and whoever plays that side) light green, the Finns
+  // dimmed, the Germans grey
+  function movedTint(side) {
+    if (side === 'us') return 'green';
+    if (deArmy === 'fi') return 'dim';
+    return 'grey';
+  }
+  // A colour in the tint: how light it is, kept, in grey or a pale green; dimmed, its own colour darker.
+  // Returns [red, green, blue]
+  const DIM = 0.55;                  // how much of its own colour a dimmed piece keeps
   function tinted(r, g, b, tint) {
+    if (tint === 'dim') return [r * DIM, g * DIM, b * DIM];
     const l = r * 0.3 + g * 0.59 + b * 0.11;
     if (tint === 'green') return [0.32 + l * 0.35, 0.58 + l * 0.35, 0.28 + l * 0.3];
     const grey = l * 0.8 + 0.06;
@@ -2591,6 +2621,8 @@ const Board = (() => {
           const k = m.clone();
           // (a painted mesh's material stays white: its points carry the tint)
           if (k.color && !c.userData.painted) k.color.setRGB(...tinted(k.color.r, k.color.g, k.color.b, tint));
+          // Dimmed: its own look, pattern and all, solid (see-through on snow it looks white)
+          if (tint === 'dim') { greyCache[key] = k; return k; }
           if (k.map) k.map = null;
           k.transparent = true; k.opacity = 0.75;
           greyCache[key] = k;
@@ -2612,7 +2644,7 @@ const Board = (() => {
       // (in ambush it hasn't finished: it goes light green or grey once it has fired, Steve)
       const done = u.acted && !u.ambush && !movingNow && !activeNow && !h;
       // Moved this round: Americans light green, Germans grey (Steve), whichever side the player has
-      const tint = done && u.x !== null ? (u.side === 'us' ? 'green' : 'grey') : false;
+      const tint = done && u.x !== null ? movedTint(u.side) : false;
       // A knocked-out tank stays on the table as its wreck (see updateWrecks)
       const wrecked = u.x === null && st.wrecks.some(w => w.id === u.id);
       if (g) { g.visible = h ? h.visible : u.x !== null || wrecked; greyOut(g, tint); }
@@ -4360,6 +4392,8 @@ const Board = (() => {
     labelKey = ''; reticleNudges = new Map(); labelled = [];
     marksReady = false; shadowStale = true;
     clearDice(true);
+    // A new table starts on the whole board, wherever the last game left the camera
+    wholeBoardNow();
   }
 
   function render(st, view = {}) {
