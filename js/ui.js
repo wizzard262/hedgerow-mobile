@@ -7,7 +7,8 @@ const UI = (() => {
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
   // What the player has chosen: a piece, and an action waiting for a field to be clicked
   // beforeGo: the computer's piece picked, its card up, before it has done anything (see statePill)
-  const view = { sel: null, mode: null, beforeGo: null };
+  // computerPick: the piece the computer picked on this token, its card on the computer's own side (see main.js)
+  const view = { sel: null, mode: null, beforeGo: null, computerPick: null };
 
   const KIND = { company: 'Rifle platoon', captain: 'Captain', sherman: 'Sherman 75mm', firefly: 'Sherman 76mm', mg: '.50 cal team', bazooka: 'Bazooka team', sniper: 'Sniper team',
                  pz4: 'Panzer IV', panther: 'Panther', m8: 'M8 Greyhound armoured car', stuart: 'M5 Stuart light tank', puma: 'Puma armoured car', mg42: 'MG 42 team', schreck: 'Panzerschreck team', pak: 'PaK 40 anti-tank gun', bunker_mg: 'MG bunker', bunker_gun: 'PaK 40 bunker',

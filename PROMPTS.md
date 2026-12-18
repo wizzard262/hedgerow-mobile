@@ -2392,6 +2392,12 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Assumed (Claude): the computer's card has no buttons, as it isn't yours to command; tapped away during its go, the orange ring comes back
 - Tests: one new check; seen in a visible browser at phone size
 
+## 392. The computer's card on its own side; its orange ring kept (v272)
+
+- Steve: the computer's card should come up on their side, not in the corner yours uses; the orange ring is fine, it tells the two apart
+- Done: the computer's own pick has its card in the bottom corner of its own side of the screen (`view.computerPick`, until the next token); yours stays in the other corner, and a piece of theirs you tap to look at too. Its pick keeps the orange ring and no longer gets the white one (`computersOwnPick` in board3d.js)
+- Tests: one new check, two changed; seen in a visible browser at phone size
+
 ## Sessions
 
 | # | Date | Length | What we did |
@@ -2413,4 +2419,4 @@ How the game was made: each prompt, what was built, and the assumptions made.
 | 15 | 2026-12-12 | about 40 minutes | Prompts 372–374: a battle tapped glides to the middle of the list; a computer's Move & shoot moves before it aims; a tall, thin piece card |
 | 16 | 2026-12-15 | about an hour | Prompts 379–385: a whistle for a rally, a war cry for a charge; shorter tutorial words; words for taking cover and skipping, boots heard, one camera for both sides, no flashing city walls |
 | 17 | 2026-12-16 | about an hour | Prompts 386–389: the camera looks ahead of a piece and shows all its moves and shots; the bomber's line dragged and sent, the plane slowing over each piece; tokens home to the bar; the computer's MGs always in ambush after a move |
-| 18 | 2026-12-17/18 | about an hour | Prompts 390–391: every game starts on the whole board; a moved Finn keeps its colours; the computer's pick shows its card and the white ring, as yours does |
+| 18 | 2026-12-17/18 | about an hour | Prompts 390–392: every game starts on the whole board; a moved Finn keeps its colours; the computer's pick shows its card on its own side, with its orange ring |

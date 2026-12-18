@@ -6496,8 +6496,8 @@ check('2026-12-16: a piece looked at stands a quarter in from its own edge, thre
   assert(goesTo(4, 'us', 3).z === 3, 'a piece well inside the board is not in the middle');
   assert(goesTo(4, 'us', 0.5).z === 1.5 && goesTo(4, 'us', ROWS - 0.5).z === ROWS - 1, 'a piece by the edge shows too much bare table');
   assert(goesTo(6, undefined, 0.5).z === 1.5, 'a target by the edge shows too much bare table');
-  // The card in the other bottom corner, off the piece
-  assert(fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8').includes("const cardSide = !pickedNow ? ownSide : ownSide === 'left' ? 'right' : 'left';"), 'the card covers the piece, or the enemy a gun fires at');
+  // The card in the other bottom corner, off the piece (the computer's own pick on its own side: see the 2026-12-18 check)
+  assert(fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8').includes("const cardSide = !pickedNow || computersPick ? ownSide : ownSide === 'left' ? 'right' : 'left';"), 'the card covers the piece, or the enemy a gun fires at');
   // A pick, a move and coming back after a shot all say whose piece it is
   const main = fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8');
   for (const call of ['u.x + 0.5, u.y + 0.5, u.side, inReach());\n    if (!Board.gliding())', 'Board.closeInOn(u.x + 0.5, u.y + 0.5, u.side, reach);', 'Board.closeInOn(shooter.x + 0.5, shooter.y + 0.5, shooter.side, inReach());']) assert(main.includes(call), `a piece is put in the middle: ${call}`);
@@ -6627,22 +6627,24 @@ check('2026-12-17: a game starts on the whole board, not closed in on a corner o
   assert(/stopGlide\(\);[\s\S]*look\.zoom = 1;[\s\S]*applyLook\(\);/.test(now), 'the whole board is glided to, not gone to at once');
 });
 
-check('2026-12-18: the computer\'s pick shows its card and the white ring, as yours does', () => {
+check('2026-12-18: the computer\'s pick shows its card, with its orange ring and no white one', () => {
   // Picking: the card comes up for its piece or its gun, before the camera closes in
   const choose = pageCode('main.js', 'function chooseComputer() {', '\n  }');
   assert(/showComputerCard\(move\);[\s\S]*closeInOnComputer\(move\);/.test(choose), 'the computer\'s pick does not show its card');
   const show = pageCode('main.js', 'function showComputerCard(move) {', '\n  }');
   assert(show.includes('UI.inspect(u)'), 'a piece the computer picks gets no card');
   assert(show.includes('UI.inspectGun(Sim.computerSide(st), move.gun)'), 'a gun the computer picks gets no card');
-  // The ring: the white one only, while it is the one picked; tapped away, the orange one is back
-  const code = pageCode('board3d.js', 'function pickedAsYours(st, m, view) {', '\n  }');
-  const pickedAsYours = new Function('Sim', `${code}; return pickedAsYours;`)({ computerSide: () => 'de' });
+  // The ring: the computer's own pick keeps its orange ring and gets no white one (Steve: orange tells the two apart)
+  const code = pageCode('board3d.js', 'function computersOwnPick(st, m, view) {', '\n  }');
+  const computersOwnPick = new Function('Sim', `${code}; return computersOwnPick;`)({ computerSide: () => 'de' });
   const piece = { id: 'g1' };
-  assert(pickedAsYours({}, { id: 'g1' }, { selected: piece }), 'the picked piece still gets the orange ring');
-  assert(!pickedAsYours({}, { id: 'g1' }, { selected: null }), 'a piece no longer picked loses both rings');
-  assert(pickedAsYours({}, { gun: 'mortars' }, { chosenGun: { side: 'de', which: 'mortars' } }), 'the picked gun still gets the orange ring');
-  assert(!pickedAsYours({}, { gun: 'mortars' }, { chosenGun: { side: 'us', which: 'mortars' } }), 'the other side\'s gun counts as picked');
-  assert(pageCode('board3d.js', 'function buildMarks(st, view) {', '\n  }').includes('!ringed ? computerMoveMark('), 'the orange ring is drawn whatever is picked');
+  assert(computersOwnPick({}, { id: 'g1' }, { selected: piece }), 'the computer\'s picked piece gets a white ring');
+  assert(!computersOwnPick({}, { id: 'g1' }, { selected: { id: 'u1' } }), 'a piece you tap loses its white ring');
+  assert(computersOwnPick({}, { gun: 'mortars' }, { chosenGun: { side: 'de', which: 'mortars' } }), 'the computer\'s picked gun gets a white ring');
+  assert(!computersOwnPick({}, { gun: 'mortars' }, { chosenGun: { side: 'us', which: 'mortars' } }), 'your own gun loses its white ring');
+  const marks = pageCode('board3d.js', 'function buildMarks(st, view) {', '\n  }');
+  assert(marks.includes('if (!theirPick && view.selected'), 'the white ring is drawn on the computer\'s pick');
+  assert(marks.includes('const greyBubble = view.computerMove ? computerMoveMark('), 'the orange ring is left off');
   // Its card reads Ready until it has had its go (its token already counts it as moved), then what it did
   const pill = pageCode('ui.js', 'function statePill(u, inCover, shaken) {', '\n  }');
   const view = { beforeGo: 'g1' };
@@ -6652,6 +6654,19 @@ check('2026-12-18: the computer\'s pick shows its card and the white ring, as yo
   view.beforeGo = null;
   assert(statePill(picked, 'cover', 'shaken').includes('Moved this round'), 'after its go it still reads Ready');
   assert(pageCode('main.js', 'function runComputer() {', '\n  }').includes('UI.view.beforeGo = null;'), 'its go never clears Ready');
+});
+
+check('2026-12-18: the computer\'s card comes up on its own side of the screen; yours stays in the other corner', () => {
+  // The rule as main.js has it, run for each case
+  const frame = pageCode('main.js', 'function frame() {', '\n  requestAnimationFrame');
+  const start = frame.indexOf('const ownSide'), end = frame.indexOf("if (pickedSide) document.body");
+  const rule = frame.slice(start, end);
+  const sideOf = (pickedNow, pickedSide, computerPick) => new Function('pickedNow', 'pickedSide', 'Board', 'UI', `${rule}; return cardSide;`)(
+    pickedNow, pickedSide, { screenSideOf: s => (s === 'us' ? 'left' : 'right') }, { view: { computerPick } });
+  assert(sideOf({ id: 'd1' }, 'de', 'd1') === 'right', 'the computer\'s pick has its card on the other side');
+  assert(sideOf({ id: 'u1' }, 'us', null) === 'right', 'your pick lost its card in the other corner');
+  assert(sideOf({ id: 'd2' }, 'de', 'd1') === 'left', 'a German piece you tap to look at moved its card');
+  assert(pageCode('main.js', 'function letGo() {', '\n  }').includes('UI.view.computerPick = null;'), 'the next token keeps the computer\'s pick');
 });
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');

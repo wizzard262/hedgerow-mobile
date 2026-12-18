@@ -4334,9 +4334,9 @@ const Board = (() => {
     }
   }
 
-  // Is the computer's piece (or gun) on show also the one picked, with the white ring a pick of yours has? Then the
-  // orange ring is left off (Steve, 2026-12-18: both sides alike). Tap it away and the orange ring is back
-  function pickedAsYours(st, m, view) {
+  // Is the computer's piece (or gun) on show also the one picked, its card up? Then it keeps only its orange ring, not
+  // the white one a pick of yours has (Steve, 2026-12-18: orange tells the two apart)
+  function computersOwnPick(st, m, view) {
     // A piece: the one picked
     if (m.id) return !!view.selected && view.selected.id === m.id;
     // A gun off the board: the one chosen, on the same side
@@ -4554,8 +4554,10 @@ const Board = (() => {
     for (const b of view.blast || []) mark(b.x, b.y, b.main ? 'blast' : 'splash', 0.03);
     if (view.flightLine) markFlightLine(view.flightLine);
     showStand(st, view);
-    gunRings(view.guns, st.human, view.chosenGun);
-    if (view.selected && view.selected.x !== null && pieces[view.selected.id]) {
+    // The computer's own pick: orange ring only (below), no white one
+    const theirPick = !!view.computerMove && computersOwnPick(st, view.computerMove, view);
+    gunRings(view.guns, st.human, theirPick ? null : view.chosenGun);
+    if (!theirPick && view.selected && view.selected.x !== null && pieces[view.selected.id]) {
       const p = pieceCentre(view.selected), big = view.selected.kind === 'company' || Sim.isTank(view.selected);
       const ring = new T.Mesh(new T.RingGeometry(big ? 0.34 : 0.21, big ? 0.39 : 0.25, 56), new T.MeshBasicMaterial({ color: 0xfff6dc, transparent: true, opacity: 0.95, depthWrite: false }));
       at(ring, p.x, 0.009, p.z, -Math.PI / 2, 0, 0); marks.add(ring);
@@ -4564,9 +4566,7 @@ const Board = (() => {
     // The German piece or gun moving now: a ring round it and a word bubble saying what it does (Steve). Made first, so
     // the red score bubbles can keep clear of it
     const aimedOn = (view.targets || []).filter(u => u.x !== null && pieces[u.id]);
-    // (its pick shown with the white ring and its card, as yours is, Steve 2026-12-18: no orange one as well)
-    const ringed = view.computerMove && pickedAsYours(st, view.computerMove, view);
-    const greyBubble = view.computerMove && !ringed ? computerMoveMark(st, view.computerMove, aimedOn) : null;
+    const greyBubble = view.computerMove ? computerMoveMark(st, view.computerMove, aimedOn) : null;
     const inTheWay = diceTagBoxes().concat(greyBubble ? [greyBubble] : []);
     labelled = [];
     if (view.targets && view.targets.length) markTargets(view.targets, view.hotTarget, inTheWay);
