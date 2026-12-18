@@ -6,7 +6,8 @@ const UI = (() => {
   const $ = s => document.querySelector(s);
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
   // What the player has chosen: a piece, and an action waiting for a field to be clicked
-  const view = { sel: null, mode: null };
+  // beforeGo: the computer's piece picked, its card up, before it has done anything (see statePill)
+  const view = { sel: null, mode: null, beforeGo: null };
 
   const KIND = { company: 'Rifle platoon', captain: 'Captain', sherman: 'Sherman 75mm', firefly: 'Sherman 76mm', mg: '.50 cal team', bazooka: 'Bazooka team', sniper: 'Sniper team',
                  pz4: 'Panzer IV', panther: 'Panther', m8: 'M8 Greyhound armoured car', stuart: 'M5 Stuart light tank', puma: 'Puma armoured car', mg42: 'MG 42 team', schreck: 'Panzerschreck team', pak: 'PaK 40 anti-tank gun', bunker_mg: 'MG bunker', bunker_gun: 'PaK 40 bunker',
@@ -359,12 +360,15 @@ const UI = (() => {
 
   // A piece's state as a badge: the first that fits. The menu has the short words, the panel the long ones
   function statePill(u, inCover, shaken) {
-    if (u.down && u.acted) return `<span class="pill bad">☂️ ${inCover}</span>`;
+    // Has it had its go: the computer's piece just picked hasn't yet, though its token already counts it (Steve,
+    // 2026-12-18: its card reads Ready, as yours does when you pick it)
+    const acted = u.acted && view.beforeGo !== u.id;
+    if (u.down && acted) return `<span class="pill bad">☂️ ${inCover}</span>`;
     if (u.ambush) return '<span class="pill ready">🪤 In ambush</span>';
     const moved = '<span class="pill done">✓ Moved this round</span>';
     // Shaken: it says so, and whether it has moved this round as well (Steve, 2026-11-21)
-    if (u.shocked) return `<span class="pill bad">${shaken}</span>${u.acted ? ' ' + moved : ''}`;
-    if (u.acted) return moved;
+    if (u.shocked) return `<span class="pill bad">${shaken}</span>${acted ? ' ' + moved : ''}`;
+    if (acted) return moved;
     return '<span class="pill ready">Ready</span>';
   }
 

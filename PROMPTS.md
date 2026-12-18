@@ -2384,6 +2384,14 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Assumed (Claude): dimmed rather than grey only for the Finns; the Germans and the 'us' side keep grey and light green
 - Tests: two new checks; seen in a visible browser at phone size
 
+## 391. Both sides alike: the computer's pick shows its card (v271)
+
+- Steve: make everything symmetrical, so the same words (Skips its go, Takes cover) rise over both sides whoever controls them; when the computer picks a piece, show its card with the details; all moves, sounds, camera, card and words should match for both sides
+- Found: played a game at phone size and logged every word on the table: In ambush, Takes cover and Skips its go already rise over both sides alike (the same `says` in sim.js), and the pick sound, the bounce and the camera were already shared. What differed: the computer's pick had no card, and an orange ring where yours has a white one
+- Done: the computer's pick brings up its card (`showComputerCard` in main.js), placed by the same rule as yours (the bottom corner away from the piece; a gun's on its own side), until the next token is drawn. It has the white ring a pick of yours has, not the orange one (`pickedAsYours` in board3d.js). Its card reads Ready until it has had its go (`view.beforeGo`), as its token already counts it as moved
+- Assumed (Claude): the computer's card has no buttons, as it isn't yours to command; tapped away during its go, the orange ring comes back
+- Tests: one new check; seen in a visible browser at phone size
+
 ## Sessions
 
 | # | Date | Length | What we did |
@@ -2405,3 +2413,4 @@ How the game was made: each prompt, what was built, and the assumptions made.
 | 15 | 2026-12-12 | about 40 minutes | Prompts 372–374: a battle tapped glides to the middle of the list; a computer's Move & shoot moves before it aims; a tall, thin piece card |
 | 16 | 2026-12-15 | about an hour | Prompts 379–385: a whistle for a rally, a war cry for a charge; shorter tutorial words; words for taking cover and skipping, boots heard, one camera for both sides, no flashing city walls |
 | 17 | 2026-12-16 | about an hour | Prompts 386–389: the camera looks ahead of a piece and shows all its moves and shots; the bomber's line dragged and sent, the plane slowing over each piece; tokens home to the bar; the computer's MGs always in ambush after a move |
+| 18 | 2026-12-17/18 | about an hour | Prompts 390–391: every game starts on the whole board; a moved Finn keeps its colours; the computer's pick shows its card and the white ring, as yours does |

@@ -4334,6 +4334,16 @@ const Board = (() => {
     }
   }
 
+  // Is the computer's piece (or gun) on show also the one picked, with the white ring a pick of yours has? Then the
+  // orange ring is left off (Steve, 2026-12-18: both sides alike). Tap it away and the orange ring is back
+  function pickedAsYours(st, m, view) {
+    // A piece: the one picked
+    if (m.id) return !!view.selected && view.selected.id === m.id;
+    // A gun off the board: the one chosen, on the same side
+    const side = m.side || Sim.computerSide(st);
+    return !!view.chosenGun && view.chosenGun.side === side && view.chosenGun.which === m.gun;
+  }
+
   // The German move on show: an orange ring under the piece (or their gun off the board). The grey word bubble that
   // said what it does is gone (phone version, Steve 2026-12-12); returns null, as there is no bubble to keep clear of
   function computerMoveMark(st, m, targets = []) {
@@ -4554,7 +4564,9 @@ const Board = (() => {
     // The German piece or gun moving now: a ring round it and a word bubble saying what it does (Steve). Made first, so
     // the red score bubbles can keep clear of it
     const aimedOn = (view.targets || []).filter(u => u.x !== null && pieces[u.id]);
-    const greyBubble = view.computerMove ? computerMoveMark(st, view.computerMove, aimedOn) : null;
+    // (its pick shown with the white ring and its card, as yours is, Steve 2026-12-18: no orange one as well)
+    const ringed = view.computerMove && pickedAsYours(st, view.computerMove, view);
+    const greyBubble = view.computerMove && !ringed ? computerMoveMark(st, view.computerMove, aimedOn) : null;
     const inTheWay = diceTagBoxes().concat(greyBubble ? [greyBubble] : []);
     labelled = [];
     if (view.targets && view.targets.length) markTargets(view.targets, view.hotTarget, inTheWay);

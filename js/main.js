@@ -373,12 +373,31 @@ window.Game = (() => {
     // A piece, or their mortars or artillery off the board
     if (move && move.id) { Sound.play('select'); Board.bounce(Sim.unitById(st, move.id)); computerPicked = move.id; }
     if (move && move.gun) { Sound.play('select'); Board.bounceGun(Sim.computerSide(st), move.gun); }
+    // Its card comes up as yours does when you pick one (Steve, 2026-12-18: both sides alike), with the same white ring;
+    // it stays until the next token is drawn (letGo in drawNext)
+    showComputerCard(move);
     // (phone version, Steve 2026-12-12) The camera closes in on the piece it picked, as on one of yours
     closeInOnComputer(move);
     // The dice of the last attack go once the next piece is chosen (Steve), theirs as yours
     Board.clearDice();
     changed();
     later(runComputer, COMPUTER_PICK_PAUSE);
+  }
+
+  // The computer's pick on the card, as a pick of yours is: the piece's card, or its gun's (mortars, artillery, bomber)
+  function showComputerCard(move) {
+    // Nothing picked on this token
+    if (!move) return;
+    // A piece: picked as you would look at one of theirs (its card, no buttons, as it isn't yours)
+    if (move.id) {
+      const u = Sim.unitById(st, move.id);
+      if (u && u.x !== null) UI.inspect(u);
+      // (its card reads Ready until it has had its go, though its token already counts it as moved)
+      UI.view.beforeGo = move.id;
+      return;
+    }
+    // A gun off the board: its card, on its own side, as yours is
+    if (move.gun) UI.inspectGun(Sim.computerSide(st), move.gun);
   }
 
   // The German piece moves; before it fires, its targets show as yours do (Steve), then if it fires on a piece that
@@ -389,6 +408,8 @@ window.Game = (() => {
     const picked = computerPicked ? Sim.unitById(st, computerPicked) : null;
     const stoodAt = picked ? { x: picked.x, y: picked.y } : null;
     computerPicked = null;
+    // Its go now: its card shows what it did from here on
+    UI.view.beforeGo = null;
     const r = Sim.computerStep(st, true);
     // A Move & shoot: the move first, then its aim
     if (r.aim && r.aim.moving) return arriveThenAim(r.aim);
@@ -627,6 +648,7 @@ window.Game = (() => {
   function letGo() {
     UI.dropSupport();
     UI.view.sel = null;
+    UI.view.beforeGo = null;
     UI.view.mode = null;
     UI.closeMenu();
     changed();

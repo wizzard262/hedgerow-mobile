@@ -5322,8 +5322,9 @@ check('2026-11-21 fix: anti-tank rifles and the 88 boom like a tank, not a rifle
 });
 
 check('2026-11-21 fix: a shaken piece that has moved says both on its card', () => {
-  const statePill = vm.runInThisContext(`(${pageCode('ui.js', 'function statePill(u, inCover, shaken) {', '\n  }')})`);
-  const both = statePill({ shocked: true, acted: true }, 'Taking cover', 'Shaken');
+  // (with nothing of the computer's waiting for its go: see the 2026-12-18 check)
+  const statePill = new Function('view', `${pageCode('ui.js', 'function statePill(u, inCover, shaken) {', '\n  }')}; return statePill;`)({ beforeGo: null });
+  const both =statePill({ shocked: true, acted: true }, 'Taking cover', 'Shaken');
   assert(/Shaken/.test(both) && /Moved this round/.test(both), `a shaken piece that moved says ${both}`);
   const notYet = statePill({ shocked: true, acted: false }, 'Taking cover', 'Shaken');
   assert(/Shaken/.test(notYet) && !/Moved/.test(notYet), `a shaken piece that hasn't moved says ${notYet}`);
@@ -6624,6 +6625,33 @@ check('2026-12-17: a game starts on the whole board, not closed in on a corner o
   assert(pageCode('board3d.js', 'function reset() {', '\n  }').includes('wholeBoardNow();'), 'a new table does not go straight to the whole board');
   const now = pageCode('board3d.js', 'function wholeBoardNow() {', '\n  }');
   assert(/stopGlide\(\);[\s\S]*look\.zoom = 1;[\s\S]*applyLook\(\);/.test(now), 'the whole board is glided to, not gone to at once');
+});
+
+check('2026-12-18: the computer\'s pick shows its card and the white ring, as yours does', () => {
+  // Picking: the card comes up for its piece or its gun, before the camera closes in
+  const choose = pageCode('main.js', 'function chooseComputer() {', '\n  }');
+  assert(/showComputerCard\(move\);[\s\S]*closeInOnComputer\(move\);/.test(choose), 'the computer\'s pick does not show its card');
+  const show = pageCode('main.js', 'function showComputerCard(move) {', '\n  }');
+  assert(show.includes('UI.inspect(u)'), 'a piece the computer picks gets no card');
+  assert(show.includes('UI.inspectGun(Sim.computerSide(st), move.gun)'), 'a gun the computer picks gets no card');
+  // The ring: the white one only, while it is the one picked; tapped away, the orange one is back
+  const code = pageCode('board3d.js', 'function pickedAsYours(st, m, view) {', '\n  }');
+  const pickedAsYours = new Function('Sim', `${code}; return pickedAsYours;`)({ computerSide: () => 'de' });
+  const piece = { id: 'g1' };
+  assert(pickedAsYours({}, { id: 'g1' }, { selected: piece }), 'the picked piece still gets the orange ring');
+  assert(!pickedAsYours({}, { id: 'g1' }, { selected: null }), 'a piece no longer picked loses both rings');
+  assert(pickedAsYours({}, { gun: 'mortars' }, { chosenGun: { side: 'de', which: 'mortars' } }), 'the picked gun still gets the orange ring');
+  assert(!pickedAsYours({}, { gun: 'mortars' }, { chosenGun: { side: 'us', which: 'mortars' } }), 'the other side\'s gun counts as picked');
+  assert(pageCode('board3d.js', 'function buildMarks(st, view) {', '\n  }').includes('!ringed ? computerMoveMark('), 'the orange ring is drawn whatever is picked');
+  // Its card reads Ready until it has had its go (its token already counts it as moved), then what it did
+  const pill = pageCode('ui.js', 'function statePill(u, inCover, shaken) {', '\n  }');
+  const view = { beforeGo: 'g1' };
+  const statePill = new Function('view', `${pill}; return statePill;`)(view);
+  const picked = { id: 'g1', acted: true };
+  assert(statePill(picked, 'cover', 'shaken').includes('Ready'), 'the computer\'s piece reads Moved before it has moved');
+  view.beforeGo = null;
+  assert(statePill(picked, 'cover', 'shaken').includes('Moved this round'), 'after its go it still reads Ready');
+  assert(pageCode('main.js', 'function runComputer() {', '\n  }').includes('UI.view.beforeGo = null;'), 'its go never clears Ready');
 });
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');
