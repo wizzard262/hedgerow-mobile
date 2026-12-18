@@ -6525,19 +6525,20 @@ check('2026-12-16: the camera goes no nearer than shows every move and shot of t
   assert(main.includes('UI.moveSpotsFor(u).concat(Sim.targets(st, u))'), "the computer's piece is seen nearer than yours would be");
 });
 
-check('2026-12-16: the tokens flying home end at the bar, however the camera moves while they fly', () => {
-  // The real flight, with a camera that has moved on by the time the coin lands: the bar is under a different spot then
-  const code = pageCode('board3d.js', 'function moveHoming(now) {', '\n  }');
-  const spots = vm.runInThisContext(`(() => {
-    let homing = [], homingDone = null, bar = { x: 5, y: 0, z: 5 };
-    const COIN_SIZE = 0.48, HOME_TIME = 900, scene = { remove() {} }, T = { MathUtils: { lerp: (a, b, e) => a + (b - a) * e } }, underBar = () => bar;
-    const seen = [], mesh = { position: { set: (x, y, z) => { mesh.at = [x, y, z]; } }, scale: { setScalar() {} }, rotation: { set() {} } };
-    ${code}
-    homing.push({ mesh, from: { x: 0, y: 0, z: 0 }, end: {}, t0: 0, side: 'us', landed() {} });
-    moveHoming(450); bar = { x: 2, y: 0, z: 9 }; moveHoming(900);
-    return mesh.at;
-  })()`);
-  assert(Math.abs(spots[0] - 2) < 1e-9 && Math.abs(spots[2] - 9) < 1e-9, `a token landed at ${spots}, not at the bar`);
+check('2026-12-18: the tokens flying home fly on the page over the bar (never behind it) and end in their place in it', () => {
+  // On the page, above the bar
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert(/\.home-coin \{ position: fixed; z-index: 9;/.test(html), 'the coins are not over the bar');
+  const fly = pageCode('hud.js', 'function flyHome(face, from, to, done) {', '\n  }');
+  assert(fly.includes('document.body.append(el)'), 'the coins are inside the table, under the bar');
+  // They end where their place in the bar is: a coin's last step has no offset from it
+  assert(fly.includes("translate(-50%, -50%) translate(0px, 0px) scale(1)"), 'a coin does not end in the bar');
+  // Every coin is counted in, then the bar shows the bag
+  const ret = pageCode('ui.js', 'function returnTokens(done) {', '\n  }');
+  assert(/landed\(s\.side\);[\s\S]*if \(flying === 0\) allHome\(\);/.test(ret), 'the last coin in does not finish');
+  assert(ret.includes('if (!starts.length) { allHome(); return; }'), 'with none to fly the round never starts');
+  // No coins left on the table
+  assert(!/function moveHoming|homing\.push/.test(fs.readFileSync(path.join(__dirname, '..', 'js', 'board3d.js'), 'utf8')), 'the old coins on the table are still there');
 });
 
 check("2026-12-16: the computer's MG team lies in ambush however it moved, and never fires after moving", () => {
@@ -6674,6 +6675,40 @@ check('2026-12-18: the Soviet helmet shows both faces, as the German ones do, so
   const lathed = [...soldier.matchAll(/new T\.Mesh\(lathe, (M\.\w+)\)/g)].map(m => m[1]);
   const all = fs.readFileSync(path.join(__dirname, '..', 'js', 'models.js'), 'utf8');
   for (const m of lathed) assert(all.includes(`${m}.side = T.DoubleSide`), `${m} shows one face only`);
+});
+
+check('2026-12-18: the bomber being aimed draws no arcs from the guns, only its line', () => {
+  const frame = pageCode('main.js', 'function frame() {', '\n  requestAnimationFrame');
+  const line = frame.split('\n').find(l => l.includes('fireFrom:'));
+  const fireFrom = mode => new Function('mode', `return ({ ${line.trim().replace(/,$/, '')} }).fireFrom;`)(mode);
+  assert(fireFrom('fire:bomber') === null, 'the bomber draws arcs from a gun');
+  assert(fireFrom('fire:mortars') === 'mortars' && fireFrom('fire:artillery') === 'artillery', 'the mortars or artillery lost their arcs');
+  assert(fireFrom('') === null, 'a piece picked draws arcs');
+});
+
+check('2026-12-18: a bomber whose show is over goes, even if no frame drew it off the board (away from the game mid-flight)', () => {
+  // The show's end: anything with a cleanup has it run as it is dropped
+  const play = pageCode('board3d.js', 'function playShots(now) {', '\n  }');
+  assert(play.includes('if (now - s.t0 >= lasts(s.f) && s.cleanup) s.cleanup();'), 'a finished show is dropped without its cleanup');
+  // The flight's cleanup ends that flight only
+  const start = pageCode('board3d.js', 'function startShots(st) {', '\n  }');
+  const cleanup = start.match(/cleanup: \(\) => \{ if \(flight === mine\) endFlight\(\); \}/);
+  assert(cleanup, 'the plane has no cleanup: it hangs in the sky');
+  let flight = 'A', ended = 0;
+  const endFlight = () => { ended++; flight = null; };
+  let mine = 'A';
+  const run = new Function('ctx', 'with (ctx) { return () => { if (flight === mine) endFlight(); }; }');
+  const ctx = { get flight() { return flight; }, get mine() { return mine; }, endFlight };
+  run(ctx)();
+  assert(ended === 1 && flight === null, 'the plane was left in the sky');
+  flight = 'B'; run(ctx)();
+  assert(ended === 1 && flight === 'B', 'an old flight\'s end took away a new plane');
+});
+
+check('2026-12-18: a mortar or artillery arc is a plain dashed line, no bright dots along it', () => {
+  const arc = pageCode('board3d.js', 'function fireArc(f, target, lit) {', '\n  }');
+  assert(arc.includes('LineDashedMaterial'), 'the arc lost its dashed line');
+  assert(!arc.includes('glow('), 'the arc still has bright dots');
 });
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');

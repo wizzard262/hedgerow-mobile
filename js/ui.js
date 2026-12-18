@@ -879,9 +879,34 @@ const UI = (() => {
     const ends = { us: spot('#bag-us'), de: spot('#bag-de'), timer: spot('#bag-timer') };
     // Each one home: one more in the bar
     const landed = side => { view.bagShown[side]++; bag(); };
-    Board.returnTokens(st, ends, landed, () => { view.bagShown = null; bag(); done(); });
-    // Draw the table, so the coins start flying (it only draws when something has changed)
-    refresh();
+    // All home: the bar shows the bag as it is
+    const allHome = () => { view.bagShown = null; bag(); done(); };
+    // Where each coin starts, on the table: both sides at once, one after another on each side, then the timer
+    const starts = Board.homeSpots(st);
+    // Nothing to fly home: done at once
+    if (!starts.length) { allHome(); return; }
+    let flying = starts.length;
+    for (const s of starts) {
+      // Each sets off in its turn, from where its piece is on the screen at that moment (the camera may be moving)
+      setTimeout(() => {
+        const from = Board.screenPoint(s.x, s.z, 0.1);
+        Hud.flyHome(tokenFace(s.side), from, ends[s.side], () => {
+          // One more in the bar
+          landed(s.side);
+          // The last one in
+          flying--;
+          if (flying === 0) allHome();
+        });
+      }, s.order * HOME_GAP);
+    }
+  }
+  // ms between one coin and the next on the same side
+  const HOME_GAP = 110;
+  // A side's token as the bar shows it: its army's coin, or the timer
+  function tokenFace(side) {
+    if (side === 'us') return TOKEN[Sim.armyOf(st)];
+    if (side === 'de') return TOKEN[Sim.deArmyOf(st)];
+    return TOKEN.timer;
   }
 
   // The token drawn: a big coin flies from its place in the bar to the top corner of the screen on its player's side

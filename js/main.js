@@ -240,7 +240,8 @@ window.Game = (() => {
         hotTarget: aimedAt || hotTarget,
         rallies: UI.rallies(),
         computerMove: (st.computer && st.computer.move) || shownMove,
-        fireFrom: mode.startsWith('fire:') ? mode.slice(5) : null,
+        // (arcs only from the mortars or artillery: the bomber flies its line, Steve 2026-12-18)
+        fireFrom: mode.startsWith('fire:') && mode !== 'fire:bomber' ? mode.slice(5) : null,
         compass: compassNow(),
         flightLine: flightLineNow(),
       });

@@ -805,83 +805,28 @@ const Board = (() => {
 
   // ---------- The drawn token ----------
   // It lands on the screen, in the top corner on its player's side (phone version, Steve 2026-12-12: see Hud and
-  // UI.flyToken), not on the table. The coins flying home into the bag at a new round are still on the table
-  const COIN_SIZE = 0.48;
+  // UI.flyToken), not on the table. So do the coins flying home into the bag at a new round
   const TIMER_HOVER = 1.2;           // how high over the board the bomber's compass hovers
-  // Which face a side's token has: the British their Union Jack (Steve)
-  const coinFace = side => (side === 'us' && army !== 'us' ? army : side === 'de' && deArmy !== 'de' ? deArmy : side);
   let deArmy = 'de';
-  // A new round (Steve): a small coin, a third the size, flies up off each piece (and gun) a token activated last round
-  // and back into the bag in the bar (the tokens never drawn are still in it; the first round, every piece's flies in), the same way the drawn token comes out but in reverse; one after another on each side with
-  // a short overlap, both sides at once, then the timer. landed(side) is called as each one arrives, done after the last
-  const HOME_GAP = 110, HOME_TIME = 900;
-  let homing = [];                   // { mesh, from, end, t0, side, landed }: end is its side's tokens in the bar, on the screen
-  let homingDone = null;
-  function returnTokens(st, ends, landed, done) {
-    const now = performance.now();
-    let last = now;
-    for (const side of ['us', 'de']) {
-      const from = homeFrom(st, side);
-      from.forEach((p, i) => {
-        const t0 = now + i * HOME_GAP;
-        last = Math.max(last, t0);
-        homing.push(homeCoin(side, new T.Vector3(p.x, 0.1, p.z), ends[side], t0, landed));
-      });
-    }
+  // A new round (Steve): a small coin flies up off each piece (and gun) a token activated last round and back into the
+  // bag in the bar (the first round, every piece's). They fly on the screen, over the bar, not on the table (Steve,
+  // 2026-12-18: on the table they went behind the bar): see Hud.flyHome and UI.returnTokens. Here: where each one
+  // starts, on the table, side by side in the order they go, then the timer (if it came out)
+  function homeSpots(st) {
+    const out = [];
+    for (const side of ['us', 'de']) homeFrom(st, side).forEach((p, i) => out.push({ side, x: p.x, z: p.z, order: i }));
     // The timer last, from between the two sides' artillery, if it came out last round (or it's the first)
     const back = st.returning || { first: true };
     if (st.bag && st.bag.timer && (back.first || back.timerOut)) {
-      const mid = new T.Vector3((GUNS.us.artillery.x + GUNS.de.artillery.x) / 2, 0.1, GUNS.us.artillery.z - 1.15);
-      last += HOME_GAP;
-      homing.push(homeCoin('timer', mid, ends.timer, last, landed));
+      const last = out.reduce((n, o) => Math.max(n, o.order + 1), 0);
+      out.push({ side: 'timer', x: (GUNS.us.artillery.x + GUNS.de.artillery.x) / 2, z: GUNS.us.artillery.z - 1.15, order: last });
     }
-    homingDone = done;
-    // Nothing to fly home: done at once
-    if (!homing.length) { homingDone = null; done(); }
+    return out;
   }
   // Where a side's coins fly home from this round (see Sim.tokensHome: only those a token activated, Steve)
   function homeFrom(st, side) {
     const gunAt = which => new T.Vector3(GUNS[side][which].x, 0, GUNS[side][which].z);
     return Sim.tokensHome(st)[side].from.map(w => (w.gun ? gunAt(w.gun) : pieceCentre(Sim.unitById(st, w.id))));
-  }
-
-  // A spot on the screen (in the bar, below the table) carried down onto the table's plane, as the camera is this moment
-  function underBar(pt) {
-    return tableAt(pt.x, pt.y) || new T.Vector3(COLS / 2, 0, ROWS + 2);
-  }
-
-  // One small coin on its way home, not on the table until it sets off
-  function homeCoin(side, from, end, t0, landed) {
-    const mesh = Models.coin(coinFace(side));
-    mesh.visible = false;
-    mesh.position.copy(from);
-    scene.add(mesh);
-    return { mesh, from, end, t0, side, landed };
-  }
-  // Move the coins going home; returns true while any is still flying
-  function moveHoming(now) {
-    if (!homing.length) return false;
-    const size = COIN_SIZE / 3;
-    for (const c of homing) {
-      const p = Math.max(0, Math.min(1, (now - c.t0) / HOME_TIME));
-      // Not off yet
-      if (now < c.t0) continue;
-      const e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
-      const m = c.mesh;
-      m.visible = true;
-      // Where the bar's tokens are from here, each frame: the camera is still backing out to the whole board as they set
-      // off, and aimed only once they ended up in the middle of the screen (Steve, 2026-12-16)
-      const to = underBar(c.end);
-      // Up in an arc, growing then shrinking, turning over, as the drawn token does
-      m.position.set(T.MathUtils.lerp(c.from.x, to.x, e), T.MathUtils.lerp(c.from.y, to.y, e) + 1.2 * Math.sin(Math.PI * e), T.MathUtils.lerp(c.from.z, to.z, e));
-      m.scale.setScalar(size * (1 + 0.9 * Math.sin(Math.PI * e)));
-      m.rotation.set(Math.PI * 2 * e, 0, 0.3 * Math.sin(Math.PI * e));
-      // Home: into the bag
-      if (p >= 1 && !c.home) { c.home = true; scene.remove(m); if (c.landed) c.landed(c.side); }
-    }
-    homing = homing.filter(c => !c.home);
-    if (!homing.length && homingDone) { const d = homingDone; homingDone = null; d(); }
-    return homing.length > 0;
   }
 
   // The move is over: the token on the screen shrinks away
@@ -2991,14 +2936,7 @@ const Board = (() => {
     const line = new T.Line(new T.BufferGeometry().setFromPoints(pts), new T.LineDashedMaterial({ color: lit ? 0xff5a40 : 0xe8352a, dashSize: 0.08, gapSize: 0.05, transparent: true, opacity: lit ? 1 : 0.75, depthTest: false }));
     line.computeLineDistances();
     arc.add(line);
-    // Beads of light along it, so the curve shows clearly against the table
-    for (let k = 1; k < 30; k += 2) {
-      const bead = glow(lit ? 'rgba(255,110,80,1)' : 'rgba(232,60,40,.9)');
-      bead.material.depthTest = false;
-      bead.scale.setScalar(lit ? 0.07 : 0.05);
-      bead.position.copy(pts[k]);
-      arc.add(bead);
-    }
+    // (no beads of light along it now, Steve 2026-12-18: just the dashed line)
     return arc;
   }
 
@@ -3817,7 +3755,15 @@ const Board = (() => {
         continue;
       }
       // The bomber itself
-      if (f.kind === 'flyover') { startFlight(f, st.fx.filter(b => b.kind === 'bomb' && !seenFx.has(b))); shots.push({ f, t0: performance.now(), objs: [] }); continue; }
+      if (f.kind === 'flyover') {
+        // The plane sets off along its line
+        startFlight(f, st.fx.filter(b => b.kind === 'bomb' && !seenFx.has(b)));
+        // Its show over, however it ends, the plane goes too (Steve, 2026-12-18: away from the game in mid-flight, no
+        // frame drew it off the far side, and it hung in the sky). Only this flight, not one that came after it
+        const mine = flight;
+        shots.push({ f, t0: performance.now(), objs: [], cleanup: () => { if (flight === mine) endFlight(); } });
+        continue;
+      }
       // A mine (Steve: Stalingrad): it goes off under the piece, or it doesn't (see playShots)
       if (f.kind === 'mine') { startMine(st, f); fresh.push({ f, t0: performance.now(), land: 0 }); continue; }
       // A bomb falls as the plane passes over its field
@@ -4383,8 +4329,6 @@ const Board = (() => {
   // A new game: nothing left over from the last one still flying, falling or waiting
   function reset() {
     endFireworks();
-    for (const c of homing) scene.remove(c.mesh);
-    homing = []; homingDone = null;
     Hud.clearToken(true);
     shots = [];
     tidyChutes();
@@ -4449,7 +4393,7 @@ const Board = (() => {
     const waiting = pulseAmbush(now);
     keepRingsOnPieces();
     const firing = playShots(now);
-    const flying = moveHoming(now) | moveCompass(now);
+    const flying = moveCompass(now);
     // The camera gliding (zoom and pan): no new shadows needed, just more frames
     moveFocus(now);
     const gliding = moveLook(dt) | goHomeWhenDone(now, firing || flying || !!flight || diceDue !== null);
@@ -4701,7 +4645,7 @@ const Board = (() => {
   return {
     whereNow, reset, diceLeft, labelReport: () => labelReport, init, resize, render, fieldAt, pieceAt,
     pieceUnder, portrait, bounce, bounceGun, busyFor, settledIn, gunAt, targetAt, screenPoint, pieceScreen,
-    labelBox, shownLabels, clearDice, respinCompass, clearToken, returnTokens, screenSideOf, gunSpot: (side, which) => ({ x: GUNS[side][which].x, z: GUNS[side][which].z }), fireworks: startFireworks,
+    labelBox, shownLabels, clearDice, respinCompass, clearToken, homeSpots, screenSideOf, gunSpot: (side, which) => ({ x: GUNS[side][which].x, z: GUNS[side][which].z }), fireworks: startFireworks,
     canvas: () => renderer.domElement,
     graphicsTier: () => tier, setGraphics, onGraphicsChange: f => { onTierChange = f; },
     zoomAt, panFromTo, glideTo, closeInOn, followPiece, moveLeft, wordsLeft, wholeBoard, zoomedIn, tableAt, view: () => Object.assign({}, look), movedByHand: () => byHand, showPoints,

@@ -2404,6 +2404,13 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Done: a card is always in the bottom corner of the side of the screen whose piece or gun it is, whoever picked it (`cardSide` in main.js's frame); v268's other-corner rule and v272's `view.computerPick` are gone. The SSh-40 helmet shows both faces (`M.suHelmet.side = T.DoubleSide`), as the German ones always have: with one face, the dome was culled and only the inside of the far rim showed
 - Tests: two new checks; card corners and helmets (both maps, both graphics settings) seen in a visible browser at phone size
 
+## 394. Coins home over the bar; the bomber's arcs and its frozen plane; plain gun arcs (v274)
+
+- Steve: when the tokens fly back to the bag, make them appear above the brown bar at the bottom, not behind it. The bomber, when picked, shows arcs from the mortars, and it should not. Zoomed away from the game in the middle of a bomber's flight and came back: the plane was frozen in the sky halfway across the board. Take the bright dots off the mortar and artillery arcs
+- Found: the coins flew on the table, so the bar (below the table) hid the end of their flight. The bomber's aim passed `fireFrom: 'bomber'`, which drew a gun's arc to every piece under its line. Away from the page no frame was drawn, so the plane never got the frame that takes it off the far side once its show was over
+- Done: the coins fly on the page itself, over the table and the bar, from each piece's spot on the screen into its place in the bar (`Hud.flyHome`, `UI.returnTokens`; the table only says where each starts: `Board.homeSpots`). No arcs while the bomber is aimed (`fireFrom` in main.js). A plane's show ending takes the plane with it (its `cleanup` in `startShots`), only if no newer flight has started. The arcs are a dashed line only (`fireArc`)
+- Tests: four new checks, one replaced (the coins on the table); coins seen over the bar in a visible browser at phone size
+
 ## Sessions
 
 | # | Date | Length | What we did |
@@ -2425,4 +2432,4 @@ How the game was made: each prompt, what was built, and the assumptions made.
 | 15 | 2026-12-12 | about 40 minutes | Prompts 372–374: a battle tapped glides to the middle of the list; a computer's Move & shoot moves before it aims; a tall, thin piece card |
 | 16 | 2026-12-15 | about an hour | Prompts 379–385: a whistle for a rally, a war cry for a charge; shorter tutorial words; words for taking cover and skipping, boots heard, one camera for both sides, no flashing city walls |
 | 17 | 2026-12-16 | about an hour | Prompts 386–389: the camera looks ahead of a piece and shows all its moves and shots; the bomber's line dragged and sent, the plane slowing over each piece; tokens home to the bar; the computer's MGs always in ambush after a move |
-| 18 | 2026-12-17/18 | about an hour | Prompts 390–393: every game starts on the whole board; a moved Finn keeps its colours; the computer's pick shows its card, with its orange ring; every card on its own side; Soviet helmets fixed |
+| 18 | 2026-12-17/18 | about an hour | Prompts 390–394: every game starts on the whole board; a moved Finn keeps its colours; the computer's pick shows its card, with its orange ring; every card on its own side; Soviet helmets fixed; coins home over the bar; no arcs for the bomber; no frozen plane; plain gun arcs |

@@ -48,6 +48,29 @@ window.Hud = (() => {
     flight.onfinish = () => { if (done) done(); };
   }
 
+  // A coin flying home into the bag at a new round (Steve, 2026-12-18: over the bar, never behind it): small, from a
+  // piece's spot on the screen to its side's place in the bar, up in an arc, growing then shrinking, turning over as
+  // the drawn token does. On the page itself, above the table and the bar. done once it is in
+  const HOME_FLIGHT = 900;            // ms each coin takes
+  function flyHome(face, from, to, done) {
+    const el = document.createElement('div');
+    el.className = 'home-coin';
+    el.innerHTML = face;
+    // Its middle where it ends, in the bar; it starts as far off as the piece is
+    el.style.left = to.x + 'px';
+    el.style.top = to.y + 'px';
+    document.body.append(el);
+    const dx = from.x - to.x, dy = from.y - to.y;
+    // (no animations in this browser: straight in)
+    if (!el.animate) { el.remove(); if (done) setTimeout(done, 0); return; }
+    const flight = el.animate([
+      { transform: `translate(-50%, -50%) translate(${dx}px, ${dy}px) scale(0.8) rotateX(0deg)` },
+      { transform: `translate(-50%, -50%) translate(${dx * 0.5}px, ${dy * 0.5 - 70}px) scale(1.7) rotateX(360deg)`, offset: 0.5 },
+      { transform: 'translate(-50%, -50%) translate(0px, 0px) scale(1) rotateX(720deg)' },
+    ], { duration: HOME_FLIGHT, easing: 'ease-in-out' });
+    flight.onfinish = () => { el.remove(); if (done) done(); };
+  }
+
   // The move is over: the token shrinks away (now: gone at once)
   function clearToken(now = false) {
     if (!coin) return;
@@ -143,5 +166,5 @@ window.Hud = (() => {
     return out;
   }
 
-  return { init, flyToken, clearToken, showDice, clearDice, hasDice, boxes, DICE_DOWN };
+  return { init, flyToken, flyHome, clearToken, showDice, clearDice, hasDice, boxes, DICE_DOWN };
 })();
