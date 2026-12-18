@@ -2411,6 +2411,13 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Done: the coins fly on the page itself, over the table and the bar, from each piece's spot on the screen into its place in the bar (`Hud.flyHome`, `UI.returnTokens`; the table only says where each starts: `Board.homeSpots`). No arcs while the bomber is aimed (`fireFrom` in main.js). A plane's show ending takes the plane with it (its `cleanup` in `startShots`), only if no newer flight has started. The arcs are a dashed line only (`fireArc`)
 - Tests: four new checks, one replaced (the coins on the table); coins seen over the bar in a visible browser at phone size
 
+## 395. The card folded on every pick, its buttons side by side; no line under its name (v275)
+
+- Steve: always show a piece's info box folded; if it has several buttons, show them side by side, so the box is wider, not taller. The MG 34 team's card says both MG 34 and MG 42. Each card shows a title and a redundant subtitle: remove the subtitle; for units whose name isn't clear, like a Zug, add Rifles, or for the PPSh say SMG
+- Done: each new pick (a piece, or a gun) starts with its card folded, facts hidden until tapped; tapped open, it stays open while that one stays picked (`foldCardOnNewPick` in main.js). The buttons sit in a row that wraps only if the screen is too narrow (`#card #actions` is a wrapping flex row); the words keep to the old narrow width, so only the buttons make the card wider (at most 62% of the screen). No line under a card's name now, a piece's or a gun's (it said what the piece was again, with its army, and named the American or German weapon whatever the team had: MG 42 under an MG 34). A platoon whose name doesn't say what it carries says so after it (`cardTitle` in ui.js): 1. Zug · Rifles, PPSh Section · SMG; a Rifle Platoon stays as it is. Elite troops' −1 to hit moved to the top of the facts
+- Assumed (Claude): only platoons and sections get the word; every other piece's name already says what it is. The army isn't named anywhere on the card, as its corner of the screen says whose it is
+- Tests: two new checks, one changed (the 2026-12-12 tall card); two old ones pointed at the new code; the cards seen in a visible browser at phone size (Hedge country, Stalingrad)
+
 ## Sessions
 
 | # | Date | Length | What we did |
@@ -2432,4 +2439,4 @@ How the game was made: each prompt, what was built, and the assumptions made.
 | 15 | 2026-12-12 | about 40 minutes | Prompts 372–374: a battle tapped glides to the middle of the list; a computer's Move & shoot moves before it aims; a tall, thin piece card |
 | 16 | 2026-12-15 | about an hour | Prompts 379–385: a whistle for a rally, a war cry for a charge; shorter tutorial words; words for taking cover and skipping, boots heard, one camera for both sides, no flashing city walls |
 | 17 | 2026-12-16 | about an hour | Prompts 386–389: the camera looks ahead of a piece and shows all its moves and shots; the bomber's line dragged and sent, the plane slowing over each piece; tokens home to the bar; the computer's MGs always in ambush after a move |
-| 18 | 2026-12-17/18 | about an hour | Prompts 390–394: every game starts on the whole board; a moved Finn keeps its colours; the computer's pick shows its card, with its orange ring; every card on its own side; Soviet helmets fixed; coins home over the bar; no arcs for the bomber; no frozen plane; plain gun arcs |
+| 18 | 2026-12-17/18 | about an hour | Prompts 390–395: every game starts on the whole board; a moved Finn keeps its colours; the computer's pick shows its card, with its orange ring; every card on its own side; Soviet helmets fixed; coins home over the bar; no arcs for the bomber; no frozen plane; plain gun arcs; the card folded with its buttons side by side; no line under a card's name, Rifles or SMG after a platoon's |

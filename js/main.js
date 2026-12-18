@@ -250,6 +250,8 @@ window.Game = (() => {
       if (menuAfterGlide && !Board.gliding()) { menuAfterGlide = false; menuToPiece(); }
       // (phone version) The card while something is picked
       document.body.classList.toggle('picked', !!(UI.selected() || UI.chosenGun()));
+      // Every new pick's card starts folded, its facts hidden until tapped (Steve, 2026-12-18)
+      foldCardOnNewPick();
       // The card at the bottom of the screen (Steve, 2026-12-12)
       const pickedNow = UI.selected();
       const pickedSide = pickedNow ? pickedNow.side : UI.chosenGun() ? UI.view.supportSide || st.human : null;
@@ -818,6 +820,19 @@ window.Game = (() => {
     e.stopImmediatePropagation();
     e.preventDefault();
   }, true);
+  // The piece or gun the card was last shown for, so a new pick's card starts folded
+  let cardFor = null;
+  function foldCardOnNewPick() {
+    // What is picked now: a piece's id, or a gun's side and name
+    const gun = UI.chosenGun();
+    const u = UI.selected();
+    const now = u ? u.id : gun ? gun.side + ':' + gun.which : null;
+    // The same as before: left as it is (open if you opened it)
+    if (now === cardFor) return;
+    cardFor = now;
+    // Something else: folded
+    document.body.classList.remove('card-open');
+  }
   // The card on a phone: a tap opens its facts and buttons, another closes them (its buttons work as ever)
   $('#card').addEventListener('click', e => {
     if (e.target.closest('button')) return;

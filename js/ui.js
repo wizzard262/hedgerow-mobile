@@ -16,7 +16,16 @@ const UI = (() => {
                  // Stalingrad, 1942 (Steve)
                  t34: 'T-34/76', kv2: 'KV-2 heavy tank (152 mm)', t35: 'T-35 heavy tank (five turrets)', kingtiger: 'King Tiger (Tiger II)', m10: 'M10 Wolverine tank destroyer', m36: 'M36 Jackson tank destroyer', tiger1: 'Tiger I heavy tank', ferdinand: 'Ferdinand tank destroyer', t70: 'T-70 light tank', kv1: 'KV-1 heavy tank', t34s: 'T-34/76', t26: 'T-26 light tank', t28: 'T-28 medium tank (three turrets)', t38: 'T-38 tankette', aerosan: 'RF-8-GAZ-98 aerosan (propeller sled)', vickers6t: 'Vickers 6-ton (Finnish)', bofors37: 'Bofors 37 mm anti-tank gun', lahti: 'Lahti 20 mm anti-tank rifle team', pz38t: 'Panzer 38(t) light tank', jagdpanther: 'Jagdpanther tank destroyer', hetzer: 'Hetzer tank destroyer', m18: 'M18 Hellcat tank destroyer', jumbo: 'Sherman Jumbo (M4A3E2)', m24: 'M24 Chaffee light tank', stug3: 'StuG III Ausf. F assault gun', pz4f2: 'Panzer IV F2 (long 7.5 cm)', flak88: '8.8 cm Flak 36' };
   // What a piece is, in words: a rifle platoon with submachine guns is a section of submachine gunners (Steve)
-  const kindName = u => (u.arms === 'smg' ? 'Submachine-gun section' : KIND[u.kind]);
+  // A piece's name on its card (Steve, 2026-12-18: no line under it repeating what it is). A platoon whose name doesn't
+  // say what it carries (1. Zug, 4th Platoon, PPSh Section) says so after it: Rifles, or SMG for submachine guns
+  function cardTitle(u) {
+    // Only platoons and sections: every other piece's name says what it is (MG 34 Team, Panther, Sniper Team)
+    if (u.kind !== 'company') return u.name;
+    // Submachine guns: SMG, unless the name says so
+    if (u.arms === 'smg') return /SMG/.test(u.name) ? u.name : `${u.name} · SMG`;
+    // Rifles, unless the name says so
+    return /rifle/i.test(u.name) ? u.name : `${u.name} · Rifles`;
+  }
 
   function setState(s) { st = s; view.sel = null; view.mode = null; view.support = null; }
 
@@ -652,9 +661,8 @@ const UI = (() => {
       // Yours to command, or only looked at (Steve, 2026-11-23: the other side's)
       const mine = side === st.human && st.mode !== 'none';
       picture(box, side, which);
+      // Its name only (Steve, 2026-12-18: no line under it saying it again)
       box.append(el('div', 'name', gunTitle(side, which)));
-      const nation = mine ? '' : `${adjective(side)} · `;
-      box.append(el('div', 'sub', nation + (which === 'bomber' ? 'Off the board' : `${S.name}, off the board`)));
       // What a mission does, one fact a line (Steve): where it can fire, the dice on the field, and the blast round it
       // (German mortars drop on the one piece, Steve: the differences between the sides stay)
       const onOnePiece = which === 'mortars' && side === 'de';
@@ -713,15 +721,13 @@ const UI = (() => {
     const inCover = `Taking cover: +2 cover; ${u.kind === 'captain' ? 'no rallies until next round' : 'the captain can get it up'}`;
     const status = statePill(u, inCover, 'Shaken: +1 to hit, half moves');
     // Its state (Ready, Moved, Shaken…) beside its name, so the facts below get the room (Steve, 2026-12-05)
-    box.append(el('div', 'name', `${u.name}${u.quality === 'elite' ? ' ★' : ''} ${status}`));
-    // Elite troops say so (Steve): Rangers or Fallschirmjäger, one less needed to hit
+    // (no line under it saying what it is again, nor its army: its corner of the screen says whose it is, Steve 2026-12-18)
+    box.append(el('div', 'name', `${cardTitle(u)}${u.quality === 'elite' ? ' ★' : ''} ${status}`));
+    // Elite troops say so (Steve): Rangers or Fallschirmjäger, one less needed to hit; with the facts now
     const eliteName = u.side === 'de' ? 'Fallschirmjäger' : Sim.armyOf(st) === 'us' ? 'Rangers' : 'Guards';
-    const elite = u.quality === 'elite' ? ` · <b class="elite">Elite</b> (${eliteName}: −1 to hit)` : '';
-    const nation = u.side === st.human && st.mode !== 'none' ? '' : `${adjective(u.side)} · `;
-    // (no "hedge cutters" here, Steve 2026-11-27: every tank drives through hedges)
-    box.append(el('div', 'sub', `${nation}${kindName(u)}${elite}`));
+    const elite = u.quality === 'elite' ? `★ <b class="elite">Elite</b> (${eliteName}): −1 to hit` : '';
     // (phone version, Steve 2026-12-12: no 📍 line saying where it stands)
-    box.append(el('div', 'stats', [strength, dice, armour, mgAmbush].filter(Boolean).map(s => `<span>${s}</span>`).join('')));
+    box.append(el('div', 'stats', [elite, strength, dice, armour, mgAmbush].filter(Boolean).map(s => `<span>${s}</span>`).join('')));
     // Aboard a boat, or a lorry driving itself: no orders to give
     const own = ownWay(u);
     if (own) box.append(el('div', 'sub', own));

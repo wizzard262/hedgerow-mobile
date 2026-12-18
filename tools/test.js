@@ -5782,13 +5782,13 @@ check('2026-11-21 fix: a machine-gun team can move and lie in ambush on the same
   assert(move.includes('ambushAfterMoving(st, u)'), 'the computer\'s MG does not lie in ambush after moving');
   // Its card says it does
   const card = pageCode('ui.js', 'const mgAmbush = ', ';');
-  assert(card.includes('lies in ambush by itself') && pageCode('ui.js', 'const mgAmbush = ', '[strength, dice, armour, mgAmbush]'), 'the card says nothing of it');
+  assert(card.includes('lies in ambush by itself') && pageCode('ui.js', 'const mgAmbush = ', '[elite, strength, dice, armour, mgAmbush]'), 'the card says nothing of it');
   Sim.newGame(1);
 });
 
 check("2026-12-05: the card's state sits beside the piece's name, its facts in columns, and New game is never covered", () => {
   // The state pill (Ready, Moved, Shaken) goes on the name line, not among the facts
-  const name = pageCode('ui.js', "box.append(el('div', 'name', `${u.name}", ');');
+  const name = pageCode('ui.js', "box.append(el('div', 'name', `${cardTitle(u)}", ');');
   assert(name.includes('${status}'), 'the state is not beside the name');
   // The facts flow into columns, each wrapping in its own column
   const page = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
@@ -6265,12 +6265,11 @@ check('2026-12-12: a computer Move & shoot moves first, the camera with it, and 
   assert(start.includes('aimHeld = false'), 'a new game can start with an aim still held');
 });
 
-check('2026-12-12: on a phone the piece card is tall and thin: one fact a line, one button a row', () => {
+check('2026-12-12: on a phone the piece card\'s words are narrow: one fact a line (its buttons side by side: see 2026-12-18)', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   const phone = html.slice(html.indexOf('@media (max-height: 520px)'));
-  assert(/#card \{ position: fixed;[^}]*max-width: min\(215px, 30vw\)/.test(phone), 'the card is still wide');
+  assert(/#card \.name, #card \.sub, #card \.stats, #card \.traits \{ max-width: min\(215px, 30vw\); \}/.test(phone), 'the words are still wide');
   assert(/#card \.stats \{ columns: auto;/.test(phone), 'the facts are still in columns');
-  assert(/#card #actions \{[^}]*grid-template-columns: 1fr;/.test(phone), 'the buttons are still two to a row');
   assert(/#card \.name \{[^}]*flex-direction: column/.test(phone), 'the state is not under the name');
 });
 
@@ -6709,6 +6708,42 @@ check('2026-12-18: a mortar or artillery arc is a plain dashed line, no bright d
   const arc = pageCode('board3d.js', 'function fireArc(f, target, lit) {', '\n  }');
   assert(arc.includes('LineDashedMaterial'), 'the arc lost its dashed line');
   assert(!arc.includes('glow('), 'the arc still has bright dots');
+});
+
+check('2026-12-18: every new pick\'s card starts folded, and its buttons sit side by side so it grows wider, not taller', () => {
+  // Folded again for each new pick, left open while the same one stays picked
+  const code = pageCode('main.js', 'function foldCardOnNewPick() {', '\n  }');
+  let picked = { id: 'u1' }, gun = null;
+  const classes = new Set(['card-open']);
+  const body = { classList: { remove: c => classes.delete(c) } };
+  const run = new Function('UI', 'document', `let cardFor = null; ${code}; return foldCardOnNewPick;`)({ selected: () => picked, chosenGun: () => gun }, { body });
+  run();
+  assert(!classes.has('card-open'), 'a new pick\'s card is open');
+  classes.add('card-open'); run();
+  assert(classes.has('card-open'), 'a card you opened folds while the same piece is picked');
+  picked = { id: 'u2' }; run();
+  assert(!classes.has('card-open'), 'the next piece\'s card is open');
+  assert(fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8').includes("toggle('picked', !!(UI.selected() || UI.chosenGun()));\n      // Every new pick's card starts folded"), 'the card is not folded when picked');
+  // Buttons in a row that wraps only when it must; the words stay narrow
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert(html.includes('#card #actions { display: flex; flex-wrap: wrap;'), 'the buttons are one a row');
+  assert(html.includes('#card #actions button { padding: 8px 8px; font-size: 13px; white-space: nowrap;'), 'a button\'s words break');
+  assert(html.includes('#card .name, #card .sub, #card .stats, #card .traits { max-width: min(215px, 30vw); }'), 'the words spread the card wide');
+});
+
+check('2026-12-18: a card has its name and no line under it saying what it is again; a platoon that doesn\'t say so is Rifles or SMG', () => {
+  const fn = pageCode('ui.js', 'function cardTitle(u) {', '\n  }');
+  const cardTitle = new Function(`${fn}; return cardTitle;`)();
+  assert(cardTitle({ kind: 'company', name: '1. Zug' }) === '1. Zug · Rifles', '1. Zug does not say it is riflemen');
+  assert(cardTitle({ kind: 'company', name: '1st Rifle Platoon' }) === '1st Rifle Platoon', 'Rifle Platoon says Rifles again');
+  assert(cardTitle({ kind: 'company', name: 'PPSh Section', arms: 'smg' }) === 'PPSh Section · SMG', 'the PPSh section does not say SMG');
+  assert(cardTitle({ kind: 'mg42', name: 'MG 34 Team' }) === 'MG 34 Team', 'the MG 34 team is called something else');
+  // No line under the name: neither a piece's nor a gun's
+  const card = pageCode('ui.js', 'function card() {', '\n  }\n');
+  assert(!/el\('div', 'sub', `\$\{nation\}/.test(card) && !card.includes("'Off the board'"), 'a card still has a line under its name');
+  assert(!/MG 42 team/.test(card), 'a card can still say MG 42 under an MG 34');
+  // Elite still says so, with the facts
+  assert(/const elite = u\.quality === 'elite' \? `★ <b class="elite">Elite<\/b>/.test(card) && card.includes('[elite, strength, dice, armour, mgAmbush]'), 'elite troops lost their −1');
 });
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');
