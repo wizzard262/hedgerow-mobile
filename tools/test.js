@@ -6481,19 +6481,20 @@ check('2026-12-15: men charging shout as they set off, either side, and a tank d
 });
 
 check('2026-12-16: a piece looked at stands a quarter in from its own edge, three quarters of the picture ahead of it; a target is in the middle; a quarter less zoom', () => {
-  const code = ['function leadFor(side, zoom) {', 'function glideToPiece(x, z, side, fields = []) {', 'function mostlyBoard(z, zoom) {', 'function closeInOn(x, z, side, fields) {'].map(fn => pageCode('board3d.js', fn, '\n  }')).join('\n');
+  const code = ['function leadFor(side, zoom) {', 'function glideToPiece(x, z, side, fields = []) {', 'function mostlyBoard(z, zoom) {', 'function middleFor(z, zoom) {', 'function closeInOn(x, z, side, fields) {'].map(fn => pageCode('board3d.js', fn, '\n  }')).join('\n');
   const ZOOM = { behind: 0.25 };
-  const fit = { seen: { xMin: -10, xMax: 10, bareMin: -3, bareMax: 2 } };                      // 20 fields across on the whole board
-  const goesTo = (x, side, z = 3) => vm.runInThisContext(`((ZOOM, fit, x, side, z) => { let following, byHand, goal; const closeZoom = () => 2, viewOfPiece = (px, pz, whose) => ({ x: px + leadFor(whose, 2), z: mostlyBoard(pz, 2), zoom: 2 }), glideTo = (gx, z, zoom) => { goal = { x: gx, z, zoom }; }; ${code} closeInOn(x, z, side); return goal; })`)(ZOOM, fit, x, side, z);
+  const fit = { seen: { xMin: -10, xMax: 10, bareMin: -3, bareMax: 2, pieceZ: -2 } };                      // 20 fields across on the whole board
+  const goesTo = (x, side, z = 3) => vm.runInThisContext(`((ZOOM, fit, x, side, z) => { let following, byHand, goal; const closeZoom = () => 2, viewOfPiece = (px, pz, whose) => ({ x: px + leadFor(whose, 2), z: middleFor(pz, 2), zoom: 2 }), screenUp = () => -1, glideTo = (gx, z, zoom) => { goal = { x: gx, z, zoom }; }; ${code} closeInOn(x, z, side); return goal; })`)(ZOOM, fit, x, side, z);
   // 10 fields across at that zoom: how far in from the left of the picture the piece stands
   const across = (x, side) => (x - (goesTo(x, side).x - 5)) / 10;
   assert(across(4, 'us') === 0.25, `yours stands ${across(4, 'us')} of the way across`);
   assert(across(9, 'de') === 0.75, `theirs stands ${across(9, 'de')} of the way across`);
   assert(across(6) === 0.5, 'a target is not in the middle');
-  // Up and down: in the middle, but by the board's top or bottom edge no more than a quarter of the picture is bare table
+  // Up and down: the piece on the line two thirds up (1 field above the middle at that zoom), clear of its card, even at
+  // the bottom of the board; by the top edge no more than a quarter of the picture is bare table (Steve, 2026-12-19)
   // (at that zoom the quarter lines are 1.5 fields up from the middle and 1 down)
-  assert(goesTo(4, 'us', 3).z === 3, 'a piece well inside the board is not in the middle');
-  assert(goesTo(4, 'us', 0.5).z === 1.5 && goesTo(4, 'us', ROWS - 0.5).z === ROWS - 1, 'a piece by the edge shows too much bare table');
+  assert(goesTo(4, 'us', 3).z === 4 && goesTo(4, 'us', ROWS - 0.5).z === ROWS + 0.5, 'a piece is not two thirds up the picture');
+  assert(goesTo(4, 'us', 0.2).z === 1.5, 'a piece by the top edge shows too much bare table');
   assert(goesTo(6, undefined, 0.5).z === 1.5, 'a target by the edge shows too much bare table');
   // (where the card goes: see the 2026-12-18 check, the corner of its own side)
   // A pick, a move and coming back after a shot all say whose piece it is
@@ -6503,20 +6504,20 @@ check('2026-12-16: a piece looked at stands a quarter in from its own edge, thre
   // Your own drag or pinch is left alone after a shot
   assert(main.includes('if (Board.movedByHand()) return;'), 'the camera goes back over your own drag');
   const board = fs.readFileSync(path.join(__dirname, '..', 'js', 'board3d.js'), 'utf8');
-  for (const part of ['pick: 1.35,', 'behind: 0.25, bare: 0.25,', 'shot: 1.8,', 'follow: 1.65 ']) assert(board.includes(part), `the camera's ${part} has changed`);
+  for (const part of ['pick: 1.75,', 'behind: 0.25, up: 2 / 3, bare: 0.25,', 'shot: 1.8,', 'follow: 1.65 ']) assert(board.includes(part), `the camera's ${part} has changed`);
 });
 
 check('2026-12-16: the camera goes no nearer than shows every move and shot of the piece, and after its move every shot', () => {
   // The real choice of view, with a plain stand-in for what is in the picture: so many fields each side of its middle
-  const code = ['function viewOfPiece(x, z, side, fields) {', 'function slideToShow(v, fields) {', 'function leadFor(side, zoom) {', 'function mostlyBoard(z, zoom) {'].map(fn => pageCode('board3d.js', fn, '\n  }')).join('\n');
-  const view = fields => vm.runInThisContext(`((ZOOM, fit, fields) => { const ZOOM_OUT_STEP = 0.05, closeZoom = () => 1.35, clampLook = v => v;
+  const code = ['function viewOfPiece(x, z, side, fields) {', 'function slideToShow(v, fields, side) {', 'function leadFor(side, zoom) {', 'function middleFor(z, zoom) {'].map(fn => pageCode('board3d.js', fn, '\n  }')).join('\n');
+  const view = fields => vm.runInThisContext(`((ZOOM, fit, fields) => { const ZOOM_OUT_STEP = 0.05, NEAR_ENOUGH = 0.02, closeZoom = () => 1.35, clampLook = v => v;
     const screenRight = () => 1, screenUp = () => -1, half = v => 8 / v.zoom;
-    const pastTheEdge = (v, list) => ({ top: 0, bottom: 0, left: Math.max(0, ...list.map(f => (v.x - f.x) / half(v) - 1)), right: Math.max(0, ...list.map(f => (f.x + 1 - v.x) / half(v) - 1)) }); ${code} return viewOfPiece(2.5, 3, 'us', fields); })`)({ behind: 0.25, bare: 0.25 }, { centre: { x: 6, z: 4 }, seen: { xMin: -8, xMax: 8, zMin: -5, zMax: 5, bareMin: -3, bareMax: 2 } }, fields);
+    const pastTheEdge = (v, list) => ({ top: 0, bottom: 0, left: Math.max(0, ...list.map(f => (v.x - f.x) / half(v) - 1)), right: Math.max(0, ...list.map(f => (f.x + 1 - v.x) / half(v) - 1)) }); ${code} return viewOfPiece(2.5, 3, 'us', fields); })`)({ behind: 0.25, bare: 0.25 }, { centre: { x: 6, z: 4 }, seen: { xMin: -8, xMax: 8, zMin: -5, zMax: 5, bareMin: -3, bareMax: 2, pieceZ: 0 } }, fields);
   assert(view([]).zoom === 1.35 && view([{ x: 3, y: 3 }]).zoom === 1.35, 'a piece with only near moves is not seen close up');
   const far = view([{ x: 3, y: 3 }, { x: 15, y: 3 }]);
-  assert(far.zoom < 1.35 && far.zoom >= 1 && 16 - far.x <= 8 / far.zoom + 0.001 && far.x - 2 <= 8 / far.zoom + 0.001, 'a far shot, or the piece itself, is off the screen');
+  assert(far.zoom < 1.35 && far.zoom >= 1 && 16 - far.x <= 8 / far.zoom * 1.021 && far.x - 2 <= 8 / far.zoom * 1.021, 'a far shot, or the piece itself, is off the screen');
   const behind = view([{ x: -2, y: 3 }]);
-  assert(behind.zoom === 1.35 && behind.x - 8 / 1.35 <= -2, 'a field behind the piece is off the screen, or the camera backs off when sliding would do');
+  assert(behind.zoom === 1.35 && behind.x - 8 / 1.35 * 1.021 <= -2, 'a field behind the piece is off the screen, or the camera backs off when sliding would do');
   assert(view([{ x: -9, y: 3 }, { x: 12, y: 3 }]).zoom === 1 && view([{ x: -9, y: 3 }, { x: 12, y: 3 }]).x === 6, 'with no view that shows it all, the whole board is not shown');
   const main = fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8');
   assert(pageCode('main.js', 'function inReach() {', '\n  }').includes('shownSpots.concat(shownTargets, UI.rallies())'), 'moves, shots or rallies are left out');
@@ -6773,6 +6774,36 @@ check('2026-12-18: before the computer\'s mortars or artillery fire, every piece
   assert(frame.includes('frameAim(shot, s, t, !s && others.length > 0);'), 'the camera closes in on the one target');
   const marks = pageCode('board3d.js', 'function buildMarks(st, view) {', '\n  }');
   assert(/for \(const o of view\.otherAims \|\| \[\]\) if \(pieces\[o\.id\]\) marks\.add\(fireArc\(/.test(marks), 'no arcs to the other targets');
+});
+
+check('2026-12-19: a piece\'s moves are kept clear of its card; the camera comes in as near as shows them, not giving up early', () => {
+  const code = pageCode('board3d.js', 'function pastTheEdge(v, fields, side) {', '\n  }');
+  // The picture as a flat plan, 10 fields by 10 round the middle: a spot's place in it runs -1 to 1 each way
+  const over = (x, y, side, flipped = false) => vm.runInThisContext(`((v, fields, side, flipped) => {
+    const IN_PICTURE = 0.97, CARD = { across: 0.34, up: 0.3 }, fit = { centre: { x: 0, z: 0 } };
+    const screenSideOf = s => ((s === 'us') !== flipped ? 'left' : 'right');
+    const T = { Vector3: function (px, py, pz) { this.project = () => ({ x: px / 5, y: -pz / 5 }); } }; ${code} return pastTheEdge(v, fields, side); })`)({ x: 0, z: 0, zoom: 1 }, [{ x, y }], side, flipped);
+  assert(over(-4, 3, 'us').bottom > 0 && over(3, 3, 'de').bottom > 0, 'a move behind the card counts as in sight');
+  assert(over(3, 3, 'us').bottom === 0 && over(-4, 3, 'de').bottom === 0, 'the corner with no card in it is kept clear');
+  assert(over(3, 3, 'us', true).bottom > 0, 'seen from the other side, the wrong corner is kept clear');
+  assert(over(-4, 3).bottom === 0, 'a target looked at has no card to keep clear of');
+});
+
+check('2026-12-19: a field you can go to has a thick border, bright with a dark edge, as it was lost on the sand', () => {
+  const code = ['function border(x, y, inset, colour, opacity = 1) {', 'function squareBand(x, y, outside, inside, colour, opacity, order) {'].map(fn => pageCode('board3d.js', fn, '\n  }')).join('\n');
+  const BORDER = { bright: 0.027, dark: 0.014, darkColour: '#1c1206' };
+  // The bands made for one field, with stand-ins for three.js
+  const bands = vm.runInThisContext(`((BORDER) => { const made = [], marks = { add: m => made.push(m) }, at = () => {};
+    const T = { Color: function (c) { this.c = c; this.convertSRGBToLinear = () => this; }, RingGeometry: function (inside, outside) { Object.assign(this, { inside, outside }); },
+      MeshBasicMaterial: function (o) { Object.assign(this, o); }, Mesh: function (shape, paint) { Object.assign(this, { shape, paint }); } }; ${code} border(2, 3, 0.05, '#fff6dc'); return made; })`)(BORDER);
+  const [dark, bright] = bands;
+  assert(bands.length === 2 && dark.paint.color.c === BORDER.darkColour && bright.paint.color.c === '#fff6dc' && bright.renderOrder > dark.renderOrder, 'not a bright band on a dark one');
+  assert(dark.shape.outside > bright.shape.outside && dark.shape.inside < bright.shape.inside, 'no dark edge either side of the bright band');
+  assert(dark.shape.outside / Math.SQRT2 <= 0.45 + 1e-9, 'the border runs out of its field');
+  // Every kind of lit field uses it, the Move & shoot ones too
+  const board = fs.readFileSync(path.join(__dirname, '..', 'js', 'board3d.js'), 'utf8');
+  for (const fn of ['function mark(x, y, kind, inset = 0.05, spot = null) {', 'function markCells(x, y, spot) {']) assert(pageCode('board3d.js', fn, '\n  }').includes('border(x, y,'), `${fn} has no border`);
+  assert(board.includes("charge: '#fff6dc'"), 'a plain move is not marked in white');
 });
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');

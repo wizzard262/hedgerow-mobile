@@ -214,12 +214,15 @@ const Board = (() => {
   // pick: how far in it goes on a piece picked, a piece moving and a target aimed at, yours and the computer's alike
   // ease: how long a glide takes to settle, in seconds (it sets off gently and stops gently)
   // seen: ms the camera stays on a shot once it has landed, before it goes on with a piece still moving
-  // (pick, shot and follow a quarter less than they were, Steve 2026-12-16: 1.8, 2.4 and 2.2 before)
+  // (shot and follow a quarter less than they were, Steve 2026-12-16: 2.4 and 2.2 before)
+  // (pick 30% more than it was, Steve 2026-12-19: 1.35 before)
   // behind: a piece looked at stands this share of the picture in from its own side's edge, the rest is the way it is
   // going (Steve, 2026-12-16: pieces always go forward)
+  // up: how far up the picture that piece stands, from 0 at the bottom to 1 at the top: its card fills the bottom corner
+  // below it (Steve, 2026-12-19)
   // bare: the most of the picture, at its top or bottom, that empty table past the board takes up when the camera goes in
   // somewhere (Steve, 2026-12-16: the top and bottom rows aren't centred, three quarters of the screen stays board)
-  const ZOOM = { most: 4, ease: 0.24, pick: 1.35, behind: 0.25, bare: 0.25, seen: 700, extraX: 5, extraZ: 4, keep: 0.25, edge: 0.85, fitX: COLS + 4, fitZ: ROWS + 1.5, pad: 1.5, homeWait: 700, shot: 1.8, shotLead: 550, follow: 1.65 };
+  const ZOOM = { most: 4, ease: 0.24, pick: 1.75, behind: 0.25, up: 2 / 3, bare: 0.25, seen: 700, extraX: 5, extraZ: 4, keep: 0.25, edge: 0.85, fitX: COLS + 4, fitZ: ROWS + 1.5, pad: 1.5, homeWait: 700, shot: 1.8, shotLead: 550, follow: 1.65 };
   let fit = null;                          // the whole-board camera from resize: { centre, d, dir, seen }
   const look = { zoom: 1, x: 0, z: 0 };    // where the camera looks on the table now, and how far in
   let lookGoal = null;                     // where it is gliding to, or null when it is still
@@ -253,7 +256,10 @@ const Board = (() => {
     const line = 1 - 2 * ZOOM.bare;
     const upper = under(0, line), lower = under(0, -line);
     const bares = [upper ? upper.z : zs[0], lower ? lower.z : zs[1]];
+    // The line across the picture a piece looked at stands on (ZOOM.up)
+    const pieceLine = under(0, ZOOM.up * 2 - 1);
     return {
+      pieceZ: pieceLine ? pieceLine.z - view.centre.z : 0,
       bareMin: Math.min(...bares) - view.centre.z,
       bareMax: Math.max(...bares) - view.centre.z,
       xMin: Math.min(left ? left.x : -far, right ? right.x : far) - view.centre.x,
@@ -371,7 +377,7 @@ const Board = (() => {
     const all = fields.concat({ x: Math.floor(x), y: Math.floor(z) });
     // As near as it goes to any piece, then further and further out until every one of the fields is in the picture
     for (let zoom = closeZoom(); zoom >= 1; zoom -= ZOOM_OUT_STEP) {
-      const v = slideToShow(clampLook({ x: x + leadFor(side, zoom), z: mostlyBoard(z, zoom), zoom }), all);
+      const v = slideToShow(clampLook({ x: x + leadFor(side, zoom), z: middleFor(z, zoom), zoom }), all, side);
       if (v) return v;
     }
     // Not even then: the whole board
@@ -379,17 +385,23 @@ const Board = (() => {
   }
   // A view slid along the table just as far as it takes to have all of these fields in the picture, or null when they
   // are too spread out for it at that zoom
-  function slideToShow(v, fields) {
-    for (let k = 0; k < 8; k++) {
-      const over = pastTheEdge(v, fields);
+  // side: whose piece it is, as its card covers the bottom corner on that side of the screen
+  const NEAR_ENOUGH = 0.02;                // out of the picture by less than this share of half of it: counts as in
+  function slideToShow(v, fields, side) {
+    for (let k = 0; k < 16; k++) {
+      const over = pastTheEdge(v, fields, side);
       const across = over.right + over.left, upDown = over.top + over.bottom;
-      if (across + upDown === 0) return v;
-      // Off both sides, or off the top and the bottom: no sliding helps
-      if ((over.right && over.left) || (over.top && over.bottom)) return null;
-      // (a little more than it is out by, as further off looks smaller)
+      // (each slide only gets nearer to the right spot, never quite there: waiting for exactly 0 gave up on views that
+      // did show it all, and left the camera further out than it need be, Steve 2026-12-19)
+      if (across + upDown < NEAR_ENOUGH) return v;
+      // As much off one side as the other, and off the top as the bottom: no sliding helps. (off both but not evenly, it
+      // still may: what slides up the picture gets further off, and smaller)
+      const even = Math.abs(over.right - over.left) + Math.abs(over.top - over.bottom) < NEAR_ENOUGH / 2;
+      if (even) return null;
+      // (never more than it is out by: going past it would put the other edge out, and look like no view could do)
       const halfWide = (fit.seen.xMax - fit.seen.xMin) / 2 / v.zoom, halfDeep = (fit.seen.zMax - fit.seen.zMin) / 2 / v.zoom;
-      v.x += screenRight() * (over.right - over.left) * halfWide * 1.1;
-      v.z += screenUp() * (over.top - over.bottom) * halfDeep * 1.1;
+      v.x += screenRight() * (over.right - over.left) * halfWide;
+      v.z += screenUp() * (over.top - over.bottom) * halfDeep;
       clampLook(v);
     }
     return null;
@@ -397,14 +409,24 @@ const Board = (() => {
   // How far these fields, corner to corner, are past each edge of the picture in a view, as shares of half the picture:
   // 0 for inside. (the camera isn't moved to find out)
   const IN_PICTURE = 0.97;                 // how near the picture's edge still counts as in it, as a share of half of it
-  function pastTheEdge(v, fields) {
+  // CARD: the corner of the picture a picked piece's card covers, folded, as shares of the picture across and up
+  const CARD = { across: 0.34, up: 0.3 };
+  function pastTheEdge(v, fields, side) {
     const over = { left: 0, right: 0, top: 0, bottom: 0 };
     if (!fit) return over;
+    // Where a spot on the table is in the picture. A nearer view is the whole board's view with the table grown by the
+    // zoom, round the point looked at
+    const inPicture = (x, y) => new T.Vector3(fit.centre.x + (x - v.x) * v.zoom, 0, fit.centre.z + (y - v.z) * v.zoom).project(fit.camera);
+    const cardTop = CARD.up * 2 - 1;                     // the card's top edge
+    const cardEdge = 1 - CARD.across * 2;                // how far from the picture's middle its inner edge is
+    const cardWay = side && screenSideOf(side) === 'left' ? -1 : 1;
     for (const f of fields) {
+      // Its middle clear of the card, so it can be tapped
+      const middle = inPicture(f.x + 0.5, f.y + 0.5);
+      const behindCard = side && middle.x * cardWay > cardEdge && middle.y < cardTop;
+      if (behindCard) over.bottom = Math.max(over.bottom, cardTop - middle.y);
       for (const [right, down] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
-        // A nearer view is the whole board's view with the table grown by the zoom, round the point looked at
-        const corner = new T.Vector3(fit.centre.x + (f.x + right - v.x) * v.zoom, 0, fit.centre.z + (f.y + down - v.z) * v.zoom);
-        const seen = corner.project(fit.camera);
+        const seen = inPicture(f.x + right, f.y + down);
         over.left = Math.max(over.left, -IN_PICTURE - seen.x);
         over.right = Math.max(over.right, seen.x - IN_PICTURE);
         over.top = Math.max(over.top, seen.y - IN_PICTURE);
@@ -423,6 +445,15 @@ const Board = (() => {
     // (so far out that both edges show: the board in the middle)
     if (least > most) return (least + most) / 2;
     return Math.min(most, Math.max(least, z));
+  }
+  // The middle of the view up and down the table that puts a piece ZOOM.up of the way up the picture. A piece near the
+  // bottom of the board has bare table below it, where its card goes; above the board there is never more than ZOOM.bare
+  function middleFor(z, zoom) {
+    if (!fit) return z;
+    const middle = z - fit.seen.pieceZ / zoom;
+    // The board's far edge on the screen: its first row, or its last when the table is flipped (Stalingrad)
+    if (screenUp() < 0) return Math.max(-fit.seen.bareMin / zoom, middle);
+    return Math.min(ROWS - fit.seen.bareMax / zoom, middle);
   }
   // Close in on a spot on the table: the one way in, for both sides' picks and targets.
   // side: whose piece it is, when it is a piece about to go ('us' or 'de'); none for a target, which goes in the middle
@@ -2756,7 +2787,7 @@ const Board = (() => {
     }
     return hatchTex[key];
   }
-  const MARK = { hatch: '#e8352a', goal: '#3c96ff', assault: '#ff2a1a', cover: '#7dff5a', line: '#7dff5a', move: '#7fc6e0', charge: '#e0705f', shoot: '#e6c95a', rally: '#8fd47a', fire: '#e8a05a', breach: '#c9a46a', attach: '#b9a0e0', select: '#fff6dc', hover: '#ffffff', blast: '#ff5a1e', splash: '#ff9a3c', reach: '#8fd47a' };
+  const MARK = { hatch: '#e8352a', goal: '#3c96ff', assault: '#ff2a1a', cover: '#7dff5a', line: '#7dff5a', move: '#7fc6e0', charge: '#fff6dc', shoot: '#e6c95a', rally: '#8fd47a', fire: '#e8a05a', breach: '#c9a46a', attach: '#b9a0e0', select: '#fff6dc', hover: '#ffffff', blast: '#ff5a1e', splash: '#ff9a3c', reach: '#8fd47a' };
 
   // A coloured square of light on a field, with a brighter rim
   // spot: a Move & shoot field's cells (Steve: only the areas it can fire from are hatched; the rest a Charge's wash if
@@ -2767,20 +2798,42 @@ const Board = (() => {
     const c = new T.Color(MARK[kind]);
     if (spot && spot.cells && kind === 'hatch') { markCells(x, y, spot); return; }
     const striped = kind === 'hatch' || kind === 'goal';
+    const wash = { hover: 0.06, reach: 0.22, blast: 0.4, assault: 0.32, splash: 0.32, rally: 0.32 }[kind] || 0.2;
     const plane = new T.Mesh(new T.PlaneGeometry(1 - inset * 2, 1 - inset * 2), striped
       ? new T.MeshBasicMaterial({ map: hatch(kind === 'goal' ? 'rgba(60,150,255,.9)' : undefined), transparent: true, opacity: 0.8, depthWrite: false })
-      : new T.MeshBasicMaterial({ color: c, transparent: true, opacity: kind === 'hover' ? 0.06 : kind === 'reach' ? 0.22 : kind === 'blast' ? 0.4 : kind === 'assault' || kind === 'splash' || kind === 'rally' ? 0.32 : 0.16, depthWrite: false }));
+      : new T.MeshBasicMaterial({ color: c, transparent: true, opacity: wash, depthWrite: false }));
     at(plane, x + 0.5, 0.004, y + 0.5, -Math.PI / 2, 0, 0); marks.add(plane);
     // The pointer's field and the captain's reach are a plain wash, no rim
     if (kind === 'hover' || kind === 'reach') return;
-    const s = 0.5 - inset, pts = [[-s, -s], [s, -s], [s, s], [-s, s], [-s, -s]].map(([a, b]) => new T.Vector3(x + 0.5 + a, 0.006, y + 0.5 + b));
-    marks.add(new T.Line(new T.BufferGeometry().setFromPoints(pts), new T.LineBasicMaterial({ color: c, transparent: true, opacity: 0.95 })));
+    border(x, y, inset, MARK[kind]);
+  }
+
+  // A thick border round a field, just inside it: a bright band with a dark one either side, so it stands out on any
+  // ground, pale sand and snow as much as grass (Steve, 2026-12-19: a thin line was lost on the beach; twice this was
+  // too thick)
+  const BORDER = { bright: 0.027, dark: 0.014, darkColour: '#1c1206' };   // widths in fields
+  function border(x, y, inset, colour, opacity = 1) {
+    const outside = 0.5 - inset;                                         // from the field's middle to the border's outside
+    const inside = outside - BORDER.bright - BORDER.dark * 2;            // and to its inside
+    // The dark band first, the bright one on top of its middle
+    squareBand(x, y, outside, inside, BORDER.darkColour, opacity * 0.8, 1);
+    squareBand(x, y, outside - BORDER.dark, inside + BORDER.dark, colour, opacity, 2);
+  }
+  // A flat square band on a field, between two distances from its middle. order: which is drawn on top
+  function squareBand(x, y, outside, inside, colour, opacity, order) {
+    // (a ring of four sides, turned an eighth so they run along the field's edges; its corners are √2 further out)
+    const shape = new T.RingGeometry(inside * Math.SQRT2, outside * Math.SQRT2, 4, 1, Math.PI / 4);
+    // (toneMapped off: the colour as written, not washed out by the lamp's exposure)
+    const trueColour = new T.Color(colour).convertSRGBToLinear();
+    const paint = new T.MeshBasicMaterial({ color: trueColour, transparent: true, opacity, depthWrite: false, toneMapped: false });
+    const band = new T.Mesh(shape, paint);
+    band.renderOrder = order;
+    at(band, x + 0.5, 0.006, y + 0.5, -Math.PI / 2, 0, 0); marks.add(band);
   }
 
   // A Move & shoot field area by area: red hatching on each area it could fire from, a Charge's wash on the others if it
   // can charge there, and the field's red rim
   function markCells(x, y, spot) {
-    const red = new T.Color(MARK.hatch);
     for (const k of ['nw', 'n', 'ne', 'w', 'c', 'e', 'sw', 's', 'se']) {
       const p = Sim.placeXY(k === 'c' ? null : k), cx = x + 0.5 + p.x / 3, cz = y + 0.5 + p.y / 3;
       const shoots = spot.cells.includes(k);
@@ -2790,14 +2843,13 @@ const Board = (() => {
       const close = shoots && !hailMary && (spot.closeCells || []).includes(k);
       const material = shoots
         ? new T.MeshBasicMaterial({ map: hatch(hailMary ? HAIL_MARY_RED : undefined, close), transparent: true, opacity: close ? 0.95 : 0.8, depthWrite: false })
-        : new T.MeshBasicMaterial({ color: new T.Color(MARK.charge), transparent: true, opacity: 0.16, depthWrite: false });
+        : new T.MeshBasicMaterial({ color: new T.Color(MARK.charge), transparent: true, opacity: 0.2, depthWrite: false });
       const cell = new T.Mesh(new T.PlaneGeometry(1 / 3 - 0.02, 1 / 3 - 0.02), material);
       at(cell, cx, 0.004, cz, -Math.PI / 2, 0, 0); marks.add(cell);
     }
-    const s = 0.45, pts = [[-s, -s], [s, -s], [s, s], [-s, s], [-s, -s]].map(([a, b]) => new T.Vector3(x + 0.5 + a, 0.006, y + 0.5 + b));
     // (the rim as weak as the hatching, if nothing better than a Hail Mary is to be had anywhere in the field)
     const onlyHail = spot.cells.length > 0 && spot.cells.every(k => (spot.hailCells || []).includes(k));
-    marks.add(new T.Line(new T.BufferGeometry().setFromPoints(pts), new T.LineBasicMaterial({ color: red, transparent: true, opacity: onlyHail ? 0.4 : 0.95 })));
+    border(x, y, 0.05, MARK.hatch, onlyHail ? 0.5 : 1);
   }
 
   // Over a field a piece can move to: where it would stand (by the hedge under the pointer, or in the open), and

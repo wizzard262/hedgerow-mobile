@@ -2431,6 +2431,14 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Assumed (Claude): the arcs go to every piece the guns could fire on by the rules, not only those the computer's own choosing would consider (its German mortars, say, only go for a piece next to German men)
 - Tests: one new check, three camera checks pointed at the new `frameAim`; seen in a visible browser at phone size (the German mortars with two targets)
 
+## 398. Closer on a picked piece, above its card; clear borders on the fields to go to (v278)
+
+- Steve: zoom in about 30% more when a piece is selected, and put it about two thirds up the screen, as its info box fills the bottom left or right. On the beach above all, but everywhere, the squares a piece can move to aren't clear enough: a more obvious border. Then, seeing the first try: much better, but half as thick
+- Found: the camera often gave up too early when it slid over to fit every move and shot in, so some pieces were hardly closed in on at all
+- Done: the pick zoom is 1.75 (1.35 before), the piece two thirds up the screen, and its moves and shots kept out from behind its card. The sliding no longer gives up early, so most pieces get the full zoom. Each field to go to has a border of a bright band with a dark edge either side, about 5% of a field wide: white for a plain move (it was pink), red for Move & shoot, green for its own field
+- Assumed (Claude): the older rule stays, that every move and shot is in the picture, so a piece that can go or shoot very far is still seen from further out. The computer's pieces and targets get the same zoom, as both sides are alike
+- Tests: two new checks, two changed; seen in a visible browser at phone size (the beach, Hedge country, the Winter War, Stalingrad, the river)
+
 ## Sessions
 
 | # | Date | Length | What we did |
@@ -2453,3 +2461,4 @@ How the game was made: each prompt, what was built, and the assumptions made.
 | 16 | 2026-12-15 | about an hour | Prompts 379–385: a whistle for a rally, a war cry for a charge; shorter tutorial words; words for taking cover and skipping, boots heard, one camera for both sides, no flashing city walls |
 | 17 | 2026-12-16 | about an hour | Prompts 386–389: the camera looks ahead of a piece and shows all its moves and shots; the bomber's line dragged and sent, the plane slowing over each piece; tokens home to the bar; the computer's MGs always in ambush after a move |
 | 18 | 2026-12-17/18 | about an hour | Prompts 390–397: every game starts on the whole board; a moved Finn keeps its colours; the computer's pick shows its card, with its orange ring; every card on its own side; Soviet helmets fixed; coins home over the bar; no arcs for the bomber; no frozen plane; plain gun arcs; the card folded with its buttons side by side; no line under a card's name, Rifles or SMG after a platoon's |
+| 19 | 2026-12-19 | about an hour | Prompt 398: closer on a picked piece, two thirds up the screen above its card; clear borders on the fields to go to; a look for more phone problems |
