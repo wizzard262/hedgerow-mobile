@@ -231,5 +231,16 @@ window.Tutorial = (() => {
     setInterval(check, CHECK_EVERY);
   }
 
-  return { init, check, holds, LESSONS, TIPS };
+  // How far the lessons have got, to keep with the battle; and a battle kept, its lessons carried on from there
+  function place() {
+    return { next, tips: [...tipsSeen] };
+  }
+  function carryOn(game, kept) {
+    restart(game);
+    if (!kept) return;
+    next = kept.next;
+    for (const id of kept.tips) tipsSeen.add(id);
+  }
+
+  return { init, check, holds, place, carryOn, LESSONS, TIPS };
 })();

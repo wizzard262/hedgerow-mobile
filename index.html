@@ -171,6 +171,7 @@
   #newgame .card { width: 100vw; height: 100vh; max-width: none; max-height: none; border-radius: 0; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
   .ng-head { display: flex; align-items: center; gap: 10px; flex: none; }
   .ng-head h2 { margin: 0; flex: none; }
+  .ng-head .carry-on { background: #e07b24; color: #1d1206; border: 2px solid #f3a65a; font-weight: bold; }
   .ng-head [data-close] { margin-left: auto; flex: none; font-size: 15px; padding: 6px 12px; }
   .ng-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 150px 1fr 150px; gap: 10px; }
   .ng-side { display: flex; flex-direction: column; gap: 8px; align-items: stretch; padding-top: 4px; }
@@ -263,8 +264,14 @@
   @media (orientation: portrait) and (pointer: coarse) { #turn { display: flex; } }
 
   /* A phone held sideways (a short screen): a slim bar along the bottom, the card floating over the table's top left */
+  /* (the edges kept clear of a notch, rounded corners and the home bar: env(safe-area-inset-…), 0 on a plain screen;
+     anything a finger presses at least 44px, Steve 2026-12-19) */
   @media (max-height: 520px) {
-    #panel { height: 54px; padding: 4px 8px; gap: 8px; align-items: center; }
+    :root { --left: env(safe-area-inset-left, 0px); --right: env(safe-area-inset-right, 0px); --bottom: env(safe-area-inset-bottom, 0px); }
+    #hud { left: var(--left); right: var(--right); }
+    .modal { padding-left: var(--left); padding-right: var(--right); }
+    .brand .top .links button, #card #actions button, .level .start, .ng-side button, .ng-head [data-close], .modal .buttons button, .help-tabs button, #coach button, #menu button { min-height: 44px; min-width: 44px; }
+    #panel { height: calc(54px + var(--bottom)); padding: 4px calc(8px + var(--right)) calc(4px + var(--bottom)) calc(8px + var(--left)); gap: 8px; align-items: center; }
     .brand { min-width: 0; }
     .brand h1, #goal, #clock { display: none; }
     .brand .top .links button, .brand .top .links #help-btn, .brand .top .links #new-btn { font-size: 12px; padding: 6px 8px; }
@@ -280,11 +287,11 @@
        2026-12-12), only while something is picked; its buttons always show, a tap opens its facts */
     /* The words narrow, one fact a line (Steve, 2026-12-12); its buttons side by side, so the card grows wider, not
        taller (Steve, 2026-12-18) */
-    #card { position: fixed; left: 6px; bottom: 60px; z-index: 7; width: max-content; max-width: min(480px, 62vw); min-width: 0; max-height: calc(100vh - 140px); overflow-y: auto;
+    #card { position: fixed; left: calc(6px + var(--left)); bottom: calc(60px + var(--bottom)); z-index: 7; width: max-content; max-width: min(480px, 62vw); min-width: 0; max-height: calc(100vh - 140px); overflow-y: auto;
       display: block; padding: 6px 22px 6px 8px; background: rgba(44,38,30,.95); }
     #card .name, #card .sub, #card .stats, #card .traits { max-width: min(215px, 30vw); }
     /* (a piece of the side on the right of the screen: bottom right) */
-    body.card-right #card { left: auto; right: 6px; }
+    body.card-right #card { left: auto; right: calc(6px + var(--right)); }
     body:not(.picked) #card { display: none; }
     #card > .pic { float: left; width: 46px; height: 38px; margin: 0 8px 2px 0; }
     /* (its name and state stacked beside the picture) */
@@ -293,12 +300,12 @@
     #card .sub { font-size: 12px; line-height: 1.25; }
     #card .stats { columns: auto; font-size: 12px; }
     #card .stats > span { margin: 0 0 2px; }
-    #card .traits { flex-direction: column; font-size: 11.5px; }
+    #card .traits { flex-direction: column; font-size: 12.5px; }
     body:not(.card-open) #card .stats, body:not(.card-open) #card .traits { display: none; }
     #card::after { content: "▾"; position: absolute; right: 8px; top: 6px; font-size: 14px; color: var(--muted); }
     body.card-open #card::after { content: "▴"; }
     #card #actions, body.card-open #card .traits { clear: both; }
-    #card #actions .mnote { grid-column: 1 / -1; font-size: 11px; color: var(--muted); }
+    #card #actions .mnote { grid-column: 1 / -1; font-size: 12px; color: var(--muted); }
     #card #actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px !important; }
     #card #actions button { padding: 8px 8px; font-size: 13px; white-space: nowrap; flex: 0 0 auto; }
     #card #actions .mnote { flex-basis: 100%; }
@@ -314,9 +321,9 @@
     .hud-dice { top: 72px; bottom: 6px; gap: 5px; }
     .hud-dice.left { left: 6px; }
     .hud-dice.right { right: 6px; }
-    .hud-tag { max-width: 170px; font-size: 10.5px; padding: 2px 6px; }
-    #coach { top: 6px; width: min(400px, 48vw); padding: 5px 9px 6px; font-size: 12px; line-height: 1.28; }
-    #coach .coach-step { font-size: 10.5px; margin-bottom: 1px; }
+    .hud-tag { max-width: 190px; font-size: 12.5px; padding: 2px 6px; }
+    #coach { top: 6px; width: min(400px, 48vw); padding: 5px 9px 6px; font-size: 13px; line-height: 1.28; }
+    #coach .coach-step { font-size: 12px; margin-bottom: 1px; }
     #coach button { margin-top: 3px; padding: 5px 14px; font-size: 13px; }
     .hud-die { width: 17px; height: 17px; border-radius: 4px; }
     .hud-rows, .hud-row { gap: 3px; }
@@ -334,8 +341,20 @@
     .level ul { font-size: 12.5px; margin-bottom: 4px; }
     .level .start { font-size: 16px; padding: 6px 12px; }
     #result h3 { font-size: 14px; }
-    #result p { font-size: 11px; }
+    #result p { font-size: 13px; }
     #help .help-tab > ul { columns: 2; }
+  }
+  /* A small phone: the bar's two long buttons say it in a word, so what to do next isn't cut off (Steve, 2026-12-19) */
+  @media (max-height: 520px) and (max-width: 780px) {
+    .brand .top .links #help-btn, .brand .top .links #new-btn { font-size: 0; }
+    #help-btn::after, #new-btn::after { content: attr(data-short); font-size: 13px; }
+    #panel { gap: 5px; }
+    .brand .top .links { gap: 4px; }
+    .brand .top .links button { padding: 6px 5px; }
+    /* (the tokens in the bar smaller, seven a row, so the words get the room) */
+    .bagside { grid-template-columns: repeat(7, 10px); grid-auto-rows: 10px; gap: 1px; }
+    #bagbox .tok { width: 10px; height: 10px; }
+    #round { font-size: 13px; }
   }
 </style>
 </head>
@@ -343,8 +362,8 @@
 <aside id="panel">
   <div class="brand">
   <div class="top">
-    <h1>HEDGEROW <span id="ver" style="font-size:11px;color:var(--muted);letter-spacing:0">v278</span> <a id="prompts-link" href="prompts.html" target="_blank" rel="noopener" title="How the game was made, prompt by prompt">Prompts</a></h1>
-    <div class="links"><button id="gfx-btn" title="Graphics: Fast for slower computers, or Detailed. Click to swap">⚡ Fast</button><button id="sound-btn" title="Sound on or off">🔊</button><button id="help-btn">How to play</button><button id="new-btn">New game</button></div>
+    <h1>HEDGEROW <span id="ver" style="font-size:11px;color:var(--muted);letter-spacing:0">v279</span> <a id="prompts-link" href="prompts.html" target="_blank" rel="noopener" title="How the game was made, prompt by prompt">Prompts</a></h1>
+    <div class="links"><button id="gfx-btn" title="Graphics: Fast for slower computers, or Detailed. Click to swap">⚡ Fast</button><button id="sound-btn" title="Sound on or off">🔊</button><button id="help-btn" data-short="Help">How to play</button><button id="new-btn" data-short="New">New game</button></div>
   </div>
   <div id="clock"></div>
   <div id="goal"></div>
@@ -608,19 +627,20 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/data.js?v=278"></script>
-<script src="js/sim.js?v=278"></script>
-<script src="js/sound.js?v=278"></script>
-<script src="js/models.js?v=278"></script>
-<script src="js/fire.js?v=278"></script>
-<script src="js/chute.js?v=278"></script>
-<script src="js/labels.js?v=278"></script>
-<script src="js/scenery.js?v=278"></script>
-<script src="js/hud.js?v=278"></script>
-<script src="js/board3d.js?v=278"></script>
-<script src="js/ui.js?v=278"></script>
-<script src="js/tutorial.js?v=278"></script>
-<script src="js/touch.js?v=278"></script>
-<script src="js/main.js?v=278"></script>
+<script src="js/data.js?v=279"></script>
+<script src="js/sim.js?v=279"></script>
+<script src="js/save.js?v=279"></script>
+<script src="js/sound.js?v=279"></script>
+<script src="js/models.js?v=279"></script>
+<script src="js/fire.js?v=279"></script>
+<script src="js/chute.js?v=279"></script>
+<script src="js/labels.js?v=279"></script>
+<script src="js/scenery.js?v=279"></script>
+<script src="js/hud.js?v=279"></script>
+<script src="js/board3d.js?v=279"></script>
+<script src="js/ui.js?v=279"></script>
+<script src="js/tutorial.js?v=279"></script>
+<script src="js/touch.js?v=279"></script>
+<script src="js/main.js?v=279"></script>
 </body>
 </html>

@@ -6200,7 +6200,7 @@ check('phone version: the token lands in the top corner of its side of the scree
   assert(html.indexOf('js/hud.js') > 0 && html.indexOf('js/hud.js') < html.indexOf('js/board3d.js'), 'hud.js is not loaded before board3d.js');
   // The token at the top, the card in the far bottom corner (Steve, 2026-12-12)
   assert(/\.hud-coin \{ position: absolute; top: 10px;/.test(html) && /\.hud-coin \{ width: 58px; height: 58px; top: 6px; \}/.test(html), 'the token is not in the top corner');
-  assert(html.includes('#card { position: fixed; left: 6px; bottom: 60px;') && html.includes('body.card-right #card { left: auto; right: 6px; }'), 'the card is not in the far bottom corner');
+  assert(html.includes('#card { position: fixed; left: calc(6px + var(--left)); bottom: calc(60px + var(--bottom));') && html.includes('body.card-right #card { left: auto; right: calc(6px + var(--right)); }'), 'the card is not in the far bottom corner');
 });
 
 check('phone version: no timer token and no I go, you go; New game is a list of battles with four points each and a Start, Human or Computer for the left and right', () => {
@@ -6257,7 +6257,7 @@ check('2026-12-12: a computer Move & shoot moves first, the camera with it, and 
   const arrive = pageCode('main.js', 'function arriveThenAim(shot) {', '\n  }');
   assert(arrive.includes('aimHeld = true') && arrive.includes('Board.followPiece(mover.id)') && arrive.includes('whenSeen(showHeldAim)'), 'the camera does not go with the moving piece');
   const show = pageCode('main.js', 'function showHeldAim() {', '\n  }');
-  assert(show.includes('aimHeld = false') && show.includes('later(runComputer, COMPUTER_AIM_SHOWN'), 'the held aim is never shown');
+  assert(show.includes('aimHeld = false') && show.includes('pause(runComputer, COMPUTER_AIM_SHOWN'), 'the held aim is never shown');
   // While held, the table shows no aim (and so the camera does not go to the target yet)
   const main = fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8');
   assert(main.includes('const shownAim = aimHeld ? null : st.computer && st.computer.aim;'), 'the aim shows while the piece is still moving');
@@ -6804,6 +6804,90 @@ check('2026-12-19: a field you can go to has a thick border, bright with a dark 
   const board = fs.readFileSync(path.join(__dirname, '..', 'js', 'board3d.js'), 'utf8');
   for (const fn of ['function mark(x, y, kind, inset = 0.05, spot = null) {', 'function markCells(x, y, spot) {']) assert(pageCode('board3d.js', fn, '\n  }').includes('border(x, y,'), `${fn} has no border`);
   assert(board.includes("charge: '#fff6dc'"), 'a plain move is not marked in white');
+});
+
+check('2026-12-19: a battle kept in the browser and carried on plays out exactly as it would have (js/save.js)', () => {
+  const Save = require('../js/save.js');
+  // Two robots, three rounds, token by token as the page plays. keeping: packed to text and unpacked before every token
+  const playOut = (mapId, keeping) => {
+    let st = Sim.newGame(4321, 'none', mapId, { timer: false, order: 'bag' });
+    let largest = 0;
+    for (let round = 0; round < 3 && !st.won && !st.lost; round++) {
+      Sim.startRound(st);
+      for (let n = 0; n < 60 && !st.won && !st.lost; n++) {
+        if (keeping) {
+          const text = JSON.stringify(Save.pack(st)), dice = st.rand.place();
+          largest = Math.max(largest, text.length);
+          st = Save.unpack(JSON.parse(text));
+          // (another battle on the board meanwhile, as when the page opens afresh)
+          Sim.newGame(1, 'us', 'hedges');
+          Sim.carryOn(st, dice);
+        }
+        if (!Sim.drawToken(st)) break;
+        for (let r = Sim.computerStep(st); !r.done; r = Sim.computerStep(st)) Sim.answer(st, false);
+        Sim.endComputerToken(st);
+      }
+      if (!st.won && !st.lost) Sim.endRound(st);
+    }
+    const end = JSON.stringify([st.turn, st.won, st.lost, st.units.map(u => [u.id, u.x, u.y, u.at, u.platoons, u.shocked, u.acted]), st.ammo, st.hedges, st.wrecks, st.rand.place()]);
+    return { end, largest, st };
+  };
+  for (const id of ['hedges', 'farmland', 'paris', 'beach', 'dunkirk', 'stalingrad']) {
+    const straight = playOut(id, false), kept = playOut(id, true);
+    assert(straight.end === kept.end, `${id} went another way once kept`);
+    assert(kept.largest < 1000000, `${id} takes ${kept.largest} letters to keep`);
+  }
+  // What was the same thing still is, and Infinity and undefined come back
+  const goal = { name: 'x' }, back = Save.unpack(JSON.parse(JSON.stringify(Save.pack({ goal, goals: [goal], far: Infinity, none: undefined, fx: [1], rand: () => 1 }))));
+  assert(back.goal === back.goals[0] && back.far === Infinity && 'none' in back && back.none === undefined, 'a kept battle comes back different');
+  assert(back.fx.length === 0 && !back.rand, 'the last shots would be shown again');
+});
+
+check('2026-12-19: the page keeps the battle before each token, gives it up when it ends or another starts, and only its own version plays it on', () => {
+  const main = fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8');
+  const draw = pageCode('main.js', 'function drawNext() {', '\n  }');
+  assert(draw.indexOf('Save.keep(') > 0 && draw.indexOf('Save.keep(') < draw.indexOf('Sim.drawToken(st)'), 'not kept before the token is drawn');
+  assert(pageCode('main.js', 'function showResult() {', '\n  }').includes('Save.forget()') && pageCode('main.js', 'function start(seed, mode, mapId) {', '\n  }').includes('Save.forget()'), 'a battle over or given up is still offered');
+  assert(main.includes('if (!layKeptBattle()) setTable('), 'a battle kept is not put back on the table');
+  // Another version's battle is not loaded
+  const code = fs.readFileSync(path.join(__dirname, '..', 'js', 'save.js'), 'utf8');
+  const tried = version => vm.runInThisContext(`((stored, version) => { const localStorage = { getItem: () => stored }, Sim = { carryOn: () => {} }, module = undefined; ${code}; return Save.load(version); })`)(JSON.stringify({ version: 'v1', dice: 1, game: [{ insides: { turn: 4 } }] }), version);
+  assert(tried('v1').game.turn === 4 && tried('v2') === null, 'a battle from another version is played on');
+});
+
+check('2026-12-19: a tap while waiting ends every pause, but leaves time for the shots in the air', () => {
+  const code = [pageCode('main.js', 'function pause(fn, ms) {', '\n  }'), pageCode('main.js', 'function hurry() {', '\n  }')].join('\n');
+  const timers = [];
+  const page = vm.runInThisContext(`((timers, busy) => { let gameNumber = 1; const pauses = new Set(), HURRY_GAP = 120, performance = { now: () => 1000 };
+    const setTimeout = (fn, ms) => { const t = { fn, ms, on: true }; timers.push(t); return t; }, clearTimeout = t => { t.on = false; };
+    const Board = { seenEnough: () => {}, busyFor: () => busy }; ${code} return { pause, hurry, pauses }; })`)(timers, 300);
+  let ran = 0;
+  page.pause(() => ran++, 2000);
+  page.pause(() => ran++, 50);
+  page.hurry();
+  const waiting = timers.filter(t => t.on).map(t => t.ms).sort((a, b) => a - b);
+  assert(waiting.join() === '50,420', `the pauses left are ${waiting.join()}`);
+  timers.filter(t => t.on).forEach(t => t.fn());
+  assert(ran === 2 && page.pauses.size === 0, 'a pause ended twice or never');
+});
+
+check('2026-12-19: a finger picks the piece still to go, not the one beside it that has moved; right on a moved one shows it', () => {
+  const Touch = vm.runInThisContext(`(() => { ${fs.readFileSync(path.join(__dirname, '..', 'js', 'touch.js'), 'utf8')}; return Touch; })()`);
+  const moved = { x: 100 }, ready = { x: 115 }, far = { x: 300 };
+  const meant = (x, under) => Touch.pieceMeant({ x, y: 0 }, under, [ready, far], p => ({ x: p.x, y: 0 }));
+  assert(meant(106, moved) === ready, 'the moved piece was picked');
+  assert(meant(98, moved) === moved, 'a moved piece can no longer be looked at');
+  assert(meant(130, null) === ready && meant(200, null) === null, 'a near miss picks nothing, or a far one something');
+  assert(meant(300, far) === far, 'the piece under the finger was not picked');
+});
+
+check('2026-12-19: on a phone every button is at least 44 px, no words under 12 px, and the edges are clear of a notch', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const phone = html.slice(html.indexOf('@media (max-height: 520px) {'), html.indexOf('</style>'));
+  assert(phone.includes('#card #actions button, .level .start') && phone.includes('{ min-height: 44px; min-width: 44px; }'), 'the buttons are small');
+  const small = [...phone.matchAll(/font-size: ([\d.]+)px/g)].map(m => +m[1]).filter(px => px > 8 && px < 12);
+  assert(!small.length, `words at ${small.join()} px`);
+  for (const edge of ['left', 'right', 'bottom']) assert(phone.includes(`env(safe-area-inset-${edge}, 0px)`), `the ${edge} edge can sit under a notch`);
 });
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');

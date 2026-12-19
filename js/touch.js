@@ -31,6 +31,21 @@ const Touch = (() => {
     return { factor, from: middle(oldA, oldB), to: middle(newA, newB) };
   }
 
+  // Which of your pieces a fingertip means (Steve, 2026-12-19: pieces sharing a field were easy to miss): the one under
+  // it, unless that has had its go and one that hasn't is about as near. With nothing under it, one still to go near by
+  // under: the piece under the finger, or null; ready: your pieces still to go; spotOf: where a piece is on the screen
+  function pieceMeant(tap, under, ready, spotOf) {
+    if (under && ready.includes(under)) return under;
+    const farFrom = piece => spread(tap, spotOf(piece));
+    const nearest = ready.slice().sort((a, b) => farFrom(a) - farFrom(b))[0];
+    if (!nearest || farFrom(nearest) > FINGERTIP.reach) return under;
+    // (right on one that has moved: that one, to look at its card)
+    if (under && farFrom(under) + FINGERTIP.right < farFrom(nearest)) return under;
+    return nearest;
+  }
+  // reach: how far from a finger a piece can be and still be meant; right: how much nearer is plainly nearer (pixels)
+  const FINGERTIP = { reach: 28, right: 14 };
+
   // ---------- Watching the table ----------
 
   // Watch an element. on: { start(), pan(fromX, fromY, toX, toY, fingers), zoom(factor, x, y), end() }
@@ -108,5 +123,5 @@ const Touch = (() => {
     };
   }
 
-  return { GESTURE, spread, middle, isDrag, pinch, attach };
+  return { GESTURE, pieceMeant, spread, middle, isDrag, pinch, attach };
 })();

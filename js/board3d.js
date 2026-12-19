@@ -222,7 +222,7 @@ const Board = (() => {
   // below it (Steve, 2026-12-19)
   // bare: the most of the picture, at its top or bottom, that empty table past the board takes up when the camera goes in
   // somewhere (Steve, 2026-12-16: the top and bottom rows aren't centred, three quarters of the screen stays board)
-  const ZOOM = { most: 4, ease: 0.24, pick: 1.75, behind: 0.25, up: 2 / 3, bare: 0.25, seen: 700, extraX: 5, extraZ: 4, keep: 0.25, edge: 0.85, fitX: COLS + 4, fitZ: ROWS + 1.5, pad: 1.5, homeWait: 700, shot: 1.8, shotLead: 550, follow: 1.65 };
+  const ZOOM = { most: 4, ease: 0.24, pick: 1.75, behind: 0.25, up: 2 / 3, bare: 0.25, seen: 700, extraX: 5, extraZ: 4, keep: 0.25, edge: 0.85, fitX: COLS + 4, fitZ: ROWS + 1.5, pad: 1.5, homeWait: 470, shot: 1.8, shotLead: 550, follow: 1.65 };
   let fit = null;                          // the whole-board camera from resize: { centre, d, dir, seen }
   const look = { zoom: 1, x: 0, z: 0 };    // where the camera looks on the table now, and how far in
   let lookGoal = null;                     // where it is gliding to, or null when it is still
@@ -410,7 +410,7 @@ const Board = (() => {
   // 0 for inside. (the camera isn't moved to find out)
   const IN_PICTURE = 0.97;                 // how near the picture's edge still counts as in it, as a share of half of it
   // CARD: the corner of the picture a picked piece's card covers, folded, as shares of the picture across and up
-  const CARD = { across: 0.34, up: 0.3 };
+  const CARD = { across: 0.34, up: 0.32 };
   function pastTheEdge(v, fields, side) {
     const over = { left: 0, right: 0, top: 0, bottom: 0 };
     if (!fit) return over;
@@ -600,7 +600,7 @@ const Board = (() => {
   }
   // The table holds still a moment after a piece has got where it was going, yours or the computer's, before the camera
   // leaves it (Steve, 2026-12-15: it left your piece half way there, and stayed with the computer's)
-  const ARRIVED = 700;                     // ms
+  const ARRIVED = 470;                     // ms
   let movingSince = 0;                     // when the pieces moving now set off (performance.now()), 0 when all are still
   let stoppedAt = -Infinity;               // when the last of them stopped
   function watchMoves(now) {
@@ -3272,11 +3272,12 @@ const Board = (() => {
   }
   // Words about a piece: how long they show (seconds) and their colour
   const SAY_FOR = 2.6;
-  const SAY_READ = 1500;             // ms before anything else happens, so they can be read
+  const SAY_READ = 1000;             // ms before anything else happens, so they can be read
   const SAY_COLOUR = { ambush: '#ffe45c', cover: '#8fd3ff', skip: '#d8d2c4', hold: '#d8d2c4', stuck: '#ffb04a' };
+  let wordsReadAt = -Infinity;       // words that came up before this have been read (performance.now())
   // How long until the words on the table have been read, in ms (a rally's too)
   function wordsLeft() {
-    const started = shots.filter(s => s.f.kind === 'say' || s.f.kind === 'rally').map(s => s.t0);
+    const started = shots.filter(s => s.f.kind === 'say' || s.f.kind === 'rally').map(s => s.t0).filter(t0 => t0 > wordsReadAt);
     if (!started.length) return 0;
     return Math.max(0, Math.max(...started) + SAY_READ - performance.now());
   }
@@ -4237,11 +4238,19 @@ const Board = (() => {
   }
 
   // How long until the last dice have been on the table long enough to read (the next token waits for that)
-  const DICE_READ = 2500;
+  const DICE_READ = 1700;
   let diceShownAt = 0;
   function diceLeft() {
     if (diceDue !== null) return DICE_READ;
     return rollLog.length ? Math.max(0, diceShownAt + DICE_READ - performance.now()) : 0;
+  }
+
+  // You have seen enough (a tap while waiting, Steve 2026-12-19): the dice and words up now count as read, and a piece
+  // that has arrived as seen. Whatever is still flying or moving is left to finish
+  function seenEnough() {
+    diceShownAt = -Infinity;
+    wordsReadAt = performance.now();
+    stoppedAt = -Infinity;
   }
 
   // The next piece is chosen (or a new game): the corners are empty again
@@ -4703,6 +4712,6 @@ const Board = (() => {
     canvas: () => renderer.domElement,
     graphicsTier: () => tier, setGraphics, onGraphicsChange: f => { onTierChange = f; },
     zoomAt, panFromTo, glideTo, closeInOn, followPiece, moveLeft, wordsLeft, wholeBoard, zoomedIn, tableAt, view: () => Object.assign({}, look), movedByHand: () => byHand, showPoints,
-    gliding: () => !!lookGoal,
+    gliding: () => !!lookGoal, seenEnough,
   };
 })();

@@ -7,7 +7,7 @@ window.Hud = (() => {
   let coin = null;                    // the drawn token on the screen now, or null
   const columns = {};                 // each screen side's dice: { left, right }
   const DICE_DOWN = 6;                // dice in each upright row before the next row starts
-  const COIN_FLIGHT = 1000;           // ms the token takes to fly from the bar to its corner
+  const COIN_FLIGHT = 670;            // ms the token takes to fly from the bar to its corner
   const COIN_LEAVE = 350;             // ms it takes to shrink away
 
   // The layer and the two dice columns, inside the table's box

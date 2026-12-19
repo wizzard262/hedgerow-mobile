@@ -440,7 +440,7 @@ const UI = (() => {
     if (!mode) return waiting;
     const words = {
       'fire:bomber': 'Drag the bomb line where you want it, then tap Send on the card.',
-      halfShot: 'Moved. Tap a red target to fire, or Skip the shot in its menu.',
+      halfShot: 'Moved. Tap a red target to fire, or Skip the shot on its card.',
       shoot: 'Tap a red target to fire.',
       hullMg: 'Hull MGs: tap a red target (men only).',
       rally: 'Tap a bright green piece to rally it.',
@@ -780,7 +780,7 @@ const UI = (() => {
       : view.mode === 'moveShoot' ? `Click where in a red-hatched field to go (by a ${Sim.hedgeWord()} to line it, green: cover; crossed red: close range): ${u ? u.name : 'the piece'} moves there and can fire. Esc cancels.`
       : `Click a highlighted field for ${u ? u.name : 'the piece'}. Esc cancels.`;
     // (phone version) A touch screen gets the short one
-    const fingerWaiting = st.activeId ? 'Finish its move, or Skip in its menu.' : computerToken || st.drawn !== st.human ? noAction : `${yours}: tap a piece to give it its move.`;
+    const fingerWaiting = st.activeId ? 'Finish its move, or Skip on its card.' : computerToken ? `${noAction.slice(0, -1)}. Tap the table to hurry.` : st.drawn !== st.human ? noAction : `${yours}: tap a piece to give it its move.`;
     $('#hint').textContent = touchScreen() ? fingerHint(view.mode, fingerWaiting, foes()) : text;
   }
 

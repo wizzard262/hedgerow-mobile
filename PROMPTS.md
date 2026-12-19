@@ -2439,6 +2439,14 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Assumed (Claude): the older rule stays, that every move and shot is in the picture, so a piece that can go or shoot very far is still seen from further out. The computer's pieces and targets get the same zoom, as both sides are alike
 - Tests: two new checks, two changed; seen in a visible browser at phone size (the beach, Hedge country, the Winter War, Stalingrad, the river)
 
+## 399. Phone problems: the battle kept, shorter waits, bigger buttons, clear of the notch (v279)
+
+- Steve: look for any more mobile usability issues: cameras, timing, size and so on. Shown what was found, he picked all of it to fix
+- Found: a reload lost the battle; each computer go took 7 to 14 seconds; the phone could go to sleep in one; bar buttons 33 px and card buttons 36 px high; words down to 10.5 px, and the hint cut off on a small phone; the card and token under a notch; pieces sharing a field easy to miss; a hint that still said Skip was in a menu
+- Done: the battle is kept before every token, and New game offers ▶ Carry on, with its name and round. The screen stays awake during a battle. The pauses are about a third shorter, and a tap on the table (not on a piece or gun) while waiting skips them; shots and moves still finish. Everything pressed is at least 44 px, words at least 12 px, How to play and New game say Help and New on a small phone. The edges stay clear of a notch. A finger picks a piece still to go over one beside it that has moved. The hint says Skip is on the card
+- Assumed (Claude): a battle kept by an older version of the game is dropped, as its rules may differ; a reload part way through a go goes back to just before that token
+- Tests: five new checks, two changed; seen in a visible browser at three phone sizes, one with a notch
+
 ## Sessions
 
 | # | Date | Length | What we did |
@@ -2461,4 +2469,4 @@ How the game was made: each prompt, what was built, and the assumptions made.
 | 16 | 2026-12-15 | about an hour | Prompts 379–385: a whistle for a rally, a war cry for a charge; shorter tutorial words; words for taking cover and skipping, boots heard, one camera for both sides, no flashing city walls |
 | 17 | 2026-12-16 | about an hour | Prompts 386–389: the camera looks ahead of a piece and shows all its moves and shots; the bomber's line dragged and sent, the plane slowing over each piece; tokens home to the bar; the computer's MGs always in ambush after a move |
 | 18 | 2026-12-17/18 | about an hour | Prompts 390–397: every game starts on the whole board; a moved Finn keeps its colours; the computer's pick shows its card, with its orange ring; every card on its own side; Soviet helmets fixed; coins home over the bar; no arcs for the bomber; no frozen plane; plain gun arcs; the card folded with its buttons side by side; no line under a card's name, Rifles or SMG after a platoon's |
-| 19 | 2026-12-19 | about an hour | Prompt 398: closer on a picked piece, two thirds up the screen above its card; clear borders on the fields to go to; a look for more phone problems |
+| 19 | 2026-12-19 | about 2 hours | Prompts 398–399: closer on a picked piece, two thirds up the screen above its card; clear borders on the fields to go to. Prompt 399: the battle kept, shorter waits, bigger buttons, clear of the notch |

@@ -5,13 +5,22 @@ const Sim = (() => {
   // Seeded random numbers, so the same seed plays the same game
   function rng(seed) {
     let a = seed >>> 0;
-    return () => {
+    const next = () => {
       a = (a + 0x6D2B79F5) >>> 0;
       let t = a;
       t = Math.imul(t ^ (t >>> 15), t | 1);
       t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
+    // Where it has got to: a new one started from there gives the same numbers on (a battle kept, js/save.js)
+    next.place = () => a;
+    return next;
+  }
+  // A battle kept in the browser, played on: its dice from where they were, and its board the one in play
+  function carryOn(st, dice) {
+    st.rand = rng(dice);
+    currentMap = st.map;
+    walkTables.clear();
   }
 
   // ---------- The board ----------
@@ -4344,7 +4353,7 @@ const Sim = (() => {
   return {
     firesOnTheMove, canAmbush, actAmbush, canTakeCover, actTakeCover, bestMoveShoot, bomberHeading, bomberAims, bomberLine, bombNeed, bombWhy, bestBomberRun,
     isBunker, isCar, hurtsCars, trainCars, lineSideOf, moveTrains, inFrontOf, bunkerFace, shotOnTheMove, wrecksBeside, isRoad, featuresAt, walkDistance, fireSound, wreckAt, remove, computerSide, isRobot, piecesToAsk, takeCover, enemyOf, gunStats, diceShown, menDiceShown, bomberName, boatKind, armyOf, hedgeWord, inCourtyard, closeRangeOnly, isAtGun, isEmplaced, edgeKey, atCloseRange, closeCells, hailMaryCells,
-    newGame, roll, inside, tileType, hedge, at, unitById, isTank, isTeam, adjacent, sees, targets, chargeSpots, soundOf, facesItsShot, molotovNeed, movesThenAmbushes,
+    newGame, carryOn, roll, inside, tileType, hedge, at, unitById, isTank, isTeam, adjacent, sees, targets, chargeSpots, soundOf, facesItsShot, molotovNeed, movesThenAmbushes,
     rallyTargets, canAct, canReact, firepower, canCallFire, takesGoal, cannotWin, attackFailed, artilleryTarget, mortarTarget, holdsObjective, roundText, roomFor,
     goalLines, deArmyOf, gunTargets, hullMgTargets, canHullMg, actHullMg, actHoldMg, hullMgDice, traitLines, offersSkip,
     computerStep, answer, finishRound, startRound, drawToken, endComputerToken, activationOver, passToken, humanCanMove, endRound, canFire, actSkip, actSkipShot, skipSupport,

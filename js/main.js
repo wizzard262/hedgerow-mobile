@@ -11,9 +11,12 @@ window.Game = (() => {
   let shownMove = null;
   // ms after a token's piece has done its thing, yours or the computer's alike (Steve, 2026-12-15), before whenSeen asks
   // whether it is all over: time for the table to have started showing it
-  const TOKEN_SEEN = 700;
+  const TOKEN_SEEN = 470;
   // A computer's Move & shoot: true while the piece is on its way, its aim not shown yet (arriveThenAim)
   let aimHeld = false;
+  // ms between one token's go and the next being drawn
+  // (this and the other pauses cut by about a third, Steve 2026-12-19: three computer goes in a row took 30 seconds)
+  const BETWEEN = 270;
   const $ = s => document.querySelector(s);
   const board = $('#board');
 
@@ -22,6 +25,33 @@ window.Game = (() => {
   function later(fn, ms) {
     const game = gameNumber;
     setTimeout(() => { if (game === gameNumber) fn(); }, ms);
+  }
+
+  // A pause for you to see something, in the game in play: like later, but a tap on the table cuts it short (hurry)
+  const pauses = new Set();            // the pauses going on now: { due, timer, over }
+  function pause(fn, ms) {
+    const game = gameNumber;
+    const p = { due: performance.now() + ms };
+    p.over = () => {
+      pauses.delete(p);
+      if (game === gameNumber) fn();
+    };
+    p.timer = setTimeout(p.over, ms);
+    pauses.add(p);
+  }
+  // A tap on the table while there is nothing for you to do (Steve, 2026-12-19): every pause ends now, or once the shots
+  // in the air have landed. HURRY_GAP: ms for the table to start showing what has just happened, before it is looked at
+  const HURRY_GAP = 120;
+  function hurry() {
+    Board.seenEnough();
+    const soon = HURRY_GAP + Board.busyFor();
+    for (const p of pauses) {
+      const left = p.due - performance.now();
+      if (left <= soon) continue;
+      clearTimeout(p.timer);
+      p.due = performance.now() + soon;
+      p.timer = setTimeout(p.over, soon);
+    }
   }
 
   // Who plays each side: asked when the page opens and under New game, and remembered on this computer (see Sim.newGame)
@@ -43,10 +73,14 @@ window.Game = (() => {
 
   // A fresh table, with nothing moving yet
   function setTable(seed, mode, mapId) {
+    useGame(Sim.newGame(seed, mode, mapId, rules));
+  }
+  // A game put on the table, new or kept from before
+  function useGame(game) {
     gameNumber++;
     drawing = false; computerPicked = null; shownMove = null; resultWaiting = false; asking = false;
     Board.reset();
-    st = Sim.newGame(seed, mode, mapId, rules);
+    st = game;
     G.state = st;
     UI.closeMenu();
     UI.setState(st);
@@ -74,13 +108,54 @@ window.Game = (() => {
   // mode: who plays each side; left out, as now. mapId: one of MAPS; left out, as chosen
   function start(seed, mode, mapId) {
     setTable(seed, mode || st.mode, mapId || chosenMap);
+    Save.forget();                                                      // the battle kept from before is given up
+    keptWaiting = false;
     aimHeld = false;                                                    // no aim left waiting from the last game
     gameStarted = true;
+    keepAwake();
     Sim.startRound(st);
     changed();
     // The first round's tokens fly into the bag once the pieces are on the table
-    later(() => UI.returnTokens(() => later(drawNext, 400)), 700);
+    later(() => UI.returnTokens(() => pause(drawNext, BETWEEN)), 700);
   }
+
+  // ---------- A battle kept from before (phone version, Steve 2026-12-19: js/save.js) ----------
+
+  const VERSION = $('#ver').textContent;                                // a battle is only played on by the version that kept it
+  let keptWaiting = false;                                              // a battle kept is on the table, waiting for Carry on
+  // The battle kept put on the table, if there is one. True if there was
+  function layKeptBattle() {
+    const kept = Save.load(VERSION);
+    if (!kept) return false;
+    useGame(kept.game);
+    Tutorial.carryOn(kept.game, kept.lessons);
+    chosenMap = st.map.id;
+    keptWaiting = true;
+    return true;
+  }
+  // Carry on with it: its next token is drawn
+  function carryOn() {
+    keptWaiting = false;
+    gameStarted = true;
+    phoneScreen();
+    keepAwake();
+    changed();
+    pause(drawNext, BETWEEN);
+  }
+
+  // The screen kept on during a battle, where the browser can (Steve, 2026-12-19: the phone went to sleep during the
+  // computer's go). The browser lets go of it whenever the page is hidden, so it is asked again on coming back
+  let awake = null;
+  async function keepAwake() {
+    const fighting = gameStarted && !st.won && !st.lost;
+    if (!navigator.wakeLock || document.hidden || !fighting) return;
+    try { awake = await navigator.wakeLock.request('screen'); } catch (e) { /* not allowed (a low battery): as it was */ }
+  }
+  function letSleep() {
+    if (awake) awake.release();
+    awake = null;
+  }
+  document.addEventListener('visibilitychange', keepAwake);
 
   // The lit fields and red targets of what is picked, worked out afresh when the game has changed
   function freshView() {
@@ -112,7 +187,7 @@ window.Game = (() => {
       UI.update();
       Board.clearToken();
       // (a hand-to-hand fight still being shown on the table is seen to the end first)
-      later(() => whenSeen(() => { drawing = false; drawNext(); }), TOKEN_SEEN);
+      pause(() => whenSeen(() => { drawing = false; drawNext(); }), TOKEN_SEEN);
     }
   }
 
@@ -290,7 +365,7 @@ window.Game = (() => {
   // arrived and seen there, the words on the table read. Then do `next`. The same for your tokens and the computer's
   function whenSeen(next) {
     const left = Math.max(Board.busyFor(), Board.diceLeft(), Board.moveLeft(), Board.wordsLeft());
-    if (left > 0) { later(() => whenSeen(next), left + 50); return; }
+    if (left > 0) { pause(() => whenSeen(next), left + 50); return; }
     next();
   }
 
@@ -328,9 +403,11 @@ window.Game = (() => {
     // roll can be read
     // (and a piece on its way gets there first, and any words are read)
     const flying = Math.max(Board.busyFor(), Board.diceLeft(), Board.moveLeft(), Board.wordsLeft());
-    if (flying > 0) { later(drawNext, flying + 150); return; }
+    if (flying > 0) { pause(drawNext, flying + 100); return; }
     // Basic training: a lesson being read holds the next token until "Got it"
     if (Tutorial.holds()) { later(drawNext, 300); return; }
+    // Nothing moving and nobody asked: the battle kept as it stands, in case the page is shut
+    if (gameStarted) Save.keep(st, VERSION, Tutorial.place());
     const side = Sim.drawToken(st);
     if (!side) return nextRound();
     // Every token drawn: the camera right out to the whole board (Steve, 2026-12-12)
@@ -342,7 +419,7 @@ window.Game = (() => {
     UI.flyToken(side, () => {
       if (Sim.isRobot(st, side)) return chooseComputer();
       // No American piece able to move on it: the token is used up
-      if (!Sim.humanCanMove(st)) { Sim.passToken(st); Board.clearToken(); changed(); later(drawNext, 600); return; }
+      if (!Sim.humanCanMove(st)) { Sim.passToken(st); Board.clearToken(); changed(); pause(drawNext, BETWEEN); return; }
       changed();
     });
   }
@@ -357,7 +434,7 @@ window.Game = (() => {
     // The whole board, to see them all go
     Board.wholeBoard();
     // Every piece's token flies back into the bag (Steve), then the first is drawn
-    UI.returnTokens(() => later(drawNext, 400));
+    UI.returnTokens(() => pause(drawNext, BETWEEN));
   }
 
   // Pass on an American token (no button for it now, Steve: each piece has Skip turn; the screenshot tool still uses it)
@@ -368,13 +445,13 @@ window.Game = (() => {
     Sim.passToken(st);
     Board.clearToken();
     changed();
-    later(drawNext, 400);
+    pause(drawNext, BETWEEN);
   }
 
   // The computer picks its German piece as you would (Steve): the pick-up sound and the ring round it, then a moment
   // later it moves (its moving sounds are the same as yours: men running, tanks driving)
   // (and, as yours show when picked, where it could go: Steve)
-  const COMPUTER_PICK_PAUSE = 1300;
+  const COMPUTER_PICK_PAUSE = 870;
   let computerPicked = null;           // the German piece picked, until it moves: its moves show on the table
   function chooseComputer() {
     const move = st.computer && st.computer.move;
@@ -389,7 +466,7 @@ window.Game = (() => {
     // The dice of the last attack go once the next piece is chosen (Steve), theirs as yours
     Board.clearDice();
     changed();
-    later(runComputer, COMPUTER_PICK_PAUSE);
+    pause(runComputer, COMPUTER_PICK_PAUSE);
   }
 
   // The computer's pick on the card, as a pick of yours is: the piece's card, or its gun's (mortars, artillery, bomber)
@@ -410,7 +487,7 @@ window.Game = (() => {
 
   // The German piece moves; before it fires, its targets show as yours do (Steve), then if it fires on a piece that
   // could take cover, ask first
-  const COMPUTER_AIM_SHOWN = 1400;
+  const COMPUTER_AIM_SHOWN = 930;
   function runComputer() {
     // The piece it picked, and where it stood, to follow it if it moves
     const picked = computerPicked ? Sim.unitById(st, computerPicked) : null;
@@ -423,7 +500,7 @@ window.Game = (() => {
     if (r.aim && r.aim.moving) return arriveThenAim(r.aim);
     if (r.aim) {
       changed();
-      later(runComputer, COMPUTER_AIM_SHOWN + Board.busyFor());
+      pause(runComputer, COMPUTER_AIM_SHOWN + Board.busyFor());
       return;
     }
     if (r.ask) return ask(r.ask);
@@ -435,7 +512,7 @@ window.Game = (() => {
     followIfMoved(picked, stoodAt);
     // The Germans' move wiped one side out: the game is over
     if (st.won || st.lost) return showResult();
-    later(() => whenSeen(() => { shownMove = null; redraw(); Board.clearToken(); later(drawNext, 400); }), TOKEN_SEEN);
+    pause(() => whenSeen(() => { shownMove = null; redraw(); Board.clearToken(); pause(drawNext, BETWEEN); }), TOKEN_SEEN);
   }
 
   // A piece of yours under fire: Stand fast or Take cover, in a word bubble by it (Steve: no dialog)
@@ -462,6 +539,7 @@ window.Game = (() => {
     // Called once for the end, however many ways it is reached
     if (resultWaiting) return;
     resultWaiting = true;
+    Save.forget();                                                      // it is over: nothing to carry on
     // Paris taken (Steve): fireworks over the Eiffel Tower, and the message waits a few seconds more so they can be seen
     const liberated = parisLiberated();
     const wait = () => Board.settledIn() + RESULT_PAUSE + (liberated ? FIREWORKS_FIRST : 0);
@@ -511,6 +589,7 @@ window.Game = (() => {
   // battle to play next lit, and the same commanders
   function openResult() {
     resultWaiting = false;
+    letSleep();
     const twoAlike = st.mode === 'both' || st.mode === 'none';
     const ending = parisLiberated() ? PARIS_LIBERATED : st.evac ? evacEnding() : twoAlike ? plainEnding() : st.mode === 'de' ? germanEnding() : americanEnding();
     $('#result-title').textContent = ending.title;
@@ -594,8 +673,15 @@ window.Game = (() => {
     if (st.mode === 'none') {
       const piece = Board.pieceUnder(st, e.clientX, e.clientY);
       if (piece) { Sound.play('select'); Board.bounce(piece); UI.inspect(piece); changed(); return; }
-      // Or any gun off the board, either side's; or nothing: the card goes (Steve, 2026-12-12)
-      if (!lookAtGun('us', e) && !lookAtGun('de', e)) letGo();
+      // Or any gun off the board, either side's; or nothing: the wait is cut short (Steve, 2026-12-19)
+      if (!lookAtGun('us', e) && !lookAtGun('de', e)) hurry();
+      return;
+    }
+    // Nothing for you to do yet (the computer's go, or a go still being shown): a tap on no piece or gun cuts the wait
+    // short (Steve, 2026-12-19)
+    const watching = !!st.computer || !st.drawn || drawing;
+    if (watching && !st.won && !st.lost && !Board.pieceUnder(st, e.clientX, e.clientY)) {
+      if (!lookAtGun('us', e) && !lookAtGun('de', e)) hurry();
       return;
     }
     // (one tap does an order, Steve 2026-12-12: no tapping twice to move)
@@ -676,13 +762,20 @@ window.Game = (() => {
   // How close to a cross-hair, in pixels, a click must be to shoot rather than charge into that field (Steve)
   const AIM_EXACT = 26;
 
+  // Your piece at a click: the one under it; for a finger, less sure of its aim, one still to go near by counts too
+  function pieceTapped(clicked) {
+    const under = Board.pieceAt(st, clicked.x, clicked.y, st.human);
+    if (fingers.lastKind() !== 'touch') return under;
+    const ready = st.units.filter(u => u.side === st.human && u.x !== null && Sim.canAct(st, u));
+    return Touch.pieceMeant(clicked, under, ready, Board.pieceScreen);
+  }
   // A click on a field: the chosen piece's action there, or the piece under the pointer chosen
   function clickOnField(f, clicked) {
     // The piece picked before, and where it stood, to follow it if this moves it
     const chosen = UI.selected();
     const stoodAt = chosen ? { x: chosen.x, y: chosen.y } : null;
     // The one piece under the pointer (the nearest in the field if the click misses the models)
-    const mine = UI.clickField(f.x, f.y, Board.pieceAt(st, clicked.x, clicked.y, st.human), f.side);
+    const mine = UI.clickField(f.x, f.y, pieceTapped(clicked), f.side);
     changed();
     // Your piece moved (Steve, 2026-12-13): the camera goes with it
     followIfMoved(chosen, stoodAt);
@@ -707,13 +800,13 @@ window.Game = (() => {
     const mover = Sim.unitById(st, shot.shooter);                       // the piece moving (already there in the rules)
     changed();                                                          // the move plays on the table
     if (mover.x !== null) Board.followPiece(mover.id);                 // the camera goes with it, field by field
-    later(() => whenSeen(showHeldAim), TOKEN_SEEN);                     // until it is there (and any ambush shown)
+    pause(() => whenSeen(showHeldAim), TOKEN_SEEN);                     // until it is there (and any ambush shown)
   }
   // The piece is there: its aim shows, the camera goes to the target (frameAim), then it fires
   function showHeldAim() {
     aimHeld = false;                                                    // the aim is shown now
     changed();                                                          // draws it, and frames the target
-    later(runComputer, COMPUTER_AIM_SHOWN + Board.busyFor());           // a moment to see it, then the shot
+    pause(runComputer, COMPUTER_AIM_SHOWN + Board.busyFor());           // a moment to see it, then the shot
   }
 
   // A piece that has just moved to another field (Steve, 2026-12-13: "when a piece moves we must follow it"): the
@@ -1123,7 +1216,11 @@ window.Game = (() => {
   function askSide(ended = false) {
     $('#result').hidden = ended !== true;
     lightPlayers();
-    $('#newgame [data-close]').hidden = !gameStarted;
+    // Back to the battle on the table; or one kept from before, named, to carry on with (Steve, 2026-12-19)
+    const back = $('#newgame [data-close]');
+    back.hidden = !gameStarted && !keptWaiting;
+    back.classList.toggle('carry-on', keptWaiting);
+    back.textContent = keptWaiting ? `▶ Carry on: ${st.map.name}, round ${st.turn}` : '✕ Back to the table';
     $('#newgame').hidden = false;
     lightLevel(true);
   }
@@ -1150,7 +1247,10 @@ window.Game = (() => {
     rememberMap(chosenMap);
     start(undefined, mode);
   }
-  $('#newgame [data-close]').onclick = () => { $('#newgame').hidden = true; };
+  $('#newgame [data-close]').onclick = () => {
+    $('#newgame').hidden = true;
+    if (keptWaiting) carryOn();
+  };
   window.addEventListener('resize', fit);
 
   // ---------- Start ----------
@@ -1160,7 +1260,8 @@ window.Game = (() => {
   gfxLabel();                                                           // the tier Board picked (or the one remembered)
   UI.init(changed, sendBomber);
   // The table waits behind the question (Steve: the game starts by asking which side)
-  setTable(undefined, rememberedMode(), chosenMap);
+  // (or the battle kept from before, ready to carry on with)
+  if (!layKeptBattle()) setTable(undefined, rememberedMode(), chosenMap);
   changed();
   askSide();
   fit();
