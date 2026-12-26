@@ -14,7 +14,7 @@ All free to use. The clips were cut, mixed to mono, resampled to 48 kHz and leve
 | boom1 | Explosion-LS100155.ogg, by Fg2 | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Explosion-LS100155.ogg) | Public domain |
 | boom2 | Explosion 10.ogg, by tcpp | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Explosion_10.ogg) | Public domain |
 | pieceUp | Picking up a piece | Steve's own Future City Battle | Steve's own |
-| tracks | "Tank track ratteling" (197409), by user u_3rdmeaw7un, used as it came (48 kHz mono, about 5 seconds, looped) | From Steve's Desktop; the file name looks like a Pixabay download (not checked) | Pixabay Content License if so (free to use, no credit needed) |
+| tracks | "Tank track ratteling" (197409), by user u_3rdmeaw7un, used as it came (48 kHz mono, about 5 seconds, looped) | [Pixabay](https://pixabay.com/), confirmed 2026-12-26: Windows recorded the download address on Steve's original, and it is the same file | Pixabay Content License (free to use, no credit needed) |
 | step1, step2 | gravel.ogg, two steps | "Different steps on wood, stone, leaves, gravel and mud", via [OpenGameArt](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) | CC0 |
 | step3 | stone01.ogg | The same set | CC0 |
 | whistle | "referee-whistle-blow-gymnasium" (218318) by splicesound, its blast cut short then long, with a little echo | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:218318_splicesound_referee-whistle-blow-gymnasium.wav) | CC0 |
