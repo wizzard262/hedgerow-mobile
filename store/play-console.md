@@ -8,15 +8,14 @@ The listing's own words and pictures are in [listing.md](listing.md). If a quest
 - Internal testing: 1.0 (version code 1) is out to the tester list **Me**. Testers join at https://play.google.com/apps/internaltest/4701349703519202196
 - Until Google has reviewed the app, testers see it as "com.harriercarrier.bocagetactics (unreviewed)"
 - Store listing: words, icon, banner, 24 screenshots and trailer saved as a draft; nothing sent for review
-- Saved, not sent for review: category Strategy, and 7 of the 10 forms below (ads, advertising ID, sign in, target age 13+, government, finance, health)
-- Data safety: filled in and saved as a draft; it needs the privacy policy link to finish
-- Still to do before production: the privacy page live and its link in the form; the content rating (needs a contact email and Steve's yes to IARC's terms); the public contact email in store settings
+- Saved, not sent for review: category Strategy, and 9 of the 10 forms below (all but the content rating). The privacy page is live
+- Still to do before production: the content rating (needs a contact email and Steve's yes to IARC's terms); the public contact email in store settings
 
 ## App content (only needed before production, not for internal testing)
 
 | Form | Answer |
 |---|---|
-| Privacy policy | https://www.harriercarrier.com/bocage-tactics-privacy.html (made in the website repo; push it first) |
+| Privacy policy | https://www.harriercarrier.com/bocage-tactics-privacy.html (live since 2026-12-26) |
 | App access | All of it works without signing in |
 | Ads | No ads |
 | Advertising ID | Not used |

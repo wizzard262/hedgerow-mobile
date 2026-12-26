@@ -8,7 +8,7 @@ The forms (content rating, data safety and the rest), the release and the YouTub
 | App name (max 30) | Bocage Tactics: WW2 1944 (Steve picked, 2026-12-26: plain Hedgerow is taken on Play, and The Last Hedgerow: WW2 TD is close. In the app the game is called Bocage Tactics; on the web it is still Hedgerow) |
 | Category | Game → Strategy |
 | Price | Free, no ads, no in-app purchases |
-| Privacy policy | https://www.harriercarrier.com/bocage-tactics-privacy.html (made, not live yet) |
+| Privacy policy | https://www.harriercarrier.com/bocage-tactics-privacy.html (live) |
 | Website | https://www.harriercarrier.com/ |
 | App icon | `icon-512.png` |
 | Feature graphic | `feature-graphic.png` (1024 x 500) |
