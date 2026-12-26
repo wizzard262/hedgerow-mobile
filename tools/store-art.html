@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Store art</title>
+<style> html, body { margin: 0; height: 100%; overflow: hidden; background: #000; } canvas { display: block; } </style>
+</head>
+<body>
+<script src="../js/three.min.js"></script>
+<script src="../js/models.js"></script>
+<script>
+// The Google Play icon and banner's picture: the game's own models close up, at sunset. ?icon, ?banner or ?tall.
+// tools/make-store-art.js takes the pictures; tools/make-icons.py cuts the icons and writes the name on the banner
+const T = THREE;
+const asked = new URLSearchParams(location.search);
+const banner = asked.has('banner');
+const tall = asked.has('tall');         // behind the upright video: the tank low down, sky above
+const TANKS = 1.6;                     // the tanks' scale on the table (board3d.js)
+
+const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.outputEncoding = T.sRGBEncoding;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFSoftShadowMap;
+document.body.append(renderer.domElement);
+
+// The sky: a glow low down, dusk above
+const sky = document.createElement('canvas');
+sky.width = 8; sky.height = 512;
+const paint = sky.getContext('2d');
+const glow = paint.createLinearGradient(0, 0, 0, 512);
+for (const [at, colour] of [[0, '#35518a'], [0.2, '#b9705a'], [0.36, '#ff9a3c'], [0.46, '#ffe08a'], [1, '#ffe8b0']]) glow.addColorStop(at, colour);
+paint.fillStyle = glow; paint.fillRect(0, 0, 8, 512);
+const scene = new T.Scene();
+scene.background = new T.CanvasTexture(sky);
+scene.background.encoding = T.sRGBEncoding;
+scene.fog = new T.Fog('#f0a860', 4, 11);
+
+// The light: warm from the left and front, cool from above
+scene.add(new T.HemisphereLight(0xcfdcff, 0x5a4a30, 0.75));
+const sun = new T.DirectionalLight(0xffdcae, 1.5);
+sun.position.set(-3, 3.2, 4);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.bias = -0.0005;
+Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 0.5, far: 20 });
+scene.add(sun);
+Models.materials();
+
+// Puts a model on the grass
+function put(model, x, z, turn = 0, scale = 1) {
+  model.scale.multiplyScalar(scale);
+  model.position.set(x, 0, z);
+  model.rotation.y = turn;
+  model.traverse(part => { if (part.isMesh) { part.castShadow = true; part.receiveShadow = true; } });
+  scene.add(model);
+  return model;
+}
+
+// Fields all round, and hedges behind
+for (let x = -5; x <= 6; x++) for (let z = -7; z <= 2; z++) put(Models.field('field', false, 4), x + 0.5, z + 0.5);
+for (let x = -5; x <= 5; x++) {
+  put(Models.hedge(1, x + 9), x + 0.5, -0.62, 0, 1.7);
+  put(Models.hedge(1, x + 29), x + 0.5, -2.6, 0, 2.2);
+}
+
+const camera = new T.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 60);
+if (banner) {
+  // A Sherman and a Panther either side of a field, with riflemen between them, room for the name in the sky
+  put(Models.sherman(Models.M.olive, true, 'B'), -0.72, 0.28, -0.35, TANKS);
+  put(Models.panther('B'), 1.05, 0.0, 3.55, TANKS);
+  put(Models.squad('us'), -0.12, 0.62, 0.2, 1.5);
+  put(Models.captain('us'), -0.3, 0.86, 0.2, 1.5);
+  put(Models.squad('us'), -0.92, 0.95, 0.1, 1.5);
+  camera.position.set(0.12, 0.5, 3.1);
+  camera.lookAt(0.12, 0.33, 0);
+} else {
+  // One Sherman, its nose and gun to the front
+  put(Models.sherman(Models.M.olive, false, 'B'), 0.5, 0.3, -0.95, TANKS);
+  camera.position.set(0.56, 0.3, 1.75);
+  camera.lookAt(0.56, 0.16, 0.3);
+  if (tall) {
+    // Further back and looking up, so the tank stands in the bottom third
+    camera.position.set(0.52, 0.34, 3.5);
+    camera.lookAt(0.52, 0.72, 0.3);
+  }
+}
+renderer.setSize(innerWidth, innerHeight);
+renderer.render(scene, camera);
+document.title = 'ready';
+</script>
+</body>
+</html>

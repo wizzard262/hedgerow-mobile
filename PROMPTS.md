@@ -2447,6 +2447,14 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Assumed (Claude): a battle kept by an older version of the game is dropped, as its rules may differ; a reload part way through a go goes back to just before that token
 - Tests: five new checks, two changed; seen in a visible browser at three phone sizes, one with a notch
 
+## 400. Google Play and YouTube: Bocage Tactics (v280)
+
+- Steve: do the same for mobile Hedgerow as for the robot game: a YouTube playlist of videos, and an internal testing app on Google Play with all its icons. Asked about the name, as plain Hedgerow is taken there: Bocage Tactics: WW2 1944
+- Done: the Android app in `android/` (a full-screen page over this repo's own files; no permissions, never goes online). three.js and the typewriter lettering now come with the game, so it needs no internet. In the app the game is called Bocage Tactics and has no Prompts link; on the web it is still Hedgerow. On a small tablet (901 to 1180 px wide) the bar at the bottom ran off the right: it fits now
+- Store pictures, icon, banner, trailer, short and a Kursk video, all from the game itself: `store/`, made by `tools/make-*.js` and `.py`, filmed with a pretend clock (`tools/film-kit.js`, `film-page.js`) so every take is the same
+- Assumed (Claude): 13 and over, videos not made for kids, as it is a war game; the app keeps the screen on all the time
+- Tests: three new checks, 352 pass; the release build tried on the emulator with the internet off: a battle started, the app shut, and Carry on offered it again
+
 ## Sessions
 
 | # | Date | Length | What we did |
@@ -2470,3 +2478,4 @@ How the game was made: each prompt, what was built, and the assumptions made.
 | 17 | 2026-12-16 | about an hour | Prompts 386–389: the camera looks ahead of a piece and shows all its moves and shots; the bomber's line dragged and sent, the plane slowing over each piece; tokens home to the bar; the computer's MGs always in ambush after a move |
 | 18 | 2026-12-17/18 | about an hour | Prompts 390–397: every game starts on the whole board; a moved Finn keeps its colours; the computer's pick shows its card, with its orange ring; every card on its own side; Soviet helmets fixed; coins home over the bar; no arcs for the bomber; no frozen plane; plain gun arcs; the card folded with its buttons side by side; no line under a card's name, Rifles or SMG after a platoon's |
 | 19 | 2026-12-19 | about 2 hours | Prompts 398–399: closer on a picked piece, two thirds up the screen above its card; clear borders on the fields to go to. Prompt 399: the battle kept, shorter waits, bigger buttons, clear of the notch |
+| 20 | 2026-12-26 | about an hour | Prompt 400: the Google Play app, Bocage Tactics, with its store pictures and videos |

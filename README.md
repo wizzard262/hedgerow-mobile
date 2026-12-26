@@ -29,3 +29,7 @@ python -m http.server 8768
 ```
 
 Then go to http://localhost:8768/. Tests: `node tools/test.js`. The full design history is in `PROMPTS.md`, also shown in the game as a page (the Prompts link beside the version).
+
+## The Google Play app
+
+**Bocage Tactics: WW2 1944** is this game as an Android app: `android/` (build with `android/build-release.ps1`), its store page in `store/`.

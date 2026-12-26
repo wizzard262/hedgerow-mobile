@@ -20,9 +20,21 @@
     location.replace('phone.html' + location.search + location.hash);
   })();
 </script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Special+Elite&display=swap" rel="stylesheet">
+<script>
+  // In the Google Play app (android/), or with ?app in the address to see it so (the store pictures and videos): marks
+  // the page, so the app shows its store name, Bocage Tactics, and no Prompts link
+  (function markApp() {
+    const fromApp = location.hostname === 'appassets.androidplatform.net';
+    const asked = new URLSearchParams(location.search).has('app');
+    if (fromApp || asked) document.documentElement.classList.add('in-app');
+  })();
+</script>
 <style>
+  /* The typewriter lettering, kept with the game so it works offline (Apache licence, see assets/fonts/CREDITS.md) */
+  @font-face { font-family: "Special Elite"; src: url("assets/fonts/special-elite.woff2") format("woff2"); font-display: swap; }
+  /* The game's name: Hedgerow on the web, Bocage Tactics in the Google Play app (Steve, 2026-12-26) */
+  .name-app, .in-app .name-web, .in-app #prompts-link { display: none; }
+  .in-app .name-app { display: inline; }
   :root { --bg: #1f1b15; --panel: #2c261e; --panel2: #352e24; --ink: #efe6cf; --muted: #b5a98f; --line: #4a3f30;
           --accent: #d9b45a; --us: #7d9bc4; --de: #c48a7d; --good: #9fcf8a; --bad: #e0705f; --warn: #e6c95a; }
   * { box-sizing: border-box; }
@@ -211,6 +223,21 @@
   }
 
   /* (a phone held sideways is narrow too, but keeps the board beside a slim bar: see the phone layout below) */
+  /* A small tablet held sideways (seen making the store pictures, 2026-12-26): the bar ran off the right, hiding the
+     round. A narrower card and smaller tokens, so it all fits */
+  @media (min-width: 901px) and (max-width: 1180px) and (min-height: 521px) {
+    #panel { gap: 8px; padding: 8px; }
+    #card, #card.with-pic { flex-basis: 220px; min-width: 200px; grid-template-columns: minmax(0, 1fr) auto; }
+    #card > .pic { display: none; }
+    #card.with-pic > :not(#actions):not(.pic) { grid-column: 1; }
+    #card.with-pic #actions { grid-column: 2; }
+    #hint { width: 110px; }
+    #bagbox { gap: 8px; }
+    #bag-timer { display: none; }
+    .bagside { grid-template-columns: repeat(4, 17px); grid-auto-rows: 17px; gap: 3px; }
+    #bagbox .tok { width: 17px; height: 17px; }
+    #round { font-size: 20px; }
+  }
   @media (max-width: 900px) and (min-height: 521px) {
     body { flex-direction: column; overflow: auto; }
     #panel { flex: none; height: auto; flex-direction: column; border-top: 0; border-bottom: 1px solid var(--line); }
@@ -362,7 +389,7 @@
 <aside id="panel">
   <div class="brand">
   <div class="top">
-    <h1>HEDGEROW <span id="ver" style="font-size:11px;color:var(--muted);letter-spacing:0">v279</span> <a id="prompts-link" href="prompts.html" target="_blank" rel="noopener" title="How the game was made, prompt by prompt">Prompts</a></h1>
+    <h1><span class="name-web">HEDGEROW</span><span class="name-app">BOCAGE TACTICS</span> <span id="ver" style="font-size:11px;color:var(--muted);letter-spacing:0">v280</span> <a id="prompts-link" href="prompts.html" target="_blank" rel="noopener" title="How the game was made, prompt by prompt">Prompts</a></h1>
     <div class="links"><button id="gfx-btn" title="Graphics: Fast for slower computers, or Detailed. Click to swap">⚡ Fast</button><button id="sound-btn" title="Sound on or off">🔊</button><button id="help-btn" data-short="Help">How to play</button><button id="new-btn" data-short="New">New game</button></div>
   </div>
   <div id="clock"></div>
@@ -402,7 +429,7 @@
 
 <div class="modal" id="help" hidden>
   <div class="card">
-    <h2>Hedgerow <span class="help-tabs"><button data-tab="rules" class="on">How to play</button><button data-tab="details">Seeing, cover and dice</button><button data-tab="battles">The battles</button></span></h2>
+    <h2><span class="name-web">Hedgerow</span><span class="name-app">Bocage Tactics</span> <span class="help-tabs"><button data-tab="rules" class="on">How to play</button><button data-tab="details">Seeing, cover and dice</button><button data-tab="battles">The battles</button></span></h2>
     <div class="help-tab" data-tab="rules">
     <ul>
       <li>🎯 <b>Goal</b><ul>
@@ -626,21 +653,21 @@
   </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/data.js?v=279"></script>
-<script src="js/sim.js?v=279"></script>
-<script src="js/save.js?v=279"></script>
-<script src="js/sound.js?v=279"></script>
-<script src="js/models.js?v=279"></script>
-<script src="js/fire.js?v=279"></script>
-<script src="js/chute.js?v=279"></script>
-<script src="js/labels.js?v=279"></script>
-<script src="js/scenery.js?v=279"></script>
-<script src="js/hud.js?v=279"></script>
-<script src="js/board3d.js?v=279"></script>
-<script src="js/ui.js?v=279"></script>
-<script src="js/tutorial.js?v=279"></script>
-<script src="js/touch.js?v=279"></script>
-<script src="js/main.js?v=279"></script>
+<script src="js/three.min.js"></script>
+<script src="js/data.js?v=280"></script>
+<script src="js/sim.js?v=280"></script>
+<script src="js/save.js?v=280"></script>
+<script src="js/sound.js?v=280"></script>
+<script src="js/models.js?v=280"></script>
+<script src="js/fire.js?v=280"></script>
+<script src="js/chute.js?v=280"></script>
+<script src="js/labels.js?v=280"></script>
+<script src="js/scenery.js?v=280"></script>
+<script src="js/hud.js?v=280"></script>
+<script src="js/board3d.js?v=280"></script>
+<script src="js/ui.js?v=280"></script>
+<script src="js/tutorial.js?v=280"></script>
+<script src="js/touch.js?v=280"></script>
+<script src="js/main.js?v=280"></script>
 </body>
 </html>

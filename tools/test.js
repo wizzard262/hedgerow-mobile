@@ -6890,5 +6890,55 @@ check('2026-12-19: on a phone every button is at least 44 px, no words under 12 
   for (const edge of ['left', 'right', 'bottom']) assert(phone.includes(`env(safe-area-inset-${edge}, 0px)`), `the ${edge} edge can sit under a notch`);
 });
 
+// ---------- The Google Play app and its store page (2026-12-26) ----------
+
+const ROOT = path.join(__dirname, '..');
+const STORE = path.join(ROOT, 'store');
+
+check('2026-12-26: the game needs nothing from the internet, and the app serves every kind of file it has', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert(!/(src|href)="https?:/.test(html) && !/url\(["']?https?:/.test(html), 'the page fetches something from outside');
+  assert(fs.existsSync(path.join(ROOT, 'js', 'three.min.js')) && fs.existsSync(path.join(ROOT, 'assets', 'fonts', 'special-elite.woff2')), 'three.js or the lettering is missing');
+  // Every kind of file put in the app has its type in GameFiles.cs
+  const files = fs.readFileSync(path.join(ROOT, 'android', 'GameFiles.cs'), 'utf8');
+  for (const ending of ['.html', '.js', '.mp3', '.jpg', '.woff2']) assert(files.includes(`{ "${ending}", `), `the app doesn't know ${ending} files`);
+});
+
+check('2026-12-26: the app says Bocage Tactics and has no Prompts link; the web page still says Hedgerow', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert(html.includes("location.hostname === 'appassets.androidplatform.net'"), 'the page cannot tell it is in the app');
+  assert(html.includes('.name-app, .in-app .name-web, .in-app #prompts-link { display: none; }'), 'the wrong name or the Prompts link shows');
+  assert(html.split('<span class="name-web">').length === 3 && html.split('<span class="name-app">').length === 3, 'a name is missing');
+});
+
+check('2026-12-26: the store pictures, words and videos are all there and fit what Google Play allows', () => {
+  // A PNG's width and height, from its header
+  const sizeOf = name => {
+    const bytes = fs.readFileSync(path.join(STORE, name));
+    return bytes.readUInt32BE(16) + 'x' + bytes.readUInt32BE(20);
+  };
+  assert(sizeOf('icon-512.png') === '512x512' && sizeOf('feature-graphic.png') === '1024x500', 'the icon or banner is the wrong size');
+  // For each kind of screen: eight pictures, one size, each under 8 MB
+  for (const [screen, size] of [['phone', '1920x1080'], ['tablet7', '1920x1080'], ['tablet10', '2560x1440']]) {
+    for (let n = 1; n <= 8; n++) {
+      const name = `${screen}-${n}.png`;
+      assert(sizeOf(name) === size, `${name} is ${sizeOf(name)}`);
+      assert(fs.statSync(path.join(STORE, name)).size < 8 * 1024 * 1024, `${name} is over 8 MB`);
+    }
+  }
+  // The words under a heading, up to the next one
+  const listing = fs.readFileSync(path.join(STORE, 'listing.md'), 'utf8');
+  const under = heading => {
+    const after = listing.split('## ' + heading)[1];
+    return after.slice(after.indexOf('\n')).split('\n## ')[0].trim();
+  };
+  const name = listing.match(/App name \(max 30\) \| ([^(|]+)/)[1].trim();
+  assert(name.length <= 30 && under('Short description').length <= 80 && under('Full description').length <= 4000, 'some words are too long');
+  for (const video of ['trailer', 'short', 'kursk-gameplay']) {
+    const bytes = fs.statSync(path.join(STORE, 'videos', `bocage-tactics-${video}.mp4`)).size;
+    assert(bytes > 1e6 && bytes < 100e6, `${video} is empty, or too big for GitHub`);
+  }
+});
+
 console.log(failed ? `\n${failed} failed` : '\nall passed');
 process.exit(failed ? 1 : 0);
