@@ -15,7 +15,7 @@ The forms (content rating, data safety and the rest), the release and the YouTub
 | Phone screenshots | `phone-1.png` to `phone-8.png` (1920 x 1080) |
 | 7-inch tablet screenshots | `tablet7-1.png` to `tablet7-8.png` (1920 x 1080) |
 | 10-inch tablet screenshots | `tablet10-1.png` to `tablet10-8.png` (2560 x 1440) |
-| Preview video | `videos/bocage-tactics-trailer.mp4`: its YouTube address goes in the listing |
+| Preview video | `videos/bocage-tactics-trailer.mp4`: https://www.youtube.com/watch?v=zUuASRcK9N8 in the listing |
 
 ## Short description (max 80)
 

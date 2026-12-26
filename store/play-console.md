@@ -2,6 +2,14 @@
 
 The listing's own words and pictures are in [listing.md](listing.md). If a question isn't here, the facts to answer from are "no data leaves the phone, no permissions, no ads, no purchases, no accounts, no chat, no links".
 
+## Where it stands (2026-12-26)
+
+- App made in Play Console: app ID `4973313325239812687`, package `com.harriercarrier.bocagetactics`
+- Internal testing: 1.0 (version code 1) is out to the tester list **Me**. Testers join at https://play.google.com/apps/internaltest/4701349703519202196
+- Until Google has reviewed the app, testers see it as "com.harriercarrier.bocagetactics (unreviewed)"
+- Store listing: words, icon, banner, 24 screenshots and trailer saved as a draft; nothing sent for review
+- Still to do before production: the privacy page live, store settings (category, contact), the forms below, the tank-track licence
+
 ## App content (only needed before production, not for internal testing)
 
 | Form | Answer |
@@ -42,6 +50,11 @@ Before production: check where the tank-track sound (`assets/audio/tracks.mp3`) 
 ## YouTube
 
 On the **harrier carrier** channel, in their own playlist, Unlisted until the game is out, then Public. Not made for kids (a war game; matches 13 and over).
+
+- Playlist: https://www.youtube.com/playlist?list=PLfwa2ZD0zDSY
+- Trailer: https://youtu.be/zUuASRcK9N8
+- Short: https://youtube.com/shorts/Di9abwghoDg
+- Kursk: https://youtu.be/O_ZwE8ReRGM
 
 Playlist title:
 
