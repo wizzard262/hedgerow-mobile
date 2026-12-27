@@ -2202,7 +2202,7 @@ const Models = (() => {
     const g = new T.Group();
     if (!M.craft) { M.craft = mat('#5d6660', 0.7, 0.3); M.craftDark = mat('#3a403c', 0.8, 0.2); }
     // (wide enough for a team in the outer places: its base stuck through the side, 2026-12-27)
-    const long = 0.84, wide = 0.86, tall = 0.075;
+    const long = 0.84, wide = 0.95, tall = 0.075;
     // The deck, and the ramp below: drawn over the water but under everything else, hiding nothing (Steve, 2026-12-27:
     // they cut into the bases of the pieces aboard, which stand on the table's level). Kept out of the merged mesh for that
     const underfoot = part => {
