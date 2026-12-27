@@ -331,13 +331,11 @@ window.Game = (() => {
       if (menuAfterGlide && !Board.gliding()) { menuAfterGlide = false; menuToPiece(); }
       // (phone version) The card while something is picked
       document.body.classList.toggle('picked', !!(UI.selected() || UI.chosenGun()));
-      // Every new pick's card starts folded, its facts hidden until tapped (Steve, 2026-12-18)
-      foldCardOnNewPick();
       // The card at the bottom of the screen (Steve, 2026-12-12)
       const pickedNow = UI.selected();
       const pickedSide = pickedNow ? pickedNow.side : UI.chosenGun() ? UI.view.supportSide || st.human : null;
-      // The card in the bottom corner of the side of the screen whose piece or gun it is, whoever picked it (Steve,
-      // 2026-12-18): the left player's bottom left, the right player's (the computer's) bottom right
+      // The card right across the bottom (Steve, 2026-12-27), its bright edge on the side of the screen whose piece or gun
+      // it is, whoever picked it: the left player's on the left, the right player's (the computer's) on the right
       const cardSide = pickedSide && Board.screenSideOf(pickedSide);
       if (pickedSide) document.body.classList.toggle('card-right', cardSide === 'right');
       // Red score bubbles just put on the table: the menu and the hover box move off any they cover (Steve, 2026-11-24)
@@ -451,7 +449,9 @@ window.Game = (() => {
   // The computer picks its German piece as you would (Steve): the pick-up sound and the ring round it, then a moment
   // later it moves (its moving sounds are the same as yours: men running, tanks driving)
   // (and, as yours show when picked, where it could go: Steve)
-  const COMPUTER_PICK_PAUSE = 870;
+  // (about 0.8 s for the camera to get there, then a moment close up on it, as you see one of yours: Steve, 2026-12-27, as
+  // it was off again just as it arrived)
+  const COMPUTER_PICK_PAUSE = 1400;
   let computerPicked = null;           // the German piece picked, until it moves: its moves show on the table
   function chooseComputer() {
     const move = st.computer && st.computer.move;
@@ -932,24 +932,6 @@ window.Game = (() => {
     e.stopImmediatePropagation();
     e.preventDefault();
   }, true);
-  // The piece or gun the card was last shown for, so a new pick's card starts folded
-  let cardFor = null;
-  function foldCardOnNewPick() {
-    // What is picked now: a piece's id, or a gun's side and name
-    const gun = UI.chosenGun();
-    const u = UI.selected();
-    const now = u ? u.id : gun ? gun.side + ':' + gun.which : null;
-    // The same as before: left as it is (open if you opened it)
-    if (now === cardFor) return;
-    cardFor = now;
-    // Something else: folded
-    document.body.classList.remove('card-open');
-  }
-  // The card on a phone: a tap opens its facts and buttons, another closes them (its buttons work as ever)
-  $('#card').addEventListener('click', e => {
-    if (e.target.closest('button')) return;
-    document.body.classList.toggle('card-open');
-  });
 
   board.addEventListener('mousemove', e => {
     // The cross-hair under the pointer grows, so it is clear which target a click will fire on
@@ -1225,6 +1207,8 @@ window.Game = (() => {
     lightLevel(true);
   }
   $('#new-btn').onclick = () => askSide();
+  // How the last battle ended, put away by the ✕ in its corner (Steve, 2026-12-27)
+  $('#result-close').onclick = () => { $('#result').hidden = true; };
 
   // On a phone (phone version): the game fills the whole screen, held sideways, where the browser allows it
   function phoneScreen() {

@@ -6,8 +6,14 @@ const { play, playAsGermans, playRobots } = require('./bot.js');
 
 let failed = 0;
 // node tools/test.js <words>: only the checks whose names contain those words (Steve, 2026-11-21: just the ones for a fix)
-const only = process.argv[2] || '';
+// node tools/test.js --part 1/8: every eighth check, so eight of these at once do the lot in a fraction of the time
+const inParts = process.argv[2] === '--part';
+const only = inParts ? '' : process.argv[2] || '';
+const [part, parts] = inParts ? process.argv[3].split('/').map(Number) : [1, 1];
+let checkNumber = 0;
 function check(name, fn) {
+  checkNumber++;
+  if (checkNumber % parts !== part % parts) return;
   if (only && !name.includes(only)) return;
   try { fn(); console.log('ok   ', name); }
   catch (e) { failed++; console.log('FAIL ', name, '\n      ', e.message); }
@@ -6049,7 +6055,7 @@ check('2026-11-27: a piece\'s card lists what marks it out at the bottom (small 
   // Every piece, and none says hedge cutters
   assert(!Object.keys(PIECES).some(kind => /cutter/i.test(marks(kind))), 'a piece says hedge cutters');
   // The card (ui.js) shows them at the bottom, under the buttons, and no longer says hedge cutters
-  assert(pageCode('ui.js', 'const traitList = Sim.traitLines(u);', 'box.insertBefore(acts, traitList.length ? traits : null);'), 'the card does not show the markers at the bottom');
+  assert(pageCode('ui.js', 'const traitList = (own ? [own] : []).concat(Sim.traitLines(u));', 'box.insertBefore(acts, traits);'), 'the card does not show the markers at the bottom');
   assert(!fs.readFileSync(path.join(__dirname, '..', 'js', 'ui.js'), 'utf8').includes("' · hedge cutters'"), 'the card still says hedge cutters');
 });
 
@@ -6185,22 +6191,33 @@ check('phone version: each token drawn shows the whole board; a shot is closed i
   assert(pageCode('main.js', 'function clickOnField(f, clicked) {', '\n  }').includes('\n      zoomToPick(mine[0]);'), 'a picked piece is not closed in on');
 });
 
-check('phone version: the token lands in the top corner of its side of the screen and the dice stand below it in upright rows (hud.js)', () => {
-  const rowsOf = vm.runInThisContext('((DICE_DOWN) => ' + pageCode('hud.js', 'function rowsOf(faces) {', '\n  }') + ')')(6);
-  const rows = rowsOf([1, 2, 3, 4, 5, 6, 7, 8]);
-  assert(rows.length === 2 && rows[0].length === 6 && rows[1].length === 2, 'the dice are not in upright rows of six');
+check('phone version: the token lands in the top corner of its side of the screen, just below one row across the top with each shot\'s words and dice (hud.js; Steve, 2026-12-27)', () => {
+  // Every roll in the one row, a mission's run together; too many to fit: the oldest go (here three fit)
+  const strip = { children: [], clientWidth: 300, get scrollWidth() { return this.children.length * 100; }, get firstElementChild() { return { remove: () => this.children.shift() }; }, set innerHTML(html) { this.children = html.split('|').filter(Boolean); } };
+  const showDice = vm.runInThisContext('((strip, rollHtml) => ' + pageCode('hud.js', 'function showDice(rolls) {', '\n  }') + ')')(strip, group => group.map(r => r.n).join('+') + '|');
+  showDice([{ n: 1 }, { n: 2, mission: 'm' }, { n: 3, mission: 'm' }, { n: 4 }]);
+  assert(strip.children.join() === '1,2+3,4', `the row has ${strip.children.join()}`);
+  showDice([1, 2, 3, 4, 5].map(n => ({ n })));
+  assert(strip.children.join() === '3,4,5', `with no room the row has ${strip.children.join()}`);
   // Each side's screen side: the Americans left, the Germans right, turned round when the table is seen from the far side
   const sideOf = flipped => vm.runInThisContext('((flipped) => ' + pageCode('board3d.js', 'function screenSideOf(side) {', '\n  }') + ')')(flipped);
   assert(sideOf(false)('us') === 'left' && sideOf(false)('de') === 'right' && sideOf(true)('us') === 'right' && sideOf(true)('de') === 'left', 'a side\'s things are on the wrong side of the screen');
   // The token and dice go to the screen, not the table
   const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'ui.js'), 'utf8');
   assert(ui.includes('Hud.flyToken(face, Board.screenSideOf(side)'), 'the drawn token still lands on the table');
-  assert(pageCode('board3d.js', 'function showDice(st, coming = rollsOf(st)) {', '\n  }').includes('Hud.showDice(rollLog, screenSideOf);'), 'the dice still go on the table');
+  assert(pageCode('board3d.js', 'function showDice(st, coming = rollsOf(st)) {', '\n  }').includes('Hud.showDice(rollLog);'), 'the dice still go on the table');
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   assert(html.indexOf('js/hud.js') > 0 && html.indexOf('js/hud.js') < html.indexOf('js/board3d.js'), 'hud.js is not loaded before board3d.js');
-  // The token at the top, the card in the far bottom corner (Steve, 2026-12-12)
-  assert(/\.hud-coin \{ position: absolute; top: 10px;/.test(html) && /\.hud-coin \{ width: 58px; height: 58px; top: 6px; \}/.test(html), 'the token is not in the top corner');
-  assert(html.includes('#card { position: fixed; left: calc(6px + var(--left)); bottom: calc(60px + var(--bottom));') && html.includes('body.card-right #card { left: auto; right: calc(6px + var(--right)); }'), 'the card is not in the far bottom corner');
+  // The row at the top, the token below it: on a phone it starts lower than the row ends
+  const phone = html.slice(html.indexOf('@media (max-height: 520px) {'));
+  const number = (text, rule) => +text.match(rule)[1];
+  for (const [text, size] of [[html, 'big screen'], [phone, 'phone']]) {
+    const rowTop = number(text, /\.hud-dice \{[^}]*?top: (\d+)px/), rowTall = number(text, /\.hud-roll \{[^}]*?height: (\d+)px/), coinTop = number(text, /\.hud-coin \{[^}]*?top: (\d+)px/);
+    assert(coinTop >= rowTop + rowTall && coinTop < rowTop + rowTall + 12, `${size}: the token is at ${coinTop}, the row ends at ${rowTop + rowTall}`);
+  }
+  assert(/\.hud-dice \{[^}]*left: 6px; right: 6px; display: flex;/.test(html) && /\.hud-roll \{[^}]*white-space: nowrap/.test(html), 'the dice are not one row across the top');
+  // The card right across the bottom, just above the bar (Steve, 2026-12-27)
+  assert(phone.includes('#card { position: fixed; left: 0; right: 0; bottom: calc(54px + var(--bottom));'), 'the card is not right across the bottom');
 });
 
 check('phone version: no timer token and no I go, you go; New game is a list of battles with four points each and a Start, Human or Computer for the left and right', () => {
@@ -6265,12 +6282,21 @@ check('2026-12-12: a computer Move & shoot moves first, the camera with it, and 
   assert(start.includes('aimHeld = false'), 'a new game can start with an aim still held');
 });
 
-check('2026-12-12: on a phone the piece card\'s words are narrow: one fact a line (its buttons side by side: see 2026-12-18)', () => {
+check('2026-12-27: on a phone the piece card is two rows at most: its name and facts, then what marks it out, its buttons beside them', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   const phone = html.slice(html.indexOf('@media (max-height: 520px)'));
-  assert(/#card \.name, #card \.sub, #card \.stats, #card \.traits \{ max-width: min\(215px, 30vw\); \}/.test(phone), 'the words are still wide');
-  assert(/#card \.stats \{ columns: auto;/.test(phone), 'the facts are still in columns');
-  assert(/#card \.name \{[^}]*flex-direction: column/.test(phone), 'the state is not under the name');
+  assert(phone.includes('grid-template-rows: auto auto;'), 'the card is not two rows');
+  // Everything on it goes in row 1 or 2, and no row wraps on to another
+  const rows = [...phone.matchAll(/#panel #card\.[\w-]+ > \S+ \{[^}]*?grid-row: (\d)/g)].map(m => +m[1]);
+  assert(rows.length >= 6 && rows.every(r => r <= 2), `parts of the card are in rows ${rows.join()}`);
+  assert(/#card \.stats, #card \.traits \{ display: flex; flex-wrap: nowrap;[^}]*overflow-x: auto/.test(phone), 'the facts wrap, or are cut off with no way to see them');
+  // Nothing folded away: no tap needed to see the facts. The notes are with the facts, not under the buttons
+  const main = fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8');
+  assert(!html.includes('card-open') && !main.includes('card-open'), 'the card still folds');
+  const card = pageCode('ui.js', 'function card() {', '\n  }\n');
+  assert(card.includes("traits.prepend(el('div', 'mnote', note))") && !card.includes('acts.append(el('), 'the notes make the buttons a third row');
+  // The Take cover question sits above it
+  assert(pageCode('ui.js', 'function placeMenuNow(menu, left, top, box, extra) {', '\n  }').includes('- cardOverTable()'), 'the card covers the Take cover question');
 });
 
 check('2026-12-12: Basic training is the first battle: a human American against the German computer, the same board each time, a few pieces, lessons on the screen', () => {
@@ -6656,7 +6682,7 @@ check('2026-12-18: the computer\'s pick shows its card, with its orange ring and
   assert(pageCode('main.js', 'function runComputer() {', '\n  }').includes('UI.view.beforeGo = null;'), 'its go never clears Ready');
 });
 
-check('2026-12-18: a card is in the bottom corner of its own side: the left player\'s pieces bottom left, the computer\'s bottom right, whoever picked it', () => {
+check('2026-12-18: a card\'s bright edge is on its own side: the left player\'s pieces on the left, the computer\'s on the right, whoever picked it', () => {
   // The rule as main.js has it, run for each case
   const frame = pageCode('main.js', 'function frame() {', '\n  requestAnimationFrame');
   const start = frame.indexOf('const cardSide'), end = frame.indexOf("if (pickedSide) document.body");
@@ -6711,25 +6737,44 @@ check('2026-12-18: a mortar or artillery arc is a plain dashed line, no bright d
   assert(!arc.includes('glow('), 'the arc still has bright dots');
 });
 
-check('2026-12-18: every new pick\'s card starts folded, and its buttons sit side by side so it grows wider, not taller', () => {
-  // Folded again for each new pick, left open while the same one stays picked
-  const code = pageCode('main.js', 'function foldCardOnNewPick() {', '\n  }');
-  let picked = { id: 'u1' }, gun = null;
-  const classes = new Set(['card-open']);
-  const body = { classList: { remove: c => classes.delete(c) } };
-  const run = new Function('UI', 'document', `let cardFor = null; ${code}; return foldCardOnNewPick;`)({ selected: () => picked, chosenGun: () => gun }, { body });
-  run();
-  assert(!classes.has('card-open'), 'a new pick\'s card is open');
-  classes.add('card-open'); run();
-  assert(classes.has('card-open'), 'a card you opened folds while the same piece is picked');
-  picked = { id: 'u2' }; run();
-  assert(!classes.has('card-open'), 'the next piece\'s card is open');
-  assert(fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8').includes("toggle('picked', !!(UI.selected() || UI.chosenGun()));\n      // Every new pick's card starts folded"), 'the card is not folded when picked');
-  // Buttons in a row that wraps only when it must; the words stay narrow
+check('2026-12-27: Computer fits its button, whatever the phone\'s letters; how the last battle ended has a ✕ in its top right corner', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  assert(html.includes('#card #actions { display: flex; flex-wrap: wrap;'), 'the buttons are one a row');
-  assert(html.includes('#card #actions button { padding: 8px 8px; font-size: 13px; white-space: nowrap;'), 'a button\'s words break');
-  assert(html.includes('#card .name, #card .sub, #card .stats, #card .traits { max-width: min(215px, 30vw); }'), 'the words spread the card wide');
+  const phone = html.slice(html.indexOf('@media (max-height: 520px) {'));
+  assert(/\.ng-side button \{[^}]*white-space: nowrap/.test(html), 'the word can break');
+  assert(phone.includes('.ng-body { grid-template-columns: minmax(104px, max-content) minmax(0, 1fr) minmax(104px, max-content);'), 'the sides cannot grow to fit the word');
+  assert(/<div id="result" hidden>.*<button id="result-close"[^>]*>✕<\/button><\/div>/.test(html) && /#result-close \{ position: absolute; top: 2px; right: 2px; min-width: 44px; min-height: 44px;/.test(html), 'no ✕ in the corner');
+  assert(fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8').includes("$('#result-close').onclick = () => { $('#result').hidden = true; };"), 'the ✕ does nothing');
+});
+
+check('2026-12-27: the camera is close up on the computer\'s piece for a moment before it goes, not just on its way there', () => {
+  const main = fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8');
+  const pause = +main.match(/const COMPUTER_PICK_PAUSE = (\d+);/)[1];
+  // The camera's own glide, from the whole board in to a pick: how long until it is as good as there
+  const ZOOM = { ease: +fs.readFileSync(path.join(__dirname, '..', 'js', 'board3d.js'), 'utf8').match(/ease: ([\d.]+)/)[1] };
+  const look = { zoom: 1 }, speed = { zoom: 0 };
+  const ease = vm.runInThisContext('((ZOOM, look, lookGoal, speed) => ' + pageCode('board3d.js', 'function ease(way, dt) {', '\n  }') + ')')(ZOOM, look, { zoom: 1.75 }, speed);
+  let ms = 0;
+  while (look.zoom < 1.73 && ms < 5000) { ease('zoom', 1 / 60); ms += 1000 / 60; }
+  assert(pause - ms >= 400, `there after ${Math.round(ms)} ms, gone at ${pause}`);
+});
+
+check('2026-12-27: the waves never cut into bases, boats or words: the ground is drawn first, then the water, which hides nothing, then the rest', () => {
+  const board = fs.readFileSync(path.join(__dirname, '..', 'js', 'board3d.js'), 'utf8');
+  const DRAWN = vm.runInThisContext('(' + board.match(/const DRAWN = (\{[^}]*\});/)[1] + ')');
+  const order = [DRAWN.ground, DRAWN.deep, DRAWN.wet, DRAWN.sheet, DRAWN.oldFoam, DRAWN.foam];
+  assert(order.every((o, i) => o < -1 && (i === 0 || o > order[i - 1])), `drawn in the order ${order.join()}`);
+  // Every sheet of the water: in that order, hiding nothing, and not marked transparent (three.js draws those last)
+  const sea = pageCode('board3d.js', 'function addSea(st) {', '\n  }');
+  for (const [name, part] of [['deep', 'deep'], ['wet', 'wet']]) assert(sea.includes(`${name}.renderOrder = DRAWN.${part};`), `${name} is out of order`);
+  for (const part of ['sheet', 'oldFoam', 'foam']) assert(new RegExp(`const ${part} = ribbon\\(waterPaint\\(.*DRAWN\\.${part}\\);`).test(sea), `${part} is out of order`);
+  assert(/map: ripples,[^}]*depthWrite: false/.test(sea), 'the deep water hides what is close to it');
+  const paint = pageCode('board3d.js', 'function waterPaint(Paint, look) {', '\n  }');
+  assert(paint.includes('transparent: false') && paint.includes('depthWrite: false'), 'the surf is drawn over the pieces');
+  // Fast graphics keeps the blend, or the shallows would be solid
+  assert(pageCode('board3d.js', 'function plain(m) {', '\n  }').includes('blending: m.blending'), 'Fast loses the water\'s blend');
+  // The boat's deck and ramp: over the water, under the pieces aboard
+  const craft = pageCode('models.js', 'function landingCraft() {', '\n  }');
+  assert((craft.match(/underfoot\(box\(/g) || []).length === 2 && craft.includes('depthWrite = false') && craft.includes('part.renderOrder = -1;'), 'the deck cuts into the bases');
 });
 
 check('2026-12-18: a card has its name and no line under it saying what it is again; a platoon that doesn\'t say so is Rifles or SMG', () => {
@@ -6780,12 +6825,12 @@ check('2026-12-19: a piece\'s moves are kept clear of its card; the camera comes
   const code = pageCode('board3d.js', 'function pastTheEdge(v, fields, side) {', '\n  }');
   // The picture as a flat plan, 10 fields by 10 round the middle: a spot's place in it runs -1 to 1 each way
   const over = (x, y, side, flipped = false) => vm.runInThisContext(`((v, fields, side, flipped) => {
-    const IN_PICTURE = 0.97, CARD = { across: 0.34, up: 0.3 }, fit = { centre: { x: 0, z: 0 } };
+    const IN_PICTURE = 0.97, CARD = { up: 0.2 }, fit = { centre: { x: 0, z: 0 } };
     const screenSideOf = s => ((s === 'us') !== flipped ? 'left' : 'right');
     const T = { Vector3: function (px, py, pz) { this.project = () => ({ x: px / 5, y: -pz / 5 }); } }; ${code} return pastTheEdge(v, fields, side); })`)({ x: 0, z: 0, zoom: 1 }, [{ x, y }], side, flipped);
-  assert(over(-4, 3, 'us').bottom > 0 && over(3, 3, 'de').bottom > 0, 'a move behind the card counts as in sight');
-  assert(over(3, 3, 'us').bottom === 0 && over(-4, 3, 'de').bottom === 0, 'the corner with no card in it is kept clear');
-  assert(over(3, 3, 'us', true).bottom > 0, 'seen from the other side, the wrong corner is kept clear');
+  // (the card is right across the bottom: every column of it is kept clear, Steve 2026-12-27)
+  for (const x of [-4, 0, 3]) for (const side of ['us', 'de']) assert(over(x, 3, side).bottom > 0, 'a move behind the card counts as in sight');
+  assert(over(0, 2, 'us').bottom === 0, 'a move above the card counts as behind it');
   assert(over(-4, 3).bottom === 0, 'a target looked at has no card to keep clear of');
 });
 

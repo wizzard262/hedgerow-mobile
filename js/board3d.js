@@ -67,7 +67,7 @@ const Board = (() => {
       const p = new T.MeshLambertMaterial({
         color: m.color, map: m.map, emissive: m.emissive, emissiveMap: m.emissiveMap, emissiveIntensity: m.emissiveIntensity,
         vertexColors: m.vertexColors, transparent: m.transparent, opacity: m.opacity, alphaTest: m.alphaTest,
-        side: m.side, depthWrite: m.depthWrite, depthTest: m.depthTest, visible: m.visible,
+        side: m.side, depthWrite: m.depthWrite, depthTest: m.depthTest, visible: m.visible, blending: m.blending,
       });
       plainOf.set(m.uuid, p);
       detailedOf.set(p.uuid, m);
@@ -385,7 +385,7 @@ const Board = (() => {
   }
   // A view slid along the table just as far as it takes to have all of these fields in the picture, or null when they
   // are too spread out for it at that zoom
-  // side: whose piece it is, as its card covers the bottom corner on that side of the screen
+  // side: whose piece it is, if it is one: its card covers the bottom of the screen
   const NEAR_ENOUGH = 0.02;                // out of the picture by less than this share of half of it: counts as in
   function slideToShow(v, fields, side) {
     for (let k = 0; k < 16; k++) {
@@ -409,8 +409,8 @@ const Board = (() => {
   // How far these fields, corner to corner, are past each edge of the picture in a view, as shares of half the picture:
   // 0 for inside. (the camera isn't moved to find out)
   const IN_PICTURE = 0.97;                 // how near the picture's edge still counts as in it, as a share of half of it
-  // CARD: the corner of the picture a picked piece's card covers, folded, as shares of the picture across and up
-  const CARD = { across: 0.34, up: 0.32 };
+  // CARD: how much of the picture's height a picked piece's card covers, right across the bottom (Steve, 2026-12-27)
+  const CARD = { up: 0.2 };
   function pastTheEdge(v, fields, side) {
     const over = { left: 0, right: 0, top: 0, bottom: 0 };
     if (!fit) return over;
@@ -418,12 +418,10 @@ const Board = (() => {
     // zoom, round the point looked at
     const inPicture = (x, y) => new T.Vector3(fit.centre.x + (x - v.x) * v.zoom, 0, fit.centre.z + (y - v.z) * v.zoom).project(fit.camera);
     const cardTop = CARD.up * 2 - 1;                     // the card's top edge
-    const cardEdge = 1 - CARD.across * 2;                // how far from the picture's middle its inner edge is
-    const cardWay = side && screenSideOf(side) === 'left' ? -1 : 1;
     for (const f of fields) {
       // Its middle clear of the card, so it can be tapped
       const middle = inPicture(f.x + 0.5, f.y + 0.5);
-      const behindCard = side && middle.x * cardWay > cardEdge && middle.y < cardTop;
+      const behindCard = side && middle.y < cardTop;
       if (behindCard) over.bottom = Math.max(over.bottom, cardTop - middle.y);
       for (const [right, down] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
         const seen = inPicture(f.x + right, f.y + down);
@@ -994,6 +992,8 @@ const Board = (() => {
     addScenery(st);
     // Fields, houses and trees never move: merged, they are drawn in a few goes
     Models.mergeParts(built);
+    // (with a sea: the ground drawn before the water, the water before the rest)
+    if (sea) groundFirst(built);
     scene.add(built);
     shadowStale = true;
     hedgeKey = '';
@@ -1102,12 +1102,30 @@ const Board = (() => {
   // from, long: where the shore starts and how long it runs (Dunkirk: the table's whole length)
   const SURF = { shore: 1, steps: 64, in: 0.2, slow: 0.65, from: 0, long: ROWS };
   let sea = null;
-  function ribbon(material, y) {
+  // The order things are drawn in on a map with a sea (Steve, 2026-12-27: the waves cut into bases, boats and words):
+  // the flat ground, the water over it, then everything standing on them. The water never hides what is drawn after it
+  // (it writes no depth), so nothing on the beach or in a boat can flicker through it, however close to it it lies
+  const DRAWN = { ground: -10, deep: -9, wet: -8, sheet: -7, oldFoam: -6, foam: -5 };
+  const FLAT = 0.002;                // nothing of a mesh higher than this: it is flat ground
+  function groundFirst(group) {
+    group.traverse(o => {
+      if (!o.isMesh || !o.geometry.attributes.position) return;
+      // How high its highest point is, on the table
+      const box = new T.Box3().setFromObject(o);
+      if (box.max.y < FLAT) o.renderOrder = DRAWN.ground;
+    });
+  }
+  // A see-through paint for the water. three.js draws anything marked transparent last, over the pieces; a blend of its
+  // own instead keeps it among the solid things, in the order above
+  function waterPaint(Paint, look) {
+    return new Paint(Object.assign({ transparent: false, blending: T.CustomBlending, depthWrite: false }, look));
+  }
+  function ribbon(material, y, order) {
     const geo = new T.PlaneGeometry(1, SURF.long, 1, SURF.steps);
     const mesh = new T.Mesh(geo, material);
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.set(0, y, SURF.from + SURF.long / 2);
-    mesh.renderOrder = 1;
+    mesh.renderOrder = order;
     return mesh;
   }
   function addSea(st) {
@@ -1141,21 +1159,23 @@ const Board = (() => {
     const wide = toEdge ? 7 + SURF.shore : SURF.shore, long = toEdge ? ROWS + 12 : ROWS;
     ripples.repeat.set(wide, long);
     ripples.encoding = T.sRGBEncoding;
-    const deep = new T.Mesh(new T.PlaneGeometry(wide, long), new T.MeshStandardMaterial({ map: ripples, roughness: 0.2, metalness: 0.15 }));
+    const deep = new T.Mesh(new T.PlaneGeometry(wide, long), new T.MeshStandardMaterial({ map: ripples, roughness: 0.2, metalness: 0.15, depthWrite: false }));
+    deep.renderOrder = DRAWN.deep;
     deep.rotation.x = -Math.PI / 2;
     deep.position.set(SURF.shore - wide / 2, 0.004, ROWS / 2);
     deep.receiveShadow = true;
     group.add(deep);
     // Sand the water has just left, darker: the whole length of the beach (Steve)
-    const wetMat = new T.MeshBasicMaterial({ color: 0x4d3f2b, transparent: true, opacity: 0.32, depthWrite: false });
+    const wetMat = waterPaint(T.MeshBasicMaterial, { color: 0x4d3f2b, opacity: 0.32 });
     const wet = new T.Mesh(new T.PlaneGeometry(0.42, SURF.long), wetMat);
+    wet.renderOrder = DRAWN.wet;
     wet.rotation.x = -Math.PI / 2;
     wet.position.set(SURF.shore + 0.13, 0.0035, SURF.from + SURF.long / 2);
     group.add(wet);
     // The sheet of shallow water, and the two lines of foam
-    const sheet = ribbon(new T.MeshStandardMaterial({ color: 0x4f8f96, transparent: true, opacity: 0.72, roughness: 0.15, metalness: 0.1, depthWrite: false }), 0.006);
-    const foam = ribbon(new T.MeshBasicMaterial({ color: 0xf2f4ee, transparent: true, opacity: 0.92, depthWrite: false }), 0.0075);
-    const oldFoam = ribbon(new T.MeshBasicMaterial({ color: 0xe6e8e0, transparent: true, opacity: 0.45, depthWrite: false }), 0.007);
+    const sheet = ribbon(waterPaint(T.MeshStandardMaterial, { color: 0x4f8f96, opacity: 0.72, roughness: 0.15, metalness: 0.1 }), 0.006, DRAWN.sheet);
+    const foam = ribbon(waterPaint(T.MeshBasicMaterial, { color: 0xf2f4ee, opacity: 0.92 }), 0.0075, DRAWN.foam);
+    const oldFoam = ribbon(waterPaint(T.MeshBasicMaterial, { color: 0xe6e8e0, opacity: 0.45 }), 0.007, DRAWN.oldFoam);
     group.add(sheet, foam, oldFoam);
     // A landing craft in each field of the sea
     const craft = [];
@@ -4193,9 +4213,8 @@ const Board = (() => {
   }
 
   // ---------- Dice on the screen (phone version, Steve 2026-12-12) ----------
-  // The dice of every attack (shots, shells and hand to hand, both sides) stand on the shooter's side of the screen, not
-  // on the table, in upright rows above that side's token corner, each with a tag saying who rolled at whom, what each
-  // die needed and how many hit (see Hud). Hits glow yellow, misses are dimmed. They appear once the attack has landed,
+  // The dice of every attack (shots, shells and hand to hand, both sides) stand in one row across the top of the screen,
+  // not on the table, each throw after the words for who rolled at whom, what each die needed and how many hit (see Hud). Hits glow yellow, misses are dimmed. They appear once the attack has landed,
   // and stay until the next piece is chosen (Steve)
   let diceDue = null;                  // when the dice of the latest attack go up
   let diceComing = [];                 // those rolls, kept as they were (the next token clears the attacks list)
@@ -4210,7 +4229,7 @@ const Board = (() => {
     // Add the rolls not seen before (each roll's faces are its own list)
     for (const r of coming) if (!rollSeen.has(r.faces)) { rollSeen.add(r.faces); rollLog.push(r); }
     diceShownAt = performance.now();
-    Hud.showDice(rollLog, screenSideOf);
+    Hud.showDice(rollLog);
   }
 
   // Every roll in the attacks on the table now, in order: { side, faces, text } for each shot or shell, and for each

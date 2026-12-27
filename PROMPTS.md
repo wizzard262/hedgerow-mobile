@@ -2455,6 +2455,13 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Assumed (Claude): 13 and over, videos not made for kids, as it is a war game; the app keeps the screen on all the time
 - Tests: three new checks, 352 pass; the release build tried on the emulator with the internet off: a battle started, the app shut, and Carry on offered it again
 
+## 401. The shot's row across the top, a two-row card, the waves behind everything (v286)
+
+- Steve, for the phone version: the shooting summary (usually blue) in one row across the top, the side's token just below it; "Computer" lost its R off its button; an ✕ at the top right of the last game's summary; a piece's details full width, two rows at most; zoom in on the computer's player as on a human's; stop the waves cutting into words, bases and the landing boats' decks
+- Done: all six. The computer's pick was already zoomed in on as near as yours, but its go began as the camera arrived: it now stays about half a second close up (1.4 s in all, a tap skips it)
+- Assumed (Claude): the card no longer folds, as two rows show everything (a long row slides sideways); a bright edge says whose side it is; both sides' shots share the one row, the oldest dropping off when it is full; the landing boats a little wider, as a team's base stuck through the side
+- Tests: `node tools/test.js --part 1/12` runs a twelfth of the checks, so twelve at once are quicker; 354 pass
+
 ## Sessions
 
 | # | Date | Length | What we did |
@@ -2479,3 +2486,4 @@ How the game was made: each prompt, what was built, and the assumptions made.
 | 18 | 2026-12-17/18 | about an hour | Prompts 390–397: every game starts on the whole board; a moved Finn keeps its colours; the computer's pick shows its card, with its orange ring; every card on its own side; Soviet helmets fixed; coins home over the bar; no arcs for the bomber; no frozen plane; plain gun arcs; the card folded with its buttons side by side; no line under a card's name, Rifles or SMG after a platoon's |
 | 19 | 2026-12-19 | about 2 hours | Prompts 398–399: closer on a picked piece, two thirds up the screen above its card; clear borders on the fields to go to. Prompt 399: the battle kept, shorter waits, bigger buttons, clear of the notch |
 | 20 | 2026-12-26 | about an hour | Prompt 400: the Google Play app, Bocage Tactics, with its store pictures and videos |
+| 21 | 2026-12-27 | about an hour | Prompt 401: each shot in one row across the top, the card two rows and full width, an ✕ on the last game's summary, longer close up on the computer's piece, the waves behind everything |

@@ -1,26 +1,22 @@
 // Hedgerow (phone version): what sits on the screen, not on the table (Steve, 2026-12-12). The drawn token lands in the
-// top corner on its player's side; each side's dice stand in upright rows below it, on the shooter's side. Plain
-// HTML over the table, so zooming and panning never hide them
+// top corner on its player's side, just below one row across the top with every shot's words and dice (Steve, 2026-12-27).
+// Plain HTML over the table, so zooming and panning never hide them
 
 window.Hud = (() => {
   let layer = null;                   // the layer over the table
   let coin = null;                    // the drawn token on the screen now, or null
-  const columns = {};                 // each screen side's dice: { left, right }
-  const DICE_DOWN = 6;                // dice in each upright row before the next row starts
+  let strip = null;                   // the row across the top: each shot's words and dice
   const COIN_FLIGHT = 670;            // ms the token takes to fly from the bar to its corner
   const COIN_LEAVE = 350;             // ms it takes to shrink away
 
-  // The layer and the two dice columns, inside the table's box
+  // The layer and the row for the dice, inside the table's box
   function init(board) {
     layer = document.createElement('div');
     layer.id = 'hud';
     board.append(layer);
-    for (const screenSide of ['left', 'right']) {
-      const column = document.createElement('div');
-      column.className = 'hud-dice ' + screenSide;
-      layer.append(column);
-      columns[screenSide] = column;
-    }
+    strip = document.createElement('div');
+    strip.className = 'hud-dice';
+    layer.append(strip);
   }
 
   // ---------- The drawn token ----------
@@ -98,12 +94,6 @@ window.Hud = (() => {
     const look = d.hit ? 'hit' : d.lead ? 'lead' : 'miss';
     return `<span class="hud-die ${look}"><svg viewBox="0 0 10 10">${pips}</svg></span>`;
   }
-  // The dice of one throw in upright rows, DICE_DOWN to a row
-  function rowsOf(faces) {
-    const rows = [];
-    for (let i = 0; i < faces.length; i += DICE_DOWN) rows.push(faces.slice(i, i + DICE_DOWN));
-    return rows;
-  }
   // HTML text, safe from names with odd characters in them
   function safe(text) {
     const span = document.createElement('span');
@@ -111,60 +101,54 @@ window.Hud = (() => {
     return span.innerHTML;
   }
 
-  // One throw (or one fire mission, several pieces caught): its tag, then its dice in upright rows
+  // One throw (or one fire mission, several pieces caught), all on one line: who fired at whom, the score needed and the
+  // hits, then its dice
   function rollHtml(group) {
     const first = group[0];
     const mission = !!first.mission;
-    // A mission: one upright row for each piece it caught; a shot: its dice, DICE_DOWN to a row
-    const rows = mission ? group.map(g => g.faces) : rowsOf(first.faces);
-    // The tag: who fired (and at whom), then the score needed and the hits
+    // A mission: a little gap between the dice of each piece it caught
+    const throws = group.map(g => g.faces);
+    // The words: who fired (and at whom), then the score needed and the hits
     const hits = group.reduce((t, g) => t + g.faces.filter(d => d.hit).length, 0);
     const lines = mission ? [first.who, `${group.length} piece${group.length === 1 ? '' : 's'} · ${hits} hit${hits === 1 ? '' : 's'}`] : first.text;
-    const dice = rows.map(row => `<span class="hud-row">${row.map(dieHtml).join('')}</span>`).join('');
-    return `<div class="hud-roll ${first.side}${mission ? ' mission' : ''}"><div class="hud-tag"><b>${safe(lines[0])}</b><span>${safe(lines[1])}</span></div><div class="hud-rows">${dice}</div></div>`;
+    const dice = throws.map(faces => `<span class="hud-throw">${faces.map(dieHtml).join('')}</span>`).join('');
+    return `<div class="hud-roll ${first.side}"><b>${safe(lines[0])}</b><span class="hud-score">${safe(lines[1])}</span>${dice}</div>`;
   }
 
-  // Every roll in the log (oldest first), each on its shooter's side of the screen: oldest just below the token's
-  // corner, newer ones under it; while they don't fit, the oldest go. sideOf(side): 'left' or
-  // 'right' for 'us' or 'de'
-  function showDice(rolls, sideOf) {
-    for (const screenSide of ['left', 'right']) {
-      const column = columns[screenSide];
-      // This side's rolls, a fire mission's run together into one group
-      const groups = [];
-      for (const r of rolls) {
-        if (sideOf(r.side) !== screenSide) continue;
-        const last = groups[groups.length - 1];
-        if (r.mission && last && last[0].mission === r.mission) last.push(r);
-        else groups.push([r]);
-      }
-      column.innerHTML = groups.map(rollHtml).join('');
-      // Too many to fit: the oldest go
-      while (column.children.length > 1 && column.scrollHeight > column.clientHeight + 1) column.firstElementChild.remove();
+  // Every roll in the log, oldest on the left, in one row across the top of the screen, blue for the Americans' side and
+  // grey for the Germans' (Steve, 2026-12-27); while they don't fit, the oldest go
+  function showDice(rolls) {
+    // A fire mission's rolls run together into one group
+    const groups = [];
+    for (const r of rolls) {
+      const last = groups[groups.length - 1];
+      if (r.mission && last && last[0].mission === r.mission) last.push(r);
+      else groups.push([r]);
     }
+    strip.innerHTML = groups.map(rollHtml).join('');
+    // Too many to fit: the oldest go
+    while (strip.children.length > 1 && strip.scrollWidth > strip.clientWidth + 1) strip.firstElementChild.remove();
   }
 
   // The next piece is chosen (or a new game): no dice on the screen
   function clearDice() {
-    for (const screenSide in columns) columns[screenSide].innerHTML = '';
+    strip.innerHTML = '';
   }
 
   // Are any dice on the screen?
   function hasDice() {
-    return Object.values(columns).some(c => c.children.length > 0);
+    return strip.children.length > 0;
   }
 
   // The boxes the dice cover on the page ({ x, y, w, h }), so score bubbles and menus can keep clear of them
   function boxes() {
     const out = [];
-    for (const column of Object.values(columns)) {
-      for (const roll of column.children) {
-        const r = roll.getBoundingClientRect();
-        out.push({ x: r.left, y: r.top, w: r.width, h: r.height });
-      }
+    for (const roll of strip.children) {
+      const r = roll.getBoundingClientRect();
+      out.push({ x: r.left, y: r.top, w: r.width, h: r.height });
     }
     return out;
   }
 
-  return { init, flyToken, flyHome, clearToken, showDice, clearDice, hasDice, boxes, DICE_DOWN };
+  return { init, flyToken, flyHome, clearToken, showDice, clearDice, hasDice, boxes };
 })();

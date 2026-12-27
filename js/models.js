@@ -2201,12 +2201,22 @@ const Models = (() => {
   function landingCraft() {
     const g = new T.Group();
     if (!M.craft) { M.craft = mat('#5d6660', 0.7, 0.3); M.craftDark = mat('#3a403c', 0.8, 0.2); }
-    const long = 0.84, wide = 0.74, tall = 0.075;
-    g.add(at(box(long, 0.012, wide, M.craftDark), 0, 0.008, 0));
+    // (wide enough for a team in the outer places: its base stuck through the side, 2026-12-27)
+    const long = 0.84, wide = 0.86, tall = 0.075;
+    // The deck, and the ramp below: drawn over the water but under everything else, hiding nothing (Steve, 2026-12-27:
+    // they cut into the bases of the pieces aboard, which stand on the table's level). Kept out of the merged mesh for that
+    const underfoot = part => {
+      part.material = part.material.clone();
+      part.material.depthWrite = false;
+      part.renderOrder = -1;
+      part.userData.keep = true;
+      return part;
+    };
+    g.add(at(underfoot(box(long, 0.012, wide, M.craftDark)), 0, 0.008, 0));
     for (const s of [-1, 1]) g.add(at(box(long, tall, 0.018, M.craft), 0, tall / 2, s * (wide / 2)));
     g.add(at(box(0.05, tall * 1.5, wide, M.craft), -long / 2, tall * 0.75, 0));
     // The ramp, lowered into the surf
-    g.add(at(box(0.012, 0.09, wide - 0.05, M.craft), long / 2 + 0.03, 0.026, 0, 0, 0, -1.15));
+    g.add(at(underfoot(box(0.012, 0.09, wide - 0.05, M.craft)), long / 2 + 0.03, 0.026, 0, 0, 0, -1.15));
     return castAll(g);
   }
 

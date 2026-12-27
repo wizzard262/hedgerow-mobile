@@ -26,8 +26,7 @@ window.Tutorial = (() => {
   }
   // Are your dice on the screen (you have just fired)?
   function yourDiceUp(st) {
-    const side = Board.screenSideOf(st.human);
-    return !!document.querySelector(`.hud-dice.${side} .hud-roll`);
+    return !!document.querySelector(`.hud-roll.${st.human}`);
   }
   // One of your pieces shaken, or null
   function yourShaken(st) {

@@ -515,8 +515,15 @@ const UI = (() => {
     const fromEdge = box.height <= 520 ? MENU_FROM_EDGE.phone : MENU_FROM_EDGE.wide;
     const onLeft = Board.screenSideOf(menuSide) === 'left';
     menu.style.left = (onLeft ? fromEdge : box.width - fromEdge - w) + 'px';
-    menu.style.top = Math.max(4, box.height - h - MENU_FROM_EDGE.bottom) + 'px';
+    menu.style.top = Math.max(4, box.height - h - MENU_FROM_EDGE.bottom - cardOverTable()) + 'px';
     document.querySelector('#menu-tail').style.display = 'none';
+  }
+  // How much of the table's bottom a piece's card covers: on a phone it lies right across it (Steve, 2026-12-27), on a
+  // bigger screen it is in the bar, off the table
+  function cardOverTable() {
+    const box = $('#card');
+    const floats = getComputedStyle(box).position === 'fixed';
+    return floats ? box.offsetHeight : 0;
   }
   // The fields lit up for the chosen piece (moves, charges, targets, the pieces the captain can rally) and the targets'
   // score bubbles, as boxes on the screen inside the table's box
@@ -673,7 +680,7 @@ const UI = (() => {
       if (which === 'mortars') does.push(`🛡️ ${S.hard} die on a tank: only shakes it, or kills it if already shaken`);
       if (which === 'artillery') does.push(`🛡️ ${S.hard} die on a tank`);
       if (which !== 'bomber' && S.splash) does.push(`💥 ${S.splash} die on every piece in the 4 fields next to it, including ${mine ? 'your' : 'their'} own`);
-      box.append(el('div', 'stats', [...does, gunState(side, which)].map(s => `<span>${s}</span>`).join('')));
+      box.append(el('div', 'stats', [gunState(side, which), ...does].map(s => `<span>${s}</span>`).join('')));
       // The other side's: just what it is, no actions
       if (!mine) return;
       const acts = el('div'); acts.id = 'actions';
@@ -731,11 +738,11 @@ const UI = (() => {
     box.append(el('div', 'stats', [elite, strength, dice, armour, mgAmbush].filter(Boolean).map(s => `<span>${s}</span>`).join('')));
     // Aboard a boat, or a lorry driving itself: no orders to give
     const own = ownWay(u);
-    if (own) box.append(el('div', 'sub', own));
     // What marks it out (Steve, 2026-11-27: small gun, fast and so on), one line each, at the very bottom of the card
-    const traitList = Sim.traitLines(u);
+    // (after why it takes no orders, if it doesn't)
+    const traitList = (own ? [own] : []).concat(Sim.traitLines(u));
     const traits = el('div', 'traits', traitList.map(s => `<div>${s}</div>`).join(''));
-    if (traitList.length) box.append(traits);
+    box.append(traits);
     // The enemy's piece: just what it is (Steve), no actions
     if (u.side !== st.human || st.mode === 'none' || own) return;
     const acts = el('div'); acts.id = 'actions'; acts.style.marginTop = '6px';
@@ -754,10 +761,10 @@ const UI = (() => {
       };
       acts.append(btn);
     }
-    // Why it can't do more, under the buttons
-    for (const note of pieceNotes(u, list)) acts.append(el('div', 'mnote', note));
+    // Why it can't do more, before what marks it out (not under the buttons: the card is two rows at most, Steve 2026-12-27)
+    for (const note of pieceNotes(u, list).reverse()) traits.prepend(el('div', 'mnote', note));
     // The buttons go above the markers, so these stay at the bottom
-    box.insertBefore(acts, traitList.length ? traits : null);
+    box.insertBefore(acts, traits);
   }
 
   function hint() {
@@ -840,7 +847,11 @@ const UI = (() => {
       : st.human === 'de'
       ? `🎯 Destroy every ${adjective('us')} piece on the table (guns and bomber off it don't count). Don't let them hold ${st.objective.name} for a whole round.`
       : `🎯 Take ${st.objective.name} and hold it for the whole of the next round, or destroy every German${TURNS ? `, within ${TURNS} rounds` : ' (no time limit for now)'}.`;
-    card(); hint(); bag(); banner();
+    card();
+    // (nothing on its second row: its facts go there, on a phone)
+    const more = $('#card .traits');
+    $('#card').classList.toggle('no-traits', !more || !more.children.length);
+    hint(); bag(); banner();
   }
 
   // ---------- The bag of tokens, right of the button ----------
