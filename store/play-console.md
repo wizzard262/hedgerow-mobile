@@ -8,8 +8,9 @@ The listing's own words and pictures are in [listing.md](listing.md). If a quest
 - Internal testing: 1.0 (version code 1) is out to the tester list **Me**. Testers join at https://play.google.com/apps/internaltest/4701349703519202196
 - Until Google has reviewed the app, testers see it as "com.harriercarrier.bocagetactics (unreviewed)"
 - Store listing: words, icon, banner, 24 screenshots and trailer saved as a draft; nothing sent for review
-- Saved, not sent for review: category Strategy, and 9 of the 10 forms below (all but the content rating). The privacy page is live
-- Still to do before production: the content rating (needs a contact email and Steve's yes to IARC's terms); the public contact email in store settings
+- Saved, **not sent for review** (Steve, 2026-12-26: not yet): category Strategy and all 10 forms below. Contact email and website are set
+- Ratings given: PEGI 12, ESRB Everyone 10+, USK 12, Australia PG (violence answers: people and vehicles, realistic war setting, seen from a distance, no blood)
+- Still to do before production: the store page's last step, the AI asset declaration (Don't label, or Label as created or edited using AI: Steve to pick), then Steve's phone test, then Steve says when to send it
 
 ## App content (only needed before production, not for internal testing)
 
