@@ -8,10 +8,10 @@ The listing's own words and pictures are in [listing.md](listing.md). If a quest
 - Internal testing: 1.3 (version code 4, game v289) is out to the tester list **Me** since 2026-12-28; 1.2 (version code 3, game v288), 1.1 (version code 2, game v287) and 1.0 (version code 1, game v280) before it. Testers join at https://play.google.com/apps/internaltest/4701349703519202196
 - Until Google has reviewed the app, testers see it as "com.harriercarrier.bocagetactics (unreviewed)"
 - Store listing: words, icon, banner, 24 screenshots and trailer saved; AI asset declaration: Don't label (Steve, 2026-12-27: real game shots and its own 3D models)
-- Saved, **not sent for review** (Steve, 2026-12-26: not yet): category Strategy and all 10 forms below. Contact email and website are set
+- **Sent to Google for review 2026-12-28** (Steve): production release 1.3 (version code 4, release note "The first release."), 178 countries, the store page and all 10 forms below. Managed publishing is off, so it goes public by itself when Google passes it (Steve picked). Google says usually within 7 days
 - Ratings given: PEGI 12, ESRB Everyone 10+, USK 12, Australia PG (violence answers: people and vehicles, realistic war setting, seen from a distance, no blood)
-- The Kursk store pictures and videos were made before v289: they show the armies on the old sides and the words in the bar. Make them again before production (`tools/make-screenshots.js`, `tools/make-videos.js`)
-- Still to do before production: Steve's phone test, then Steve says when to send it
+- The Kursk store pictures and videos were made before v289: they show the armies on the old sides and the words in the bar. Make them again and swap them in (`tools/make-screenshots.js`, `tools/make-videos.js`)
+- Still to do: Steve's phone test
 
 ## App content (only needed before production, not for internal testing)
 
@@ -50,7 +50,7 @@ Kursk the right way round: the Germans on the left, the Soviets on the right, no
 
 ## YouTube
 
-On the **harrier carrier** channel, in their own playlist, Unlisted until the game is out, then Public. Not made for kids (a war game; matches 13 and over).
+On the **harrier carrier** channel, in their own playlist, all Public since 2026-12-28 (Steve). Not made for kids (a war game; matches 13 and over).
 
 - Playlist: https://www.youtube.com/playlist?list=PLfwa2ZD0zDSY
 - Trailer: https://youtu.be/zUuASRcK9N8
@@ -77,6 +77,10 @@ Description:
 A WW2 tabletop battle on your phone: model tanks, high hedges, real dice rolls and a blind bag that decides who moves next.
 
 14 battles, from basic training and the Normandy beaches to Paris, with Dunkirk, Stalingrad, Kursk and the Bulge. Play either side against the computer, or two players on one device. Works offline.
+
+More videos:
+Battle of Kursk, the opening moves: https://youtu.be/O_ZwE8ReRGM
+Short: https://youtube.com/shorts/Di9abwghoDg
 
 https://www.harriercarrier.com/
 ```

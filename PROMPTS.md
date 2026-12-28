@@ -2478,6 +2478,13 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Not done: the store's Kursk pictures and videos still show the old sides
 - Tests: two new checks, 358 pass
 
+## 404. Sent to Google for review (1.3, v289)
+
+- Link the other two videos in the trailer's YouTube description, then push the game for review
+- Going public by itself when Google passes it (Steve picked)
+- Assumed: all 178 countries, as for Harrier Carrier; release note "The first release."; the old Kursk pictures go in for now
+- Then: make the YouTube videos Public now, before the game is out
+
 ## Sessions
 
 | # | Date | Length | What we did |
@@ -2505,3 +2512,4 @@ How the game was made: each prompt, what was built, and the assumptions made.
 | 21 | 2026-12-27 | about an hour | Prompt 401: each shot in one row across the top, the card two rows and full width, an ✕ on the last game's summary, longer close up on the computer's piece, the waves behind everything |
 | 22 | 2026-12-28 | about an hour | Prompt 402: an arrow in every shot summary, steel buttons that click, cards in each country's colour with a scroll arrow, the table's marks on Rally and Ambush, moved German tanks and Finns' bases greyed |
 | 23 | 2026-12-28 | about 20 minutes | Prompt 403: the Germans on the left and the Soviets on the right at Kursk, no words in the bottom bar |
+| 24 | 2026-12-28 | about 30 minutes | Prompt 404: the store page shown, video links on the trailer, 1.3 sent to Google for review |
