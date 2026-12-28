@@ -7,6 +7,7 @@ The forms (content rating, data safety and the rest), the release and the YouTub
 |---|---|
 | App name (max 30) | Bocage Tactics: WW2 1944 (Steve picked, 2026-12-26: plain Hedgerow is taken on Play, and The Last Hedgerow: WW2 TD is close. In the app the game is called Bocage Tactics; on the web it is still Hedgerow) |
 | Category | Game → Strategy |
+| Tags (max 5; Play has no keywords box) | Strategy, Wargame, Tactics, Board, Dice |
 | Price | Free, no ads, no in-app purchases |
 | Privacy policy | https://www.harriercarrier.com/bocage-tactics-privacy.html (live) |
 | Website | https://www.harriercarrier.com/ |
@@ -19,13 +20,13 @@ The forms (content rating, data safety and the rest), the release and the YouTub
 
 ## Short description (max 80)
 
-A WW2 tabletop battle on your phone: tanks, hedges, dice and a blind bag.
+Turn-based WW2 wargame on a 3D tabletop: tanks, infantry, hedges and dice.
 
 ## Full description
 
 Normandy, 1944. High hedges, narrow lanes, and a German gun behind the next field.
 
-Bocage Tactics is a turn-based strategy game played on a 3D tabletop, with model tanks, painted soldiers and real dice rolls. Lead a rifle company field by field: take the village, or destroy every enemy on the table.
+Bocage Tactics is a turn-based WW2 strategy game: a tabletop wargame in 3D, with model tanks, painted soldiers and real dice rolls. Lead a rifle company field by field: take the village, or destroy every enemy on the table.
 
 HOW IT PLAYS
 • Each round, a token for every piece goes in a bag. Draw one of yours and you pick a piece to move; draw one of theirs and they do
@@ -34,9 +35,14 @@ HOW IT PLAYS
 • Any hit shakes a piece. A hit on a shaken piece finishes it, so rally in time
 • Lie in ambush, take cover, charge with rifles, or call in mortars, artillery and one bomber run
 
+YOUR COMPANY
+• Rifle platoons, a captain, machine-gun, bazooka and sniper teams, and Sherman tanks
+• Against MG 42s, a PaK 40 anti-tank gun, Panzer IVs and Panthers
+• Tanks crash through hedges; men climb over them, or line them and wait
+
 14 BATTLES
 • Basic training, to learn step by step
-• The campaign, from the beaches to Paris: beach landing, deep bocage, farmland, river crossing, crossroads town, train station and the streets round the Eiffel Tower
+• The campaign, from the beaches to Paris: beach landing, deep bocage, hedge country, farmland, river crossing, crossroads town, train station and the streets round the Eiffel Tower
 • Five bonus battles: the Winter War, Dunkirk, Stalingrad, Kursk and the Battle of the Bulge
 
 PLAY YOUR WAY

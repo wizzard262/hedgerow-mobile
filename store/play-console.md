@@ -8,7 +8,7 @@ The listing's own words and pictures are in [listing.md](listing.md). If a quest
 - Internal testing: 1.3 (version code 4, game v289) is out to the tester list **Me** since 2026-12-28; 1.2 (version code 3, game v288), 1.1 (version code 2, game v287) and 1.0 (version code 1, game v280) before it. Testers join at https://play.google.com/apps/internaltest/4701349703519202196
 - Until Google has reviewed the app, testers see it as "com.harriercarrier.bocagetactics (unreviewed)"
 - Store listing: words, icon, banner, 24 screenshots and trailer saved; AI asset declaration: Don't label (Steve, 2026-12-27: real game shots and its own 3D models)
-- **Sent to Google for review 2026-12-28** (Steve): production release 1.3 (version code 4, release note "The first release."), 178 countries, the store page and all 10 forms below. Managed publishing is off, so it goes public by itself when Google passes it (Steve picked). Google says usually within 7 days
+- **Sent to Google for review 2026-12-28** (Steve): production release 1.3 (version code 4, release note "The first release."), 178 countries, the store page and all 10 forms below. Managed publishing is off, so it goes public by itself when Google passes it (Steve picked). Google says usually within 7 days. Sent again the same day with fuller words and 5 tags, which restarted the review
 - Ratings given: PEGI 12, ESRB Everyone 10+, USK 12, Australia PG (violence answers: people and vehicles, realistic war setting, seen from a distance, no blood)
 - The Kursk store pictures and videos were made before v289: they show the armies on the old sides and the words in the bar. Make them again and swap them in (`tools/make-screenshots.js`, `tools/make-videos.js`)
 - Still to do: Steve's phone test

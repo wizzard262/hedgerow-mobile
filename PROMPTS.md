@@ -2484,6 +2484,7 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Going public by itself when Google passes it (Steve picked)
 - Assumed: all 178 countries, as for Harrier Carrier; release note "The first release."; the old Kursk pictures go in for now
 - Then: make the YouTube videos Public now, before the game is out
+- Then: make sure the store page has a good description and tags. Assumed: Strategy, Wargame, Tactics, Board, Dice; a new short description, a Your company part
 
 ## Sessions
 
