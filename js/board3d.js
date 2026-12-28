@@ -2238,7 +2238,7 @@ const Board = (() => {
   // points that way across the board too. Once the needle has stopped it stays a moment, then fades away, so it hides
   // nothing while the line is aimed (Steve: it disappears when set)
   const COMPASS = { x: COLS / 2, y: TIMER_HOVER, z: ROWS / 2, radius: 0.8, spin: 1700, turns: 3, hold: 800, fade: 500 };
-  let compass = null;                // { group, needle, parts, t0, to }: built the first time it is needed
+  let compass = null;                // { group, card, needle, parts, t0, to }: built the first time it is needed
   let compassShown = false;
   function compassCard() {
     const c = document.createElement('canvas');
@@ -2286,7 +2286,7 @@ const Board = (() => {
     group.add(needle);
     group.position.set(COMPASS.x, COMPASS.y, COMPASS.z);
     scene.add(group);
-    compass = { group, needle, parts: [cardMat, needleMat], t0: 0, to: 0 };
+    compass = { group, card, needle, parts: [cardMat, needleMat], t0: 0, to: 0 };
   }
   // Show the compass while heading is a number, hide it when null. Each time it comes up it spins, then fades away
   function setCompass(heading) {
@@ -2298,6 +2298,8 @@ const Board = (() => {
     if (compassShown) return;
     compassShown = true;
     if (!compass) buildCompass();
+    // North at the top of the screen, whichever side the table is seen from (Steve, 2026-12-28); the needle is not turned
+    compass.card.rotation.z = flipped ? Math.PI : 0;
     compass.group.visible = true;
     for (const m of compass.parts) m.opacity = 1;
     compass.t0 = performance.now();

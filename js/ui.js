@@ -97,7 +97,7 @@ const UI = (() => {
     const runs = st.ammo[side].bomber;
     const facts = [`${runs} run${runs === 1 ? '' : 's'} left`];
     // The compass only spins when it can fly, and only for your own
-    if (side === st.human && canFire('bomber')) facts.push(`🧭 Flies ${COMPASS_POINTS[Sim.bomberHeading(st, st.human)]}`);
+    if (side === st.human && canFire('bomber')) facts.push(`🧭 Flies ${compassPoint(Sim.bomberHeading(st, st.human), st.map.flip)}`);
     facts.push(`💣 ${BOMBER.need}+ on each piece under it, ${side === st.human ? 'yours' : 'theirs'} too`);
     return facts;
   }
@@ -434,27 +434,8 @@ const UI = (() => {
     placeMenu(menu, left, top, box);
   }
 
-  // (phone version) The hint short enough for a phone's slim bar, in words for a finger: one tap does an order (Steve,
-  // 2026-12-12; the bomber's line is dragged, then sent), no ✕ or Esc. mode: the order half given (UI's view.mode); waiting: what to say with no order (whose token it is)
-  function fingerHint(mode, waiting, foeName) {
-    if (!mode) return waiting;
-    const words = {
-      'fire:bomber': 'Drag the bomb line where you want it, then tap Send on the card.',
-      halfShot: 'Moved. Tap a red target to fire, or Skip the shot on its card.',
-      shoot: 'Tap a red target to fire.',
-      hullMg: 'Hull MGs: tap a red target (men only).',
-      rally: 'Tap a bright green piece to rally it.',
-      go: 'Tap a lit field to go (red: Move & shoot), or a red target to shoot.',
-      charge: `Tap where in a field to go. Bright red: hand to hand with the ${foeName}.`,
-      moveShoot: 'Tap where in a red field to go; then it can fire.',
-    };
-    // (any gun firing but the bomber)
-    if (mode.startsWith('fire:') && !words[mode]) return 'Tap a red target to fire.';
-    return words[mode] || 'Tap a lit field.';
-  }
   // In the phone frame on a computer (phone.html, ?phone): played as with fingers, the mouse standing in for one
   const phoneFrame = new URLSearchParams(location.search).has('phone');
-  const touchScreen = () => phoneFrame || window.matchMedia('(pointer: coarse)').matches;
 
   function closeMenu() {
     const m = document.querySelector('#menu'); if (m) m.hidden = true;
@@ -789,30 +770,6 @@ const UI = (() => {
     box.insertBefore(acts, traits);
   }
 
-  function hint() {
-    const u = selected();
-    const computerToken = st.drawn && Sim.isRobot(st, st.drawn);
-    const theirToken = st.drawn ? `${adjective(st.drawn)} token: a ${adjective(st.drawn)} piece moves…` : '';
-    // Two humans (Steve): whose token it is, as they share the screen
-    const yours = st.mode === 'both' ? `${adjective(st.human)} player, your token` : 'Your token';
-    const myToken = st.activeId ? 'Finish its move (or Skip in its menu).' : `${yours}: pick one piece and give it its move (or Ambush or Take cover in its menu).`;
-    const noAction = computerToken ? theirToken : st.drawn === st.human ? myToken : 'Drawing a token…';
-    const text = !view.mode ? noAction
-      : view.mode === 'fire:bomber' ? 'Drag the bomb line where you want it, then press Send.'
-      : view.mode.startsWith('fire:') ? `Click a red target, or a field with ${foes()} your troops can see.`
-      : view.mode === 'halfShot' ? `Moved. Click a red target to fire on it (${selected() && !Sim.shotOnTheMove(selected()) ? 'moved within its field: nothing more needed' : 'one more needed on the move'}), or Esc to hold fire.`
-      : view.mode === 'shoot' ? 'Click a red target to fire on it. Esc cancels.'
-      : view.mode === 'hullMg' ? 'Hull machine guns: click a red target (men only) to fire on it. Esc cancels.'
-      : view.mode === 'rally' ? `Bright green: pieces he can rally; click one. Pale green: how far he reaches (${RALLY_RANGE} fields). Esc cancels.`
-      : view.mode === 'go' ? `${targets().length ? 'Red targets: shoot from here. ' : ''}Red hatching: Move & shoot (crossed: close range; pale: only a Hail Mary from there). Other marked fields: Charge. ${st.human === 'us' ? 'Blue: the village. ' : ''}Click where in the field to stand: a corner, an edge (lining its ${Sim.hedgeWord()}) or the middle. Or use the menu.`
-      : view.mode === 'charge' ? `${st.human === 'us' ? 'Blue hatching: the village to take. ' : ''}Click where in a field to go: by a ${Sim.hedgeWord()} to line it (green: cover), or the middle for the open. Bright red fields are held by the ${foes()}: a hand-to-hand fight. Its own field (green): line another ${Sim.hedgeWord()}. Esc cancels.`
-      : view.mode === 'moveShoot' ? `Click where in a red-hatched field to go (by a ${Sim.hedgeWord()} to line it, green: cover; crossed red: close range): ${u ? u.name : 'the piece'} moves there and can fire. Esc cancels.`
-      : `Click a highlighted field for ${u ? u.name : 'the piece'}. Esc cancels.`;
-    // (phone version) A touch screen gets the short one
-    const fingerWaiting = st.activeId ? 'Finish its move, or Skip on its card.' : computerToken ? `${noAction.slice(0, -1)}. Tap the table to hurry.` : st.drawn !== st.human ? noAction : `${yours}: tap a piece to give it its move.`;
-    $('#hint').textContent = touchScreen() ? fingerHint(view.mode, fingerWaiting, foes()) : text;
-  }
-
   // The goal on a map with nothing to take (Steve: the beach): destroy every piece of the other side
   function goalWithout() {
     // (each side by its name on this map: the Soviets and the Finns in the Winter War, Steve)
@@ -874,7 +831,7 @@ const UI = (() => {
     const more = $('#card .traits');
     $('#card').classList.toggle('no-traits', !more || !more.children.length);
     for (const row of document.querySelectorAll('#card .stats, #card .traits')) watchSliding(row);
-    hint(); bag(); banner();
+    bag(); banner();
   }
 
   // ---------- The bag of tokens, right of the button ----------
@@ -971,6 +928,6 @@ const UI = (() => {
     init, setState, update, asksForShot, asksForField, clickField, openAsk, closeMenu, litFieldRects, keepMenuClear, onARedBubble, chargesInto,
     inspect, actsOn, spots, moveSpotsFor, targets, shootTarget, rallies, rallyTarget, view, selected,
     selectSupport, inspectGun, chosenGun, dropSupport, supportState, flyToken, returnTokens, KIND, TOKEN,
-    parkMenu, unparkMenu, fingerHint,
+    parkMenu, unparkMenu,
   };
 })();

@@ -2470,6 +2470,14 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Assumed (Claude): the "piece move noise" is the click a piece makes when picked; German and mortar names lose "German" too; "(Rangers)", "(Fallschirmjäger)" and "(Guards)" gone after every Elite, as some were wrong (the 101st, the Finns); Finland's card a paler blue than Britain's navy
 - Tests: two new checks, 356 pass
 
+## 403. Kursk the right way round, no words in the bar (v289)
+
+- Steve, for the phone version: at Kursk the Germans and Soviets are on the wrong sides, with north at the top as in the other battles; take the clipped words in the middle of the bottom bar out altogether
+- Done: Kursk is seen from the far side (`flip`, as Stalingrad is), so the Germans are on the left (west) and the Soviets on the right (east); its picture in New game made again. The hint is gone from the bar on every screen, with its code
+- Assumed (Claude): on a table seen from the far side the bomber's compass now has N at the top too, and its card names the way to match (Kursk and Stalingrad)
+- Not done: the store's Kursk pictures and videos still show the old sides
+- Tests: two new checks, 358 pass
+
 ## Sessions
 
 | # | Date | Length | What we did |
@@ -2496,3 +2504,4 @@ How the game was made: each prompt, what was built, and the assumptions made.
 | 20 | 2026-12-26 | about an hour | Prompt 400: the Google Play app, Bocage Tactics, with its store pictures and videos |
 | 21 | 2026-12-27 | about an hour | Prompt 401: each shot in one row across the top, the card two rows and full width, an ✕ on the last game's summary, longer close up on the computer's piece, the waves behind everything |
 | 22 | 2026-12-28 | about an hour | Prompt 402: an arrow in every shot summary, steel buttons that click, cards in each country's colour with a scroll arrow, the table's marks on Rally and Ambush, moved German tanks and Finns' bases greyed |
+| 23 | 2026-12-28 | about 20 minutes | Prompt 403: the Germans on the left and the Soviets on the right at Kursk, no words in the bottom bar |

@@ -380,6 +380,8 @@ const MAPS = [
     noGoal: true,
     steppe: true,
     army: 'su',
+    // With north at the top the Germans came from the west, the left, and the Soviets from the east (Steve, 2026-12-28)
+    flip: true,
     names: { us: 'Soviets', de: 'Germans' },
     rows: [
       '..|....h....',
@@ -894,6 +896,12 @@ const SMALL_GUN = 1;
 const MINES = { need: 5 };
 const BOMBER_NAMES = { us: 'B-17', de: 'Ju 88' };
 const COMPASS_POINTS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+// The name of the way a heading points. North is always the top of the screen (Steve, 2026-12-28), so on a table seen from
+// the far side (flip) a heading has the name of the opposite point
+function compassPoint(heading, flip) {
+  const halfTurn = flip ? COMPASS_POINTS.length / 2 : 0;
+  return COMPASS_POINTS[(heading + halfTurn) % COMPASS_POINTS.length];
+}
 
 // Who starts on each side. Each side is spread at random over its own end of the board: this share of its width,
 // in cover where possible (the x, y below are only where they would stand without that)

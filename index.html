@@ -100,7 +100,6 @@
   #card.with-pic > :not(#actions):not(.pic) { grid-column: 2; }
   #card.with-pic #actions { grid-column: 3; }
   #card > .pic { grid-column: 1; grid-row: 1 / span 5; width: 100px; height: 80px; object-fit: contain; border-radius: 6px; background: rgba(0,0,0,.25); border: 1px solid var(--line); }
-  #hint { width: 190px; overflow-y: auto; }
   #panel h1 { font: 26px "Special Elite", monospace; margin: 0; letter-spacing: 2px; color: var(--accent); }
   .top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
   .top .links { display: flex; gap: 6px; }
@@ -135,7 +134,6 @@
   #card .traits:empty { display: none; }
   /* The buttons three to a column, filling down first, so the facts get the width (Steve, 2026-12-05) */
   #actions { display: grid; grid-auto-flow: column; grid-template-rows: repeat(3, auto); grid-auto-columns: minmax(110px, auto); gap: 4px; align-content: start; }
-  #hint { min-height: 1.4em; font-size: 12px; color: var(--warn); }
 
   /* The table, filling the screen above the bar */
   #board { order: 1; flex: 1 1 auto; position: relative; min-width: 0; min-height: 0; }
@@ -235,9 +233,8 @@
   .brand .top .links #help-btn, .brand .top .links #new-btn { font-size: 13px; padding: 3px 8px; white-space: nowrap; }
   .modal .buttons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
 
-  /* A narrower screen (Steve, 2026-12-05): a smaller picture, hint and round, so the card's buttons stay in view */
+  /* A narrower screen (Steve, 2026-12-05): a smaller picture and round, so the card's buttons stay in view */
   @media (max-width: 1450px) {
-    #hint { width: 140px; }
     #round { font-size: 22px; letter-spacing: 1px; }
     #card.with-pic { grid-template-columns: 80px minmax(140px, 1fr) auto; }
     #card > .pic { width: 80px; height: 70px; }
@@ -252,7 +249,6 @@
     #card > .pic { display: none; }
     #card.with-pic > :not(#actions):not(.pic) { grid-column: 1; }
     #card.with-pic #actions { grid-column: 2; }
-    #hint { width: 110px; }
     #bagbox { gap: 8px; }
     #bag-timer { display: none; }
     .bagside { grid-template-columns: repeat(4, 17px); grid-auto-rows: 17px; gap: 3px; }
@@ -318,8 +314,8 @@
     .brand { min-width: 0; }
     .brand h1, #goal, #clock { display: none; }
     .brand .top .links button, .brand .top .links #help-btn, .brand .top .links #new-btn { font-size: 12px; padding: 6px 8px; }
-    #hint { flex: 1 1 auto; width: auto; max-height: 46px; font-size: 12px; line-height: 1.25; overflow: hidden; }
-    #bagbox { gap: 6px; }
+    /* (no words between the buttons and the tokens, Steve 2026-12-28: the tokens and the round stay at the right) */
+    #bagbox { gap: 6px; margin-left: auto; }
     .bagside { grid-template-columns: repeat(6, 13px); grid-auto-rows: 13px; gap: 2px; }
     .tok { width: 13px; height: 13px; font-size: 8px !important; border-width: 1px !important; }
     .tok.timer { width: 22px; height: 22px; border-width: 2px !important; }
@@ -385,14 +381,14 @@
     #result p { font-size: 13px; }
     #help .help-tab > ul { columns: 2; }
   }
-  /* A small phone: the bar's two long buttons say it in a word, so what to do next isn't cut off (Steve, 2026-12-19) */
+  /* A small phone: the bar's two long buttons say it in a word, so the bar fits (Steve, 2026-12-19) */
   @media (max-height: 520px) and (max-width: 780px) {
     .brand .top .links #help-btn, .brand .top .links #new-btn { font-size: 0; }
     #help-btn::after, #new-btn::after { content: attr(data-short); font-size: 13px; }
     #panel { gap: 5px; }
     .brand .top .links { gap: 4px; }
     .brand .top .links button { padding: 6px 5px; }
-    /* (the tokens in the bar smaller, seven a row, so the words get the room) */
+    /* (the tokens in the bar smaller, seven a row, so the bar fits) */
     .bagside { grid-template-columns: repeat(7, 10px); grid-auto-rows: 10px; gap: 1px; }
     #bagbox .tok { width: 10px; height: 10px; }
     #round { font-size: 13px; }
@@ -403,7 +399,7 @@
 <aside id="panel">
   <div class="brand">
   <div class="top">
-    <h1><span class="name-web">HEDGEROW</span><span class="name-app">BOCAGE TACTICS</span> <span id="ver" style="font-size:11px;color:var(--muted);letter-spacing:0">v288</span> <a id="prompts-link" href="prompts.html" target="_blank" rel="noopener" title="How the game was made, prompt by prompt">Prompts</a></h1>
+    <h1><span class="name-web">HEDGEROW</span><span class="name-app">BOCAGE TACTICS</span> <span id="ver" style="font-size:11px;color:var(--muted);letter-spacing:0">v289</span> <a id="prompts-link" href="prompts.html" target="_blank" rel="noopener" title="How the game was made, prompt by prompt">Prompts</a></h1>
     <div class="links"><button id="gfx-btn" title="Graphics: Fast for slower computers, or Detailed. Click to swap">⚡ Fast</button><button id="sound-btn" title="Sound on or off">🔊</button><button id="help-btn" data-short="Help">How to play</button><button id="new-btn" data-short="New">New game</button></div>
   </div>
   <div id="clock"></div>
@@ -412,7 +408,6 @@
 
 
   <div class="box" id="card"></div>
-  <div id="hint"></div>
 
   <div id="bagbox"><div class="bagside" id="bag-us"></div><div id="bag-timer"></div><div class="bagside" id="bag-de"></div><div id="round"></div></div>
 
@@ -668,20 +663,20 @@
 </div>
 
 <script src="js/three.min.js"></script>
-<script src="js/data.js?v=288"></script>
-<script src="js/sim.js?v=288"></script>
-<script src="js/save.js?v=288"></script>
-<script src="js/sound.js?v=288"></script>
-<script src="js/models.js?v=288"></script>
-<script src="js/fire.js?v=288"></script>
-<script src="js/chute.js?v=288"></script>
-<script src="js/labels.js?v=288"></script>
-<script src="js/scenery.js?v=288"></script>
-<script src="js/hud.js?v=288"></script>
-<script src="js/board3d.js?v=288"></script>
-<script src="js/ui.js?v=288"></script>
-<script src="js/tutorial.js?v=288"></script>
-<script src="js/touch.js?v=288"></script>
-<script src="js/main.js?v=288"></script>
+<script src="js/data.js?v=289"></script>
+<script src="js/sim.js?v=289"></script>
+<script src="js/save.js?v=289"></script>
+<script src="js/sound.js?v=289"></script>
+<script src="js/models.js?v=289"></script>
+<script src="js/fire.js?v=289"></script>
+<script src="js/chute.js?v=289"></script>
+<script src="js/labels.js?v=289"></script>
+<script src="js/scenery.js?v=289"></script>
+<script src="js/hud.js?v=289"></script>
+<script src="js/board3d.js?v=289"></script>
+<script src="js/ui.js?v=289"></script>
+<script src="js/tutorial.js?v=289"></script>
+<script src="js/touch.js?v=289"></script>
+<script src="js/main.js?v=289"></script>
 </body>
 </html>

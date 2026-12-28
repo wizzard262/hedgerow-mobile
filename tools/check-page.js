@@ -40,8 +40,7 @@ async function checkPlayers() {
   for (let k = 0; k < 8 && seenSides.size < 2; k++) {
     const side = await humanToken();
     seenSides.add(side);
-    const hint = await page.textContent('#hint');
-    console.log(`  token ${side}: human is ${await page.evaluate(() => Game.state.human)} | ${hint.slice(0, 50)}`);
+    console.log(`  token ${side}: human is ${await page.evaluate(() => Game.state.human)}`);
     // Pass it, from a piece's menu
     // (a piece a click really lands on: in a shared field the click can pick one beside it that has already gone)
     const p = await page.evaluate(() => {

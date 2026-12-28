@@ -6138,7 +6138,7 @@ check('phone version: the camera zooms in at most 4 times, never out past the wh
   assert(/PlaneGeometry\(cols \+ (\d+), rows \+ (\d+)\)/.test(fs.readFileSync(path.join(__dirname, '..', 'js', 'models.js'), 'utf8')) && +RegExp.$1 >= 2 * ZOOM.extraX + 10 && +RegExp.$2 >= 2 * ZOOM.extraZ + 10, 'the table is too small for the spare edge');
 });
 
-check('phone version: one tap does an order (the bomber is dragged and sent); no Whole board or Cancel button; words for fingers; phones start on Fast', () => {
+check('phone version: one tap does an order (the bomber is dragged and sent); no Whole board or Cancel button; phones start on Fast', () => {
   const main = fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8');
   // No order needs a second tap
   assert(!main.includes('tapConfirmed'), 'a tap on an order still needs a second tap');
@@ -6146,15 +6146,6 @@ check('phone version: one tap does an order (the bomber is dragged and sent); no
   assert(!/^\s*(if \(.*\) )?tooltip\(e, f/m.test(main), 'a box still describes the field');
   // A drag's click is swallowed before the table sees it
   assert(main.includes('if (!fingers.swallowClick()) return;'), 'the end of a drag clicks the table');
-  // The hint short, in words for a finger, for every order, and no tapping twice
-  const fingerHint = vm.runInThisContext('(' + pageCode('ui.js', 'function fingerHint(mode, waiting, foeName) {', '\n  }') + ')');
-  assert(fingerHint(null, 'Your token: tap a piece to give it its move.', 'Germans') === 'Your token: tap a piece to give it its move.', 'with no order the hint lost whose token it is');
-  for (const mode of ['go', 'charge', 'moveShoot', 'shoot', 'halfShot', 'hullMg', 'rally', 'fire:bomber', 'fire:mortars', 'fire:artillery', 'something new']) {
-    const h = fingerHint(mode, '', 'Germans');
-    assert(h.length <= 80, `the ${mode} hint is too long for a phone (${h.length})`);
-    assert(!/click|Esc\b|✕/i.test(h) && /tap/i.test(h), `the ${mode} hint is not in words for a finger`);
-    assert(!/twice|again/i.test(h), `the ${mode} hint still says tap twice`);
-  }
   // Phones and tablets start on Fast; a desktop still on Detailed
   assert(graphicsGuess('Apple GPU', 6, 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148') === 'fast', 'an iPhone started on Detailed');
   assert(graphicsGuess('ANGLE (NVIDIA, NVIDIA GeForce RTX 3060)', 16, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0') === 'detailed', 'a desktop lost Detailed');
@@ -6440,8 +6431,6 @@ check('2026-12-13: on a computer the game opens in a phone-sized frame, laid out
   const phone = fs.readFileSync(path.join(__dirname, '..', 'phone.html'), 'utf8');
   assert(phone.includes('width: 844px; height: 390px;') && phone.includes("asked.set('phone', '')") && phone.includes("'index.html?'"), 'the frame is not a phone held sideways, or does not tell the game');
   assert(phone.includes('href="index.html?desktop"'), 'no way back to the whole window');
-  // Inside it the mouse is a finger: finger hints
-  assert(pageCode('ui.js', 'const touchScreen', ';').includes('phoneFrame ||'), 'the frame gets the mouse hints');
   // Graphics as on a phone: Fast to start, its own remembered choice
   assert(pageCode('board3d.js', 'function startingTier() {', '\n  }').includes("if (inPhoneFrame) return 'fast';"), 'the frame does not start on Fast');
   // The tools still test the whole-window page
@@ -7038,6 +7027,25 @@ check('2026-12-26: the store pictures, words and videos are all there and fit wh
     const bytes = fs.statSync(path.join(STORE, 'videos', `bocage-tactics-${video}.mp4`)).size;
     assert(bytes > 1e6 && bytes < 100e6, `${video} is empty, or too big for GitHub`);
   }
+});
+
+check('2026-12-28: at Kursk the Germans are on the left (west) and the Soviets on the right (east), north at the top', () => {
+  const kursk = MAPS.find(m => m.id === 'kursk');
+  assert(kursk.army === 'su' && kursk.flip === true, 'the Soviets are not on the right');
+  // The bomber's compass agrees: a heading down the board's rows is north on a table seen from the far side
+  assert(compassPoint(0, false) === 'N' && compassPoint(4, false) === 'E', 'the compass is wrong on a plain table');
+  assert(compassPoint(8, true) === 'N' && compassPoint(12, true) === 'E', 'the compass is wrong on a turned table');
+  const board = fs.readFileSync(path.join(__dirname, '..', 'js', 'board3d.js'), 'utf8');
+  assert(board.includes('compass.card.rotation.z = flipped ? Math.PI : 0;'), 'the compass card does not turn with the table');
+});
+
+check('2026-12-28: no words in the middle of the bottom bar', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'ui.js'), 'utf8');
+  assert(!html.includes('hint"') && !html.includes('#hint') && !ui.includes('#hint'), 'the words are still in the bar');
+  // The tokens and the round stay at the right of a phone's bar
+  const phone = html.slice(html.indexOf('@media (max-height: 520px) {'));
+  assert(/#bagbox \{[^}]*margin-left: auto/.test(phone), 'the tokens slid to the middle');
 });
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');
