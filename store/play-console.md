@@ -2,10 +2,10 @@
 
 The listing's own words and pictures are in [listing.md](listing.md). If a question isn't here, the facts to answer from are "no data leaves the phone, no permissions, no ads, no purchases, no accounts, no chat, no links".
 
-## Where it stands (2026-12-27)
+## Where it stands (2026-12-28)
 
 - App made in Play Console: app ID `4973313325239812687`, package `com.harriercarrier.bocagetactics`
-- Internal testing: 1.1 (version code 2, game v287) is out to the tester list **Me** since 2026-12-27; 1.0 (version code 1, game v280) before it. Testers join at https://play.google.com/apps/internaltest/4701349703519202196
+- Internal testing: 1.2 (version code 3, game v288) is out to the tester list **Me** since 2026-12-28; 1.1 (version code 2, game v287) and 1.0 (version code 1, game v280) before it. Testers join at https://play.google.com/apps/internaltest/4701349703519202196
 - Until Google has reviewed the app, testers see it as "com.harriercarrier.bocagetactics (unreviewed)"
 - Store listing: words, icon, banner, 24 screenshots and trailer saved; AI asset declaration: Don't label (Steve, 2026-12-27: real game shots and its own 3D models)
 - Saved, **not sent for review** (Steve, 2026-12-26: not yet): category Strategy and all 10 forms below. Contact email and website are set
@@ -43,7 +43,7 @@ Release notes:
 
 ```
 <en-US>
-Each shot's dice in one row across the top. A piece's details in two rows along the bottom. A longer look at the computer's piece before it moves. The waves no longer cut into the landing boats.
+Steel plate buttons that click. Every shot now says who it was at, artillery and hand to hand too. Each country's cards in its own colour, with an arrow when there is more to slide to. The same marks on the buttons as on the table. German tanks that have moved are easier to tell apart.
 </en-US>
 ```
 
