@@ -5,11 +5,12 @@ The listing's own words and pictures are in [listing.md](listing.md). If a quest
 ## Where it stands (2026-12-28)
 
 - App made in Play Console: app ID `4973313325239812687`, package `com.harriercarrier.bocagetactics`
-- Internal testing: 1.2 (version code 3, game v288) is out to the tester list **Me** since 2026-12-28; 1.1 (version code 2, game v287) and 1.0 (version code 1, game v280) before it. Testers join at https://play.google.com/apps/internaltest/4701349703519202196
+- Internal testing: 1.3 (version code 4, game v289) is out to the tester list **Me** since 2026-12-28; 1.2 (version code 3, game v288), 1.1 (version code 2, game v287) and 1.0 (version code 1, game v280) before it. Testers join at https://play.google.com/apps/internaltest/4701349703519202196
 - Until Google has reviewed the app, testers see it as "com.harriercarrier.bocagetactics (unreviewed)"
 - Store listing: words, icon, banner, 24 screenshots and trailer saved; AI asset declaration: Don't label (Steve, 2026-12-27: real game shots and its own 3D models)
 - Saved, **not sent for review** (Steve, 2026-12-26: not yet): category Strategy and all 10 forms below. Contact email and website are set
 - Ratings given: PEGI 12, ESRB Everyone 10+, USK 12, Australia PG (violence answers: people and vehicles, realistic war setting, seen from a distance, no blood)
+- The Kursk store pictures and videos were made before v289: they show the armies on the old sides and the words in the bar. Make them again before production (`tools/make-screenshots.js`, `tools/make-videos.js`)
 - Still to do before production: Steve's phone test, then Steve says when to send it
 
 ## App content (only needed before production, not for internal testing)
@@ -43,7 +44,7 @@ Release notes:
 
 ```
 <en-US>
-Steel plate buttons that click. Every shot now says who it was at, artillery and hand to hand too. Each country's cards in its own colour, with an arrow when there is more to slide to. The same marks on the buttons as on the table. German tanks that have moved are easier to tell apart.
+Kursk the right way round: the Germans on the left, the Soviets on the right, north at the top. The words cut off in the middle of the bottom bar are gone. The bomber's compass always has north at the top.
 </en-US>
 ```
 
