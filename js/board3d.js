@@ -2567,20 +2567,22 @@ const Board = (() => {
   // or 'dim' (a Finn that has moved: its own colours, darker and solid, Steve 2026-12-17: greyed and see-through on the
   // snow, the green Vickers looked white, like the Soviets' whitewashed tanks)
   // The tint for a side's piece that has had its go: Americans (and whoever plays that side) light green, the Finns
-  // dimmed, the Germans grey
-  function movedTint(side) {
+  // dimmed, the Germans grey, and their tanks a pale ash (Steve, 2026-12-28: panzer grey turned grey hardly showed)
+  function movedTint(side, tank = false) {
     if (side === 'us') return 'green';
     if (deArmy === 'fi') return 'dim';
-    return 'grey';
+    return tank ? 'ash' : 'grey';
   }
   // A colour in the tint: how light it is, kept, in grey or a pale green; dimmed, its own colour darker.
   // Returns [red, green, blue]
   const DIM = 0.55;                  // how much of its own colour a dimmed piece keeps
+  const DIM_BASE = 0.2;              // the plain grey its base goes (Steve, 2026-12-28: a moved Finn's base stayed brown)
   function tinted(r, g, b, tint) {
     if (tint === 'dim') return [r * DIM, g * DIM, b * DIM];
     const l = r * 0.3 + g * 0.59 + b * 0.11;
     if (tint === 'green') return [0.32 + l * 0.35, 0.58 + l * 0.35, 0.28 + l * 0.3];
-    const grey = l * 0.8 + 0.06;
+    // (ash: pale all over, the camouflaged tanks and the plain grey ones much alike)
+    const grey = tint === 'ash' ? 0.3 + Math.min(l, 0.3) * 0.3 : l * 0.8 + 0.06;
     return [grey, grey, grey];
   }
   // A painted mesh's colours (on its points, see Models.mergeParts) in the tint, or its own with none. Each tint is
@@ -2611,13 +2613,17 @@ const Board = (() => {
       if (c.userData.painted) tintPoints(c, tint);
       if (!tint) return;
       c.userData.orig = c.material;
+      // (only a flocked base has several materials: its top, its edge, its underside)
+      const isBase = Array.isArray(c.material);
       const swap = m => {
-        const key = m.uuid + tint;
+        const key = m.uuid + tint + (isBase ? 'base' : '');
         if (!greyCache[key]) {
           const k = m.clone();
           // (a painted mesh's material stays white: its points carry the tint)
           if (k.color && !c.userData.painted) k.color.setRGB(...tinted(k.color.r, k.color.g, k.color.b, tint));
-          // Dimmed: its own look, pattern and all, solid (see-through on snow it looks white)
+          // Dimmed: a base plain grey, the flock off it
+          if (tint === 'dim' && isBase) { k.map = null; k.color.setRGB(DIM_BASE, DIM_BASE, DIM_BASE); }
+          // The rest its own look, pattern and all; solid (see-through on snow it looks white)
           if (tint === 'dim') { greyCache[key] = k; return k; }
           if (k.map) k.map = null;
           k.transparent = true; k.opacity = 0.75;
@@ -2625,7 +2631,7 @@ const Board = (() => {
         }
         return greyCache[key];
       };
-      c.material = Array.isArray(c.material) ? c.material.map(swap) : swap(c.material);
+      c.material = isBase ? c.material.map(swap) : swap(c.material);
     });
   }
 
@@ -2640,7 +2646,7 @@ const Board = (() => {
       // (in ambush it hasn't finished: it goes light green or grey once it has fired, Steve)
       const done = u.acted && !u.ambush && !movingNow && !activeNow && !h;
       // Moved this round: Americans light green, Germans grey (Steve), whichever side the player has
-      const tint = done && u.x !== null ? movedTint(u.side) : false;
+      const tint = done && u.x !== null ? movedTint(u.side, Sim.isTank(u)) : false;
       // A knocked-out tank stays on the table as its wreck (see updateWrecks)
       const wrecked = u.x === null && st.wrecks.some(w => w.id === u.id);
       if (g) { g.visible = h ? h.visible : u.x !== null || wrecked; greyOut(g, tint); }
@@ -4240,18 +4246,21 @@ const Board = (() => {
       if (f.kind === 'melee') {
         for (const b of f.strikes) {
           if (!b.faces.length) continue;
-          const names = b.strikers.map(id => (st.units.find(u => u.id === id) || { name: '' }).name).filter(Boolean);
+          const namesOf = ids => ids.map(id => (st.units.find(u => u.id === id) || { name: '' }).name).filter(Boolean).join(' and ');
+          // Who struck, and at whom, as a shot says it (Steve, 2026-12-28)
+          const strikers = namesOf(b.strikers) || 'Hand to hand';
+          const victims = namesOf(b.victims);
           const hits = b.faces.filter(d => d.hit).length;
-          out.push({ side: b.side, faces: b.faces, text: [names.join(' and ') || 'Hand to hand', `hand to hand · ${hits} hit${hits === 1 ? '' : 's'}`] });
+          out.push({ side: b.side, faces: b.faces, text: [victims ? `${strikers} → ${victims}` : strikers, `hand to hand · ${hits} hit${hits === 1 ? '' : 's'}`] });
         }
         continue;
       }
       if (!f.faces || !f.faces.length) continue;
       const text = shotTagText(st, f);
       // A mortar or artillery mission, or a bomber run: one row of many (consecutive rolls of the same guns or plane)
-      const who = text[0].split(' → ')[0];
+      const [who, target] = text[0].split(' → ');
       const mission = f.support ? f.support + '/' + f.side : null;
-      out.push({ side: f.side, faces: f.faces, text, mission, who });
+      out.push({ side: f.side, faces: f.faces, text, mission, who, target });
     }
     return out;
   }
@@ -4283,16 +4292,14 @@ const Board = (() => {
   function shotTagText(st, f) {
     const shooter = f.from ? st.units.find(u => u.id === f.from.id) : null;
     const gunName = f.support === 'bomber' ? Sim.bomberName(f.side) : gunNameOf(f.side, f.support);
-    // ("Our" only with one human playing: two humans, or two robots, have no "our")
-    const onePlayer = st.mode === 'us' || st.mode === 'de';
-    const whose = onePlayer && f.side === st.human ? 'Our' : f.side === 'de' ? 'German' : british ? 'British' : soviet ? 'Soviet' : 'American';
     // (a mine has nobody firing it)
     if (f.kind === 'mine') {
       const hit = f.faces.filter(r => r.hit).length;
       const victim = f.to && st.units.find(u => u.id === f.to.id);
       return [`Mine → ${victim ? victim.name : 'a piece'}`, `needs ${f.need}+ · ${hit ? 'it goes off' : 'no mine'}`];
     }
-    const who = shooter ? shooter.name : `${whose} ${gunName}`;
+    // (guns off the board by their name alone, no "Our" or "American": the row's colour says whose, Steve 2026-12-28)
+    const who = shooter ? shooter.name : gunName;
     const need = f.need > MAX_NEED ? 'HAIL MARY: 6, then 6' : `needs ${f.need}+`;
     const hits = f.faces.filter(r => r.hit).length;
     // Taking cover (Steve: the tag says so; its +2 is in the score needed)
@@ -4650,12 +4657,13 @@ const Board = (() => {
   }
 
   // A picture of a piece for the bottom panel (Steve): its models on their own, lit like the table, seen from the front
-  // and a little above. which: 'mortars' or 'artillery' for the guns off the board. Made once for each side and kind
+  // and a little above. which: 'mortars' or 'artillery' for the guns off the board. Made once for each army and kind
+  // (both sides' armies change with the battle: the Finns had the Germans' pictures from the battle before, Steve 2026-12-28)
   const portraits = {};
   let studio = null;
   // elite: as the piece looks on the table (Steve: Rangers, Fallschirmjäger, the gold band)
   function portrait(side, kind, elite = false, arms = '') {
-    const key = side + ':' + kind + (elite ? ':elite' : '') + (arms ? ':' + arms : '') + (side === 'us' ? ':' + army : '') + (navy && side === 'us' ? ':' + navy : '');
+    const key = side + ':' + kind + (elite ? ':elite' : '') + (arms ? ':' + arms : '') + ':' + (side === 'us' ? army : deArmy) + (navy && side === 'us' ? ':' + navy : '');
     if (portraits[key]) return portraits[key];
     // One small renderer, scene and camera for every picture
     if (!studio) {

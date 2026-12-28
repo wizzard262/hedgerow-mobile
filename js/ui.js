@@ -373,7 +373,7 @@ const UI = (() => {
     // 2026-12-18: its card reads Ready, as yours does when you pick it)
     const acted = u.acted && view.beforeGo !== u.id;
     if (u.down && acted) return `<span class="pill bad">☂️ ${inCover}</span>`;
-    if (u.ambush) return '<span class="pill ready">🪤 In ambush</span>';
+    if (u.ambush) return `<span class="pill ready">${AMBUSH_MARK} In ambush</span>`;
     const moved = '<span class="pill done">✓ Moved this round</span>';
     // Shaken: it says so, and whether it has moved this round as well (Steve, 2026-11-21)
     if (u.shocked) return `<span class="pill bad">${shaken}</span>${acted ? ' ' + moved : ''}`;
@@ -561,7 +561,7 @@ const UI = (() => {
     // (Steve, 2026-11-27: those are always better). The guns keep theirs, on their own card
     const canSkip = Sim.offersSkip(st, u);
     // Any piece can lie in ambush instead (Steve): it gives up its move and waits, until it fires or the round ends
-    b.push({ mode: 'ambush', label: '🪤 Ambush', ok: Sim.canAmbush(st, u), title: 'Give up its move and wait: it fires as soon as an enemy moves or shoots in its sight, if it can hit on 6 or less. Ends with the round', run: () => Sim.actAmbush(st, u) });
+    b.push({ mode: 'ambush', label: `${AMBUSH_MARK} Ambush`, ok: Sim.canAmbush(st, u), title: 'Give up its move and wait: it fires as soon as an enemy moves or shoots in its sight, if it can hit on 6 or less. Ends with the round', run: () => Sim.actAmbush(st, u) });
     // Anyone who could take cover under fire can do it on its own token too (Steve, 2026-11-24: holding the goal, say)
     const ducks = !Sim.isTank(u) && !PIECES[u.kind].fixed;
     if (ducks) b.push({ mode: 'cover', label: '☂️ Take cover', ok: Sim.canTakeCover(st, u), title: 'Give up its move: its men get down, and every shot or shell at it needs two more for the rest of the round', run: () => Sim.actTakeCover(st, u) });
@@ -587,7 +587,7 @@ const UI = (() => {
     const add = (mode, label, ok, title) => b.push({ mode, label, ok: can && ok, title });
     // A shaken piece can still act (moving and charging half as far), or use its move to try to rally itself
     if (Sim.canSelfRally(st, u)) {
-      b.push({ mode: 'selfRally', label: '📣 Rally itself', ok: true, title: 'Its move: it shakes it off (a rally always works)', run: () => Sim.actSelfRally(st, u) });
+      b.push({ mode: 'selfRally', label: `${RALLY_MARK} Rally`, ok: true, title: 'Its move: it shakes it off (a rally always works)', run: () => Sim.actSelfRally(st, u) });
     }
     if (u.kind === 'company' || Sim.isTank(u)) {
       const fight = Sim.chargeSpots(st, u).some(p => Sim.at(st, p.x, p.y, enemy()).length);
@@ -603,7 +603,7 @@ const UI = (() => {
       add('shoot', '🎯 Shoot', Sim.mayFire(u) && Sim.targets(st, u).length > 0, `His submachine gun: ${PIECES[u.kind].soft} dice, at close range only`);
       // Rallying isn't his move (Steve): two rallies if he stays put or charges (before, after or either side of the
       // charge), one if he shoots or moves and shoots (before or after). Only with someone in reach to rally
-      if (Sim.captainCanRally(st, u)) b.push({ mode: 'rally', label: '📣 Rally', ok: true, title: 'Get a piece that took cover up and moving, or steady a shaken one (himself too), up to three fields away. Two rallies a round if he stays put or charges, one if he shoots or moves and shoots. Skip turn to stop before using them all' });
+      if (Sim.captainCanRally(st, u)) b.push({ mode: 'rally', label: `${RALLY_MARK} Rally`, ok: true, title: 'Get a piece that took cover up and moving, or steady a shaken one (himself too), up to three fields away. Two rallies a round if he stays put or charges, one if he shoots or moves and shoots. Skip turn to stop before using them all' });
     } else {
       // Bazooka and Panzerschreck teams go one field further (Steve)
       const further = PIECES[u.kind].extraMove > 0;
@@ -626,9 +626,16 @@ const UI = (() => {
     return b;
   }
 
+  // The small marks on the buttons and cards, the same as on the table (Steve, 2026-12-28): the blue circle and cross-hair
+  // of a piece to rally, the red and yellow striped ring of one in ambush (both drawn in index.html's styles)
+  const RALLY_MARK = '<i class="mark rally-mark"></i>';
+  const AMBUSH_MARK = '<i class="mark ambush-mark"></i>';
+
   // The piece's picture at the left of the panel (Steve)
   function picture(box, side, kind, elite = false, arms = '') {
-    box.className = 'with-pic';
+    // (its background in its army's own colour, from its token: Steve, 2026-12-28)
+    const army = side === 'us' ? Sim.armyOf(st) : Sim.deArmyOf(st);
+    box.className = `with-pic army-${army}`;
     const img = el('img', 'pic');
     img.src = Board.portrait(side, kind, elite, arms);
     img.alt = '';
@@ -660,6 +667,19 @@ const UI = (() => {
     return PIECES[u.kind].men ? `${PIECES[u.kind].men} men` : '';
   }
 
+  // An arrow at the end of a card's row that has more to slide to (Steve, 2026-12-28): the right end, the left or both
+  function showSlideArrows(row) {
+    const spare = 2;                    // px: sizes are rounded, so this near an end counts as there
+    const hidden = row.scrollWidth - row.clientWidth;
+    row.classList.toggle('more-left', row.scrollLeft > spare);
+    row.classList.toggle('more-right', row.scrollLeft < hidden - spare);
+  }
+  // Kept right as the row slides, and as it first shows or changes size
+  function watchSliding(row) {
+    row.addEventListener('scroll', () => showSlideArrows(row), { passive: true });
+    if (window.ResizeObserver) new ResizeObserver(() => showSlideArrows(row)).observe(row);
+  }
+
   function card() {
     const u = selected(), box = $('#card');
     box.innerHTML = '';
@@ -679,7 +699,7 @@ const UI = (() => {
       // One anti-tank die: artillery as any other hit, mortars only shaking a tank (Steve)
       if (which === 'mortars') does.push(`🛡️ ${S.hard} die on a tank: only shakes it, or kills it if already shaken`);
       if (which === 'artillery') does.push(`🛡️ ${S.hard} die on a tank`);
-      if (which !== 'bomber' && S.splash) does.push(`💥 ${S.splash} die on every piece in the 4 fields next to it, including ${mine ? 'your' : 'their'} own`);
+      if (which !== 'bomber' && S.splash) does.push(`💥 ${S.splash} die on every piece in the 4 fields next to it`);
       box.append(el('div', 'stats', [gunState(side, which), ...does].map(s => `<span>${s}</span>`).join('')));
       // The other side's: just what it is, no actions
       if (!mine) return;
@@ -722,20 +742,22 @@ const UI = (() => {
     // (a machine-gun team, Steve 2026-11-21: on its card, that it can move and lie in ambush on the same go)
     // (the anti-tank guns too, Steve 2026-11-27; the 88 never moves, it turns)
     const movedWord = PIECES[u.kind].emplaced ? 'turning' : 'moving';
-    const mgAmbush = Sim.movesThenAmbushes(u) ? `🪤 After ${movedWord} it lies in ambush by itself (no shot after ${movedWord})` : '';
+    const mgAmbush = Sim.movesThenAmbushes(u) ? `${AMBUSH_MARK} After ${movedWord} it lies in ambush (no shot after ${movedWord})` : '';
     const dice = `🎲 ${Sim.menDiceShown(u, f)} dice vs men${closeOnly}${f.hard ? `, ${Sim.diceShown(f.hard)} vs tanks` : ''}${molotov}${hull}`;
     // A tank's armour (Steve): what it adds to the score anti-tank dice need
     const armour = Sim.isTank(u) ? `🛡️ Armour +${Sim.armourOf(u)}` : '';
     const inCover = `Taking cover: +2 cover; ${u.kind === 'captain' ? 'no rallies until next round' : 'the captain can get it up'}`;
-    const status = statePill(u, inCover, 'Shaken: +1 to hit, half moves');
+    const status = statePill(u, inCover, 'Shaken');
+    // (what shaken does goes with the facts: beside the name the buttons covered it, 2026-12-28)
+    const shaken = u.shocked ? '😵 +1 to hit, half moves' : '';
     // Its state (Ready, Moved, Shaken…) beside its name, so the facts below get the room (Steve, 2026-12-05)
     // (no line under it saying what it is again, nor its army: its corner of the screen says whose it is, Steve 2026-12-18)
     box.append(el('div', 'name', `${cardTitle(u)}${u.quality === 'elite' ? ' ★' : ''} ${status}`));
-    // Elite troops say so (Steve): Rangers or Fallschirmjäger, one less needed to hit; with the facts now
-    const eliteName = u.side === 'de' ? 'Fallschirmjäger' : Sim.armyOf(st) === 'us' ? 'Rangers' : 'Guards';
-    const elite = u.quality === 'elite' ? `★ <b class="elite">Elite</b> (${eliteName}): −1 to hit` : '';
+    // Elite troops say so (Steve): one less needed to hit; with the facts now. Not who they are: their name says it
+    // (Steve, 2026-12-28)
+    const elite = u.quality === 'elite' ? '★ <b class="elite">Elite</b>: −1 to hit' : '';
     // (phone version, Steve 2026-12-12: no 📍 line saying where it stands)
-    box.append(el('div', 'stats', [elite, strength, dice, armour, mgAmbush].filter(Boolean).map(s => `<span>${s}</span>`).join('')));
+    box.append(el('div', 'stats', [shaken, elite, strength, dice, armour, mgAmbush].filter(Boolean).map(s => `<span>${s}</span>`).join('')));
     // Aboard a boat, or a lorry driving itself: no orders to give
     const own = ownWay(u);
     // What marks it out (Steve, 2026-11-27: small gun, fast and so on), one line each, at the very bottom of the card
@@ -851,6 +873,7 @@ const UI = (() => {
     // (nothing on its second row: its facts go there, on a phone)
     const more = $('#card .traits');
     $('#card').classList.toggle('no-traits', !more || !more.children.length);
+    for (const row of document.querySelectorAll('#card .stats, #card .traits')) watchSliding(row);
     hint(); bag(); banner();
   }
 

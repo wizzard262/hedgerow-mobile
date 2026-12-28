@@ -5788,7 +5788,7 @@ check('2026-11-21 fix: a machine-gun team can move and lie in ambush on the same
   assert(move.includes('ambushAfterMoving(st, u)'), 'the computer\'s MG does not lie in ambush after moving');
   // Its card says it does
   const card = pageCode('ui.js', 'const mgAmbush = ', ';');
-  assert(card.includes('lies in ambush by itself') && pageCode('ui.js', 'const mgAmbush = ', '[elite, strength, dice, armour, mgAmbush]'), 'the card says nothing of it');
+  assert(card.includes('it lies in ambush (no shot') && pageCode('ui.js', 'const mgAmbush = ', '[shaken, elite, strength, dice, armour, mgAmbush]'), 'the card says nothing of it');
   Sim.newGame(1);
 });
 
@@ -6073,9 +6073,9 @@ check('2026-11-27: the anti-tank guns lie in ambush by themselves after moving (
   assert(gun.ambush && !gun.mayAmbush && Sim.activationOver(g), 'the 88 did not lie in ambush by itself after turning');
   assert(turned.lines[0].includes('turns to face north, and lies in ambush'), `the report says "${turned.lines[0]}"`);
   // Its card says after turning, the PaK's after moving
-  const cardLine = vm.runInThisContext(`(u => { ${pageCode('ui.js', 'const movedWord = ', ";\n")} return ${pageCode('ui.js', 'Sim.movesThenAmbushes(u) ?', ": '';").replace(/;$/, '')}; })`);
-  assert(cardLine(gun).includes('After turning it lies in ambush by itself'), `the 88's card says "${cardLine(gun)}"`);
-  assert(cardLine({ kind: 'pak' }).includes('After moving it lies in ambush by itself'), `the PaK's card says "${cardLine({ kind: 'pak' })}"`);
+  const cardLine = vm.runInThisContext(`(u => { const AMBUSH_MARK = ''; ${pageCode('ui.js', 'const movedWord = ', ";\n")} return ${pageCode('ui.js', 'Sim.movesThenAmbushes(u) ?', ": '';").replace(/;$/, '')}; })`);
+  assert(cardLine(gun).includes('After turning it lies in ambush (no shot'), `the 88's card says "${cardLine(gun)}"`);
+  assert(cardLine({ kind: 'pak' }).includes('After moving it lies in ambush (no shot'), `the PaK's card says "${cardLine({ kind: 'pak' })}"`);
   Sim.newGame(1);
 });
 
@@ -6220,7 +6220,55 @@ check('phone version: the token lands in the top corner of its side of the scree
   assert(phone.includes('#card { position: fixed; left: 0; right: 0; bottom: calc(54px + var(--bottom));'), 'the card is not right across the bottom');
 });
 
-check('phone version: no timer token and no I go, you go; New game is a list of battles with four points each and a Start, Human or Computer for the left and right', () => {
+check('phone version: every shot, mission and hand-to-hand blow says who → at whom, guns by their name alone (Steve, 2026-12-28)', () => {
+  const units = [{ id: 'A', name: '1st Platoon' }, { id: 'g', name: 'MG 42' }, { id: 'p', name: 'Panzer IV' }];
+  const rollsOf = vm.runInThisContext('((MAX_NEED, gunNameOf) => { ' + pageCode('board3d.js', 'function shotTagText(st, f) {', '\n  }') + '\n' + pageCode('board3d.js', 'function rollsOf(st) {', '\n  }') + '\n return rollsOf; })')(6, (side, which) => Sim.gunStats(which, side).name);
+  const rollHtml = vm.runInThisContext('((dieHtml, safe) => ' + pageCode('hud.js', 'function rollHtml(group) {', '\n  }') + ')')(() => '', text => text);
+  const faces = () => [{ face: 6, hit: true }];
+  const shell = (support, id, side = 'us') => ({ kind: 'shell', support, side, faces: faces(), need: 4, to: { id } });
+  const wordsFor = fx => rollHtml(rollsOf({ units, fx, mode: 'us', human: 'us' }));
+  // One piece caught, then two
+  const one = wordsFor([shell('artillery', 'g')]);
+  assert(one.includes('<b>105 mm howitzers → MG 42</b>') && one.includes('needs 4+ · 1 hit'), one);
+  const two = wordsFor([shell('artillery', 'g'), shell('artillery', 'p')]);
+  assert(two.includes('<b>105 mm howitzers → MG 42 + 1 more</b>') && two.includes('2 pieces · 2 hits'), two);
+  // Mortars and the bomber, either side
+  for (const side of ['us', 'de']) for (const gun of ['mortars', 'artillery', 'bomber']) {
+    const words = wordsFor([shell(gun, 'g', side)]);
+    assert(words.includes(' → MG 42</b>') && !/Our|American|German/.test(words), words);
+  }
+  // Hand to hand
+  const fight = wordsFor([{ kind: 'melee', side: 'us', strikes: [{ side: 'us', strikers: ['A'], victims: ['g', 'p'], faces: faces() }] }]);
+  assert(fight.includes('<b>1st Platoon → MG 42 and Panzer IV</b>'), fight);
+});
+
+check('phone version: every button clicks, a card row too long for the screen shows an arrow, Elite does not repeat the name (Steve, 2026-12-28)', () => {
+  const read = name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8');
+  // Any button, caught on the way down so a button that stops its click still sounds
+  assert(/document\.addEventListener\('click', e => \{\s+if \(e\.target\.closest && e\.target\.closest\('button'\)\) Sound\.play\('select'\);\s+\}, true\);/.test(read('js/main.js')), 'the buttons are silent');
+  // The arrows: at the start, in the middle, at the end, and none when it all fits
+  const showSlideArrows = vm.runInThisContext('(' + pageCode('ui.js', 'function showSlideArrows(row) {', '\n  }').replace('function showSlideArrows', 'function ') + ')');
+  const arrows = (scrollLeft, scrollWidth) => {
+    const on = [];
+    showSlideArrows({ scrollLeft, scrollWidth, clientWidth: 300, classList: { toggle: (name, yes) => { if (yes) on.push(name); } } });
+    return on.join();
+  };
+  assert(arrows(0, 500) === 'more-right' && arrows(100, 500) === 'more-left,more-right' && arrows(200, 500) === 'more-left' && arrows(0, 300) === '', 'the arrows are wrong');
+  // The buttons are steel plates, with no web page look left on any of them
+  const page = read('index.html');
+  assert(/\n  button \{ --plate: linear-gradient/.test(page) && /button:active:not\(:disabled\) \{ transform: translateY/.test(page) && !page.includes('#e07b24'), 'a button is not a steel plate');
+  // The buttons and cards wear the table's own marks, not a megaphone and a trap
+  const uiWords = read('js/ui.js');
+  assert(!/📣|🪤/.test(uiWords) && !/🪤/.test(read('index.html')), 'the megaphone or the trap is back');
+  assert(uiWords.includes('${RALLY_MARK} Rally') && uiWords.includes('${AMBUSH_MARK} Ambush'), 'the buttons have lost their marks');
+  // Each army's card has a colour of its own
+  const colours = Object.keys(ARMY_COUNTRY).map(army => (read('index.html').match(new RegExp(`#card\\.army-${army} \\{ --army: (#[0-9a-f]{6})`)) || [])[1]);
+  assert(colours.every(Boolean) && new Set(colours).size === colours.length, `the cards' colours: ${colours.join()}`);
+  assert(pageCode('ui.js', 'function picture(', '\n  }').includes('army-${army}'), 'a card does not take its army\'s colour');
+  assert(!/eliteName|Fallschirmj/.test(pageCode('ui.js', 'function card() {', '\n  }\n')), 'Elite still says who they are');
+});
+
+check('phone version: no timer token and no I go, you go; New game is a list of battles with three or four points each and a Start, Human or Computer for the left and right', () => {
   const main = fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8');
   assert(main.includes("const rules = { timer: false, order: 'bag' };"), 'the bag can still have the timer or take turns');
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
@@ -6235,8 +6283,8 @@ check('phone version: no timer token and no I go, you go; New game is a list of 
       st.drawn = null; st.computer = null;
     }
   }
-  // Every battle on the list has its four points
-  for (const id of CAMPAIGN.concat(BONUS.map(b => b.id))) assert(LEVEL_BULLETS[id] && LEVEL_BULLETS[id].length === 4, `${id} has no four points`);
+  // Every battle on the list has its points
+  for (const id of CAMPAIGN.concat(BONUS.map(b => b.id))) assert(LEVEL_BULLETS[id] && [3, 4].includes(LEVEL_BULLETS[id].length), `${id} has no three or four points`);
   // Left and right players, each Human or Computer; the army on each side from the battle (turned round at Stalingrad)
   for (const id of ['left-human', 'left-robot', 'right-human', 'right-robot', 'levels']) assert(html.includes(`id="${id}"`), `New game has no ${id}`);
   const modeFor = vm.runInThisContext('((players) => { ' + pageCode('main.js', 'function playersFor(map) {', '\n  }') + '\n' + pageCode('main.js', 'function modeFor(map) {', '\n  }') + '\n return modeFor; })');
@@ -6633,11 +6681,18 @@ check('2026-12-15: the tutorial is short and says what the rules do', () => {
 
 check('2026-12-17: a moved Finn keeps its own colours, darker and solid; the Germans still go grey, yours light green', () => {
   // The real tint choice and colour sum, with the Finns on the table and then the Germans
-  const code = pageCode('board3d.js', 'function movedTint(side) {', '\n  }') + pageCode('board3d.js', 'const DIM =', ';') + pageCode('board3d.js', 'function tinted(r, g, b, tint) {', '\n  }');
+  const code = pageCode('board3d.js', 'function movedTint(side, tank = false) {', '\n  }') + pageCode('board3d.js', 'const DIM =', ';') + pageCode('board3d.js', 'function tinted(r, g, b, tint) {', '\n  }');
   const run = vm.runInThisContext(`(deArmy => { ${code}; return { movedTint, tinted }; })`);
   const finns = run('fi'), germans = run('de');
   assert(finns.movedTint('de') === 'dim' && finns.movedTint('us') === 'green', 'the Finns or the Soviets have the wrong tint after a move');
   assert(germans.movedTint('de') === 'grey' && germans.movedTint('us') === 'green', 'the Germans or the Americans have the wrong tint after a move');
+  // A German tank goes pale ash, well lighter than its panzer grey, camouflaged or not; Finnish and American tanks as before
+  assert(germans.movedTint('de', true) === 'ash' && finns.movedTint('de', true) === 'dim' && germans.movedTint('us', true) === 'green', 'a moved tank has the wrong tint');
+  const panzerGrey = 0.11, ash = germans.tinted(panzerGrey, panzerGrey, panzerGrey, 'ash')[0], camouflaged = germans.tinted(1, 1, 1, 'ash')[0];
+  assert(ash > panzerGrey * 2.5 && camouflaged - ash < 0.1, `moved German tanks came out ${ash} and ${camouflaged}`);
+  // A moved Finn's base goes grey, and its card's picture is its own army's
+  assert(pageCode('board3d.js', 'function greyOut(g, tint) {', '\n  }').includes("if (tint === 'dim' && isBase) { k.map = null;"), "a moved Finn's base keeps its colour");
+  assert(pageCode('board3d.js', 'function portrait(', '\n  }').includes("(side === 'us' ? army : deArmy)"), 'the Finns can have the Germans\' pictures');
   // The Vickers' green stays green, only darker
   const [r, g, b] = finns.tinted(0.35, 0.42, 0.24, 'dim');
   assert(g > r && g > b && g < 0.42, `a dimmed green came out ${r}, ${g}, ${b}`);
@@ -6789,7 +6844,7 @@ check('2026-12-18: a card has its name and no line under it saying what it is ag
   assert(!/el\('div', 'sub', `\$\{nation\}/.test(card) && !card.includes("'Off the board'"), 'a card still has a line under its name');
   assert(!/MG 42 team/.test(card), 'a card can still say MG 42 under an MG 34');
   // Elite still says so, with the facts
-  assert(/const elite = u\.quality === 'elite' \? `★ <b class="elite">Elite<\/b>/.test(card) && card.includes('[elite, strength, dice, armour, mgAmbush]'), 'elite troops lost their −1');
+  assert(/const elite = u\.quality === 'elite' \? '★ <b class="elite">Elite<\/b>/.test(card) && card.includes('[shaken, elite, strength, dice, armour, mgAmbush]'), 'elite troops lost their −1');
 });
 
 check('2026-12-18: a card says it has moved only once, beside its name, not again under its buttons', () => {

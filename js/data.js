@@ -51,7 +51,7 @@ const FEATURES = {
 };
 const MAPS = [
   {
-    id: 'hedges', date: '11 July 1944', name: 'Hedge country', note: 'The usual battle: two villages, hedges and lanes. Paratroopers drop in early on.',
+    id: 'hedges', date: '11 July 1944', name: 'Hedge country', note: 'Two villages, hedges and lanes. Paratroopers drop in early on.',
     airdrop: 'paras',
     rows: [
       '..|o.o...o.h',
@@ -611,7 +611,7 @@ const BONUS = [
   { id: 'kursk', name: 'Kursk', date: 'July 1943' },
   { id: 'bulge', name: 'Battle of the Bulge', date: 'December 1944' },
 ];
-// The four short points beside each battle's picture on the New game screen (phone version, Steve 2026-12-12)
+// The short points (three or four) beside each battle's picture on the New game screen (phone version, Steve 2026-12-12)
 // Each army's country, printed under its token on the New game page (Steve, 2026-12-12)
 const ARMY_COUNTRY = { us: 'United States', uk: 'Britain', su: 'Soviet Union', de: 'Germany', fi: 'Finland' };
 
@@ -619,7 +619,7 @@ const LEVEL_BULLETS = {
   tutorial: ['Learn to play, step by step', 'You lead the Americans; the computer the Germans', 'Move, shoot, take cover, call the mortars, rally', 'A few Germans dug in at a hamlet'],
   beach: ['Land from the surf under fire', 'Destroy every German: no goal to hold', 'Bunkers: 3 more to hit from the front', 'Tank traps, a sea wall, wrecks on the sand'],
   deep: ['Hedges nearly everywhere, few lanes', 'More infantry, fewer tanks', 'A 4th American platoon and 2nd bazooka', 'Paratroopers drop in early on'],
-  hedges: ['The usual battle', 'Two villages, hedges and lanes', 'Take a village and hold it a round', 'Paratroopers drop in early on'],
+  hedges: ['Two villages, hedges and lanes', 'Take a village and hold it a round', 'Paratroopers drop in early on'],
   farmland: ['Few hedges and long shots', 'Barns block the view', 'Trains run across the railway', 'An armoured car each'],
   river: ['Two bridges are the only way over', 'No American bomber', 'American Greyhound and Stuart', 'A German Puma and an extra MG 42'],
   town: ['A town on each side of the crossroads', 'Both sides start further forward', 'A second German PaK 40', 'An M8 Greyhound for the Americans'],

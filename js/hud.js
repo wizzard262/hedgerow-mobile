@@ -105,12 +105,13 @@ window.Hud = (() => {
   // hits, then its dice
   function rollHtml(group) {
     const first = group[0];
-    const mission = !!first.mission;
     // A mission: a little gap between the dice of each piece it caught
     const throws = group.map(g => g.faces);
-    // The words: who fired (and at whom), then the score needed and the hits
+    // The words: who fired at whom, then the score needed and the hits. A mission that caught several pieces names the
+    // first and counts the rest (Steve, 2026-12-28: artillery had no arrow)
     const hits = group.reduce((t, g) => t + g.faces.filter(d => d.hit).length, 0);
-    const lines = mission ? [first.who, `${group.length} piece${group.length === 1 ? '' : 's'} · ${hits} hit${hits === 1 ? '' : 's'}`] : first.text;
+    const several = group.length > 1;
+    const lines = several ? [`${first.who} → ${first.target} + ${group.length - 1} more`, `${group.length} pieces · ${hits} hit${hits === 1 ? '' : 's'}`] : first.text;
     const dice = throws.map(faces => `<span class="hud-throw">${faces.map(dieHtml).join('')}</span>`).join('');
     return `<div class="hud-roll ${first.side}"><b>${safe(lines[0])}</b><span class="hud-score">${safe(lines[1])}</span>${dice}</div>`;
   }

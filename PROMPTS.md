@@ -2462,6 +2462,14 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Assumed (Claude): the card no longer folds, as two rows show everything (a long row slides sideways); a bright edge says whose side it is; both sides' shots share the one row, the oldest dropping off when it is full; the landing boats wider (v287: nearly side by side), as a team's base stuck through the side
 - Tests: `node tools/test.js --part 1/12` runs a twelfth of the checks, so twelve at once are quicker; 354 pass
 
+## 402. Clearer cards and shots, steel buttons, a click on every button (v288)
+
+- Steve, for the Google Play game: no "Our" or "American" before the guns; no "including your own"; no "The usual battle"; the arrow in every shot summary; Elite not repeating who they are; show when a card scrolls; a click on every button; Finnish cards in Finnish white, moved Finns' bases greyed; moved German tanks clearly greyed; each country's card in its token's colour; "Rally", not "Rally itself"; no "by itself" for ambush; the same marks on the buttons as on the table; buttons more like a game
+- Picked by Steve: the table's blue circle for Rally and striped ring for Ambush on the buttons; steel plate buttons without rivets (over wargame counters, ammo crate and brass)
+- Why the arrow went missing: a mortar, artillery or bomber mission only counted its pieces, and hand to hand never said who it was at. Why the Finns looked wrong: card pictures were kept by side, so they had the Germans' from the battle before
+- Assumed (Claude): the "piece move noise" is the click a piece makes when picked; German and mortar names lose "German" too; "(Rangers)", "(Fallschirmjäger)" and "(Guards)" gone after every Elite, as some were wrong (the 101st, the Finns); Finland's card a paler blue than Britain's navy
+- Tests: two new checks, 356 pass
+
 ## Sessions
 
 | # | Date | Length | What we did |
@@ -2487,3 +2495,4 @@ How the game was made: each prompt, what was built, and the assumptions made.
 | 19 | 2026-12-19 | about 2 hours | Prompts 398–399: closer on a picked piece, two thirds up the screen above its card; clear borders on the fields to go to. Prompt 399: the battle kept, shorter waits, bigger buttons, clear of the notch |
 | 20 | 2026-12-26 | about an hour | Prompt 400: the Google Play app, Bocage Tactics, with its store pictures and videos |
 | 21 | 2026-12-27 | about an hour | Prompt 401: each shot in one row across the top, the card two rows and full width, an ✕ on the last game's summary, longer close up on the computer's piece, the waves behind everything |
+| 22 | 2026-12-28 | about an hour | Prompt 402: an arrow in every shot summary, steel buttons that click, cards in each country's colour with a scroll arrow, the table's marks on Rally and Ambush, moved German tanks and Finns' bases greyed |

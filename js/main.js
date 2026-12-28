@@ -1080,7 +1080,17 @@ window.Game = (() => {
   gfxLabel();
   // Sound on or off (remembered on this computer)
   const soundIcon = () => { $('#sound-btn').textContent = Sound.isOn() ? '🔊' : '🔇'; };
-  $('#sound-btn').onclick = () => { Sound.wake(); Sound.toggle(); soundIcon(); };
+  $('#sound-btn').onclick = () => {
+    Sound.wake();
+    // (just turned on: it clicks now, as it was silent when pressed)
+    if (Sound.toggle()) Sound.play('select');
+    soundIcon();
+  };
+  // Every button, in the bar, the menus and on the cards, makes the noise a piece makes when picked (Steve, 2026-12-28).
+  // Heard on its way down to the button, as many buttons keep their click to themselves
+  document.addEventListener('click', e => {
+    if (e.target.closest && e.target.closest('button')) Sound.play('select');
+  }, true);
   soundIcon();
   $('#help [data-close]').onclick = () => { $('#help').hidden = true; };
   // ---------- New game (phone version, Steve 2026-12-12) ----------

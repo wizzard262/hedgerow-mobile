@@ -145,7 +145,7 @@ window.Tutorial = (() => {
     {
       id: 'shaken', read: true,
       when: st => !!yourShaken(st),
-      text: st => `<b>${yourShaken(st).name} is shaken.</b> It shoots worse and moves half as far. Pick your <b>captain</b>, within three fields, and tap the <b>blue target</b> on it. Or it can use its own go to rally itself.`,
+      text: st => `<b>${yourShaken(st).name} is shaken.</b> It shoots worse and moves half as far. Pick your <b>captain</b>, within three fields, and tap the <b>blue target</b> on it. Or it can use its own go to rally.`,
     },
     {
       id: 'tank', read: true,
