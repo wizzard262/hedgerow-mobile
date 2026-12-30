@@ -5,6 +5,25 @@
 const path = require('path');
 const { chromium } = require(path.join(__dirname, '..', '..', 'harrier-carrier-playwright-tests', 'node_modules', 'playwright'));
 
+// The middle of a target's red cross-hair on the screen. A click there shoots; a click on the piece itself charges it when the
+// chosen piece can reach it, and a charge asks nobody to take cover
+async function crossHair(page, id) {
+  const spot = await page.evaluate(wanted => {
+    const piece = Board.pieceScreen(Sim.unitById(Game.state, wanted));
+    // How close to the middle counts, and how far round the piece to look, in pixels
+    const close = 4, far = 90;
+    for (let dy = -far; dy <= far; dy += 3) {
+      for (let dx = -far; dx <= far; dx += 3) {
+        const found = Board.targetAt(UI.targets(), piece.x + dx, piece.y + dy, close);
+        if (found && found.id === wanted) return { x: piece.x + dx, y: piece.y + dy };
+      }
+    }
+    return null;
+  }, id);
+  if (!spot) throw new Error('no red cross-hair on ' + id);
+  return spot;
+}
+
 // Who plays each side, then a game of each
 async function checkPlayers() {
   const browser = await chromium.launch({ headless: false, slowMo: 25 });
@@ -41,7 +60,7 @@ async function checkPlayers() {
     const side = await humanToken();
     seenSides.add(side);
     console.log(`  token ${side}: human is ${await page.evaluate(() => Game.state.human)}`);
-    // Pass it, from a piece's menu
+    // Pass it, from the orders on a piece's card
     // (a piece a click really lands on: in a shared field the click can pick one beside it that has already gone)
     const p = await page.evaluate(() => {
       const st = Game.state;
@@ -52,7 +71,7 @@ async function checkPlayers() {
     await page.mouse.click(p.x, p.y);
     await page.waitForTimeout(400);
     // (Skip turn shows only when it can neither lie in ambush nor take cover, Steve 2026-11-27: else Ambush ends its go)
-    const skip = page.locator('#menu button:not([disabled])', { hasText: /Skip turn|Ambush/ });
+    const skip = page.locator('#actions button:not([disabled])', { hasText: /Skip turn|Ambush/ });
     if (await skip.count()) await skip.first().click();
     await page.waitForTimeout(1200);
   }
@@ -75,10 +94,12 @@ async function checkPlayers() {
   const m = await page.evaluate(id => Board.pieceScreen(Sim.unitById(Game.state, id)), set.me);
   await page.mouse.click(m.x, m.y);
   await page.waitForTimeout(500);
-  const f = await page.evaluate(id => Board.pieceScreen(Sim.unitById(Game.state, id)), set.foe);
+  const f = await crossHair(page, set.foe);
   await page.mouse.click(f.x, f.y);
   await page.waitForTimeout(500);
   const askedNow = await page.isVisible('#ask-pull');
+  // Say so and stop here, rather than wait for a button that isn't coming
+  if (!askedNow) throw new Error('the other player was not asked about a shot');
   console.log(`  ${side} fires: other player asked: ${askedNow} | fired yet: ${await page.evaluate(id => Game.state.fx.some(o => o.from && o.from.id === id), set.me)}`);
 
   await page.click('#ask-pull');
@@ -266,12 +287,11 @@ async function checkOrder() {
   const a = await page.evaluate(() => Board.pieceScreen(Sim.unitById(Game.state, 'B')));
   await page.mouse.click(a.x, a.y);
   await page.waitForTimeout(500);
-  // Every die hits
-  // One die hits, the rest miss
-  await page.evaluate(() => { const st = Game.state; window.__rand = st.rand; const seq = [0, 0.99]; st.rand = () => (seq.length ? seq.shift() : 0); });
+  // One die hits, the rest miss (these dice can still say where they have got to: the battle is kept before each token)
+  await page.evaluate(() => { const st = Game.state; window.__rand = st.rand; const seq = [0, 0.99]; st.rand = Object.assign(() => (seq.length ? seq.shift() : 0), { place: window.__rand.place }); });
   await record('d2');
   await page.waitForTimeout(160);
-  const t = await page.evaluate(() => Board.pieceScreen(Sim.unitById(Game.state, 'd2')));
+  const t = await crossHair(page, 'd2');
   await page.mouse.click(t.x, t.y);
   await page.waitForTimeout(2200);
   await page.evaluate(() => { Game.state.rand = window.__rand; });
@@ -304,8 +324,8 @@ async function checkOrder() {
     await page.mouse.click(c.x, c.y);
     await page.waitForTimeout(500);
     // Hits every time when it must die; a shaken result otherwise stops it, so misses when it must carry on
-    await page.evaluate(k => { const st = Game.state; window.__rand = st.rand; let n = 0; st.rand = () => (k ? 0.1 + 0.89 * ((n++ % 2)) : 0.0); }, kill);
-    await page.evaluate(k => { const st = Game.state; if (k) st.rand = () => 0.99; }, kill);
+    await page.evaluate(k => { const st = Game.state; window.__rand = st.rand; let n = 0; st.rand = Object.assign(() => (k ? 0.1 + 0.89 * ((n++ % 2)) : 0.0), { place: window.__rand.place }); }, kill);
+    await page.evaluate(k => { const st = Game.state; if (k) st.rand = Object.assign(() => 0.99, { place: window.__rand.place }); }, kill);
     await record('C');
     await page.waitForTimeout(160);
     const to = await page.evaluate(() => Board.screenPoint(4.5, 5.5));
@@ -391,8 +411,11 @@ async function checkTower() {
   await browser.close();
 }
 
+// All three, or just the one named: node tools/check-page.js players
 (async () => {
-  await checkTower();
-  await checkPlayers();
-  await checkOrder();
+  const checks = { tower: checkTower, players: checkPlayers, order: checkOrder };
+  const only = process.argv[2];
+  if (only && !checks[only]) throw new Error('no such check: ' + only + ' (tower, players or order)');
+  const names = only ? [only] : Object.keys(checks);
+  for (const name of names) await checks[name]();
 })().catch(e => { console.error(e); process.exit(1); });

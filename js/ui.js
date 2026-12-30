@@ -864,7 +864,11 @@ const UI = (() => {
 
   // A new round (Steve): a small token flies back from each piece a token activated into the bag in the bar; the bar
   // counts them in as they land. done once the last is home
+  // homing: which flight home is the latest. A new game started with coins in the air: the old ones land for nothing
+  let homing = 0;
   function returnTokens(done) {
+    homing++;
+    const thisFlight = homing;
     // In the bag before any fly home: the tokens never drawn last round (none in the first), and the timer if it
     // didn't come out (Steve: only the tokens that activated someone fly back)
     const back = st.returning || { first: true };
@@ -887,8 +891,11 @@ const UI = (() => {
     for (const s of starts) {
       // Each sets off in its turn, from where its piece is on the screen at that moment (the camera may be moving)
       setTimeout(() => {
+        if (thisFlight !== homing) return;
         const from = Board.screenPoint(s.x, s.z, 0.1);
         Hud.flyHome(tokenFace(s.side), from, ends[s.side], () => {
+          // (a coin of the last game: this game's bag is nothing to do with it)
+          if (thisFlight !== homing) return;
           // One more in the bar
           landed(s.side);
           // The last one in

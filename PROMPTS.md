@@ -2486,6 +2486,13 @@ How the game was made: each prompt, what was built, and the assumptions made.
 - Then: make the YouTube videos Public now, before the game is out
 - Then: make sure the store page has a good description and tags. Assumed: Strategy, Wargame, Tactics, Board, Dice; a new short description, a Your company part
 
+## 405. New game while the coins fly home (v290, app 1.4)
+
+- Steve: fix the coin bug in the phone version, then push it to Google Play and the repo
+- New game pressed while a round's coins were flying home let the old coins land in the new game's bag. Each flight home now has a number (`homing` in ui.js), and a coin of an older one lands for nothing. Same mend as the web version (its v289)
+- `tools/check-page.js` brought across from the web version: it shoots at the red cross-hair, uses the orders on the card, and runs one part by name
+- Tests: a new check for the coins; every rules check and the page check
+
 ## Sessions
 
 | # | Date | Length | What we did |

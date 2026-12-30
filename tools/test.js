@@ -7048,5 +7048,28 @@ check('2026-12-28: no words in the middle of the bottom bar', () => {
   assert(/#bagbox \{[^}]*margin-left: auto/.test(phone), 'the tokens slid to the middle');
 });
 
+check('2026-12-30: coins still flying home when a new game starts land for nothing: one bag, one chain of tokens', () => {
+  // The coins of each round caught in the air, to land when we say
+  const air = [];
+  const code = pageCode('ui.js', 'function returnTokens(done) {', '\n  }');
+  const start = vm.runInThisContext(`((air, view, HOME_GAP) => {
+    let homing = 0;
+    const st = { bag: { us: 1, de: 0 } }, bag = () => {}, tokenFace = () => '';
+    const $ = () => ({ getBoundingClientRect: () => ({ left: 0, top: 0, width: 0, height: 0 }) });
+    const Sim = { tokensHome: () => ({ us: { kept: 0 }, de: { kept: 0 } }) };
+    const Board = { homeSpots: () => [{ side: 'us', x: 0, z: 0, order: 0 }], screenPoint: () => ({ x: 0, y: 0 }) };
+    const Hud = { flyHome: (face, from, to, done) => air.push(done) };
+    const setTimeout = fn => fn();
+    ${code}
+    return returnTokens;
+  })`)(air, {}, 0);
+  let oldDone = 0, newDone = 0;
+  start(() => { oldDone++; });
+  start(() => { newDone++; });
+  for (const land of air) land();
+  assert(oldDone === 0, 'the last game\'s coins drew a token in the new one');
+  assert(newDone === 1, 'the new game\'s own coins did not start it');
+});
+
 console.log(failed ? `\n${failed} failed` : '\nall passed');
 process.exit(failed ? 1 : 0);
